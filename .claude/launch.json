@@ -1,0 +1,1 @@
+{ "version": "0.0.1", "configurations": [{ "name": "wefit", "runtimeExecutable": "python", "runtimeArgs": ["-m", "uvicorn", "server.main:app", "--app-dir", "app", "--port", "8321"], "port": 8321 }] }

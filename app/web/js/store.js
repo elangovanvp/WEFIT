@@ -1,0 +1,45 @@
+// Everything personal stays on this phone. Nothing here is sent to a server.
+const KEY = 'wefit.v1';
+const blank = () => ({ lang: 'hi', ui: null, move: 'squat', goal: 3, okOn: null, saveVoice: false, crewOn: true, sessions: [] });
+
+export function load() {
+  try { return { ...blank(), ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return blank(); }
+}
+export function save(data) { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* private mode */ } }
+export function wipe() { try { localStorage.removeItem(KEY); } catch { /* private mode */ } return clips.clear(); }
+
+export const dayOf = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export function mondayOf(d = new Date()) {
+  const m = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  m.setDate(m.getDate() - ((m.getDay() + 6) % 7));
+  return m;
+}
+/** This week's workout days. The ballad never resets, and one rest pass a week counts as a day. */
+export function week(data, today = new Date()) {
+  const from = dayOf(mondayOf(today)), upto = dayOf(today);
+  const days = new Set(data.sessions.filter((s) => s.day >= from && s.day <= upto && !s.demo).map((s) => s.day));
+  const rest = data.restPass && data.restPass >= from && data.restPass <= upto ? 1 : 0;
+  return { days: days.size, rest, done: Math.min(data.goal, days.size + rest), goal: data.goal };
+}
+
+// Voice clips for the crew live in the browser's own database.
+function db() {
+  return new Promise((ok, no) => {
+    const r = indexedDB.open('wefit', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('clips', { keyPath: 'id', autoIncrement: true });
+    r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+  });
+}
+async function tx(mode, work) {
+  const d = await db();
+  return new Promise((ok, no) => {
+    const t = d.transaction('clips', mode), r = work(t.objectStore('clips'));
+    t.oncomplete = () => { d.close(); ok(r.result); }; t.onerror = () => { d.close(); no(t.error); };
+  });
+}
+export const clips = {
+  all: () => tx('readonly', (s) => s.getAll()).catch(() => []),
+  add: (c) => tx('readwrite', (s) => s.add(c)),
+  remove: (id) => tx('readwrite', (s) => s.delete(id)),
+  clear: () => tx('readwrite', (s) => s.clear()).catch(() => {}),
+};
