@@ -6,6 +6,7 @@ const WORDS = {
   stop: ['रुको', 'रुक जा', 'रोको', 'बंद करो', 'बस करो', 'ठहरो', 'நிறுத்து', 'போதும்', 'நில்லு', 'stop', 'pause', 'wait', 'स्टॉप', 'ஸ்டாப்'],
 };
 // Lines that contain a stop word on purpose must not stop the workout.
+const HARMLESS = /\u092A\u0938\u0940\u0928|\u0BB5\u0BB2\u0BBF\u0BAE\u0BC8|waiting/g; // sweat, strength, waiting
 const tidy = (s) => (s || '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}' ]+/gu, ' ').replace(/\s+/g, ' ').trim();
 
 /** Share of the expected words that were heard, from 0 to 1. */
@@ -86,8 +87,9 @@ export function readWords(heard, expected) {
   const h = tidy(heard);
   if (!h) return 'empty';
   const e = tidy(expected);
+  const said = h.replace(HARMLESS, ' '), line = e.replace(HARMLESS, ' ');
   for (const kind of ['pain', 'stop']) {
-    if (WORDS[kind].some((w) => h.includes(tidy(w)) && !e.includes(tidy(w)))) return kind;
+    if (WORDS[kind].some((w) => said.includes(tidy(w)) && !line.includes(tidy(w)))) return kind;
   }
   if (h.split(' ').every((w) => w === 'बस')) return 'stop'; // "enough", said on its own
   return isChant(h, e) ? 'chant' : 'unsure';

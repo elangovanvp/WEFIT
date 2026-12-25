@@ -178,21 +178,25 @@ async def listen(browser: WebSocket, lang: str = "hi"):
             try:
                 if m.get("bytes") is not None:
                     if ok and live and len(m["bytes"]) <= 16000:
+                        secs = len(m["bytes"]) / 32000
+                        if sarvam.budget.left("listen_seconds") < secs:  # today's limit ends the turn
+                            live = False
+                            turns[-1]["closed"] = time.monotonic()
+                            await ear.send('{"event":"speech_end"}')
+                            continue
+                        sarvam.budget.spend("listen_seconds", secs)  # paid as it is sent
                         await ear.send(m["bytes"])
                         sent += len(m["bytes"])
                 elif m.get("text"):
                     c = json.loads(m["text"])
                     if c.get("t") == "start" and ok and sarvam.budget.left("listen_seconds") > 0:
-                        turns.append({"id": int(c["id"]), "offset": sent / 32000, "from": sent})
+                        turns.append({"id": int(c["id"]), "offset": sent / 32000})
                         await ear.send('{"event":"speech_start"}')
                         live = True
                     elif c.get("t") == "stop" and live:
                         live = False
                         if ok and turns:
                             turns[-1]["closed"] = time.monotonic()
-                            secs = (sent - turns[-1]["from"]) / 32000
-                            if sarvam.budget.left("listen_seconds") >= secs:
-                                sarvam.budget.spend("listen_seconds", secs)
                             await ear.send('{"event":"speech_end"}')
             except (sarvam.websockets.ConnectionClosed, OSError):
                 live, ear = False, None
