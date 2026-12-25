@@ -6,6 +6,10 @@
 
 > दम लगा के… **हईशा!**
 
+[![A frame of the demo video](docs/demo.jpg)](docs/demo.mp4)
+
+**[Watch the demo, 2:23, with sound](docs/demo.mp4).** An AI voice and a made-up body play the person, and some reps are cut out. Every count, guess and decision was made live by the app while we recorded. The recording ran without a Sarvam key, so the app says that voice stop is off.
+
 *Wellness guide, not medical advice.*
 
 ## Who it is for
@@ -83,7 +87,7 @@ Please start a public server this way too. Plain `uvicorn` also works, but it pr
 
 Open <http://localhost:8080> and tap **Watch the demo**. It needs no microphone. An AI voice and a made-up body play somebody who comes back for the fourth time, on a hard day. Their earlier workouts are made up too, and the screen says all of this. What the app does with them is live: every count, guess and decision is worked out while you watch.
 
-The hard day is a very hard one on purpose: every rep costs this body 2.3 times as much as before, and the app is not told. Humdum's first guess is too high, it says so, and the next set goes from 7 to 5. The simple rule would have stayed at 7. The second guess holds, and the next workout goes back up to 7, because one hard day says little about you.
+The hard day is a very hard one on purpose: every rep costs this body 2.3 times as much as before, and the app is not told. Humdum's first guess is too high, it says so, and the next set goes from 7 to 5 (in Tamil to 4). The simple rule would have stayed at 7. The second guess holds, and the next workout goes back up to 7, because one hard day says little about you.
 
 **On a phone** it needs https, because browsers allow the microphone and the motion sensor only there. The `Dockerfile` runs anywhere. For Render, `render.yaml` is ready: New > Blueprint, path `app/render.yaml`, then type the key when it asks.
 
