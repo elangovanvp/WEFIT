@@ -27,6 +27,8 @@ Someone who works out alone at home, thinks in Hindi or Tamil, and quits because
 
 At the end you get a **matchbox label**: one knot and one sun ray for each counted rep, a loose strand where voice or body was missing, and two lines of verse about today.
 
+**Then: when is the next one?** You pick a day and a moment that comes anyway, like your morning tea. The app shows how big that workout will be and can put it in your calendar. After a few workouts it knows which moment really brought you back ("came 4 of 5") and offers that one first. A missed day costs nothing: no streak to lose, no message from us.
+
 Before the first workout there are health questions. Someone who sometimes loses their balance starts sitting down. Before each new move there is one short page: a moving figure, three safety tips and the start button. There is also a **quiet mode**. It counts movement alone and never opens the microphone.
 
 **Try any sentence without moving.** At the end of the demo, and in Settings under "What can I say?", you can tap or type a sentence and see what a workout would do with it: during a set, while resting, and after each of the two questions it asks. It is the same code, not a copy of the answers.
@@ -124,6 +126,7 @@ What this says, plainly: knowing your own breath is most of the gain, and even a
 - **Our zone is 40 to 60% of your own rest.** The lower edge follows those studies. The upper edge, 60%, is our own choice, so that sets stay on the easy side.
 - **Rest.** [After half squats and other lifts](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4234762/) oxygen use falls quickly at first, then slowly. We use the same kind of curve for breath. The starting value, 75 seconds, is our guess, and your own breaths replace it.
 - **What one rep costs** (5% of a breath for a squat) is our guess too. We found no study that measured it, and none with a chant, in Hindi or in Tamil.
+- **A day and a moment.** Planning when and where to exercise helps a little. One [review of randomized trials in adults](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6235272/) found a small effect (0.25) when the plan was repeated. In a [trial with 192 adults](https://pubmed.ncbi.nlm.nih.gov/33405284/), about food and not exercise, tying a new habit to a daily routine worked as well as a clock time. So we offer moments, and let your own record decide.
 
 We read these studies as summaries, not in full.
 
@@ -150,7 +153,7 @@ Saaras ───── server/main.py ─ guard.js   what did you say? ───
 - For your two lines of verse, the server gets the move, which workout it is, whether it got hard, what you wanted to beat and the longest line you answered, and sends them to Sarvam 105B. No name and no numbers of reps or breath.
 - What you want to beat today goes to Sarvam to write your lines. The server forgets the lines as soon as your phone has their sound, or after ten minutes. You can switch the question off in Settings.
 - Words that the phone cannot sort go to Sarvam Prism, as text.
-- If you said "no" to all health questions, your phone remembers the date. It also remembers whether you asked for a gentle start, and whether you sometimes lose your balance. None of this is sent.
+- If you said "no" to all health questions, your phone remembers the date. It also remembers whether you asked for a gentle start, whether you sometimes lose your balance, and which day and moment you planned. None of this is sent.
 - Crew clips leave the phone only if you send one yourself.
 - It never scores how loud you are. A soft voice works.
 

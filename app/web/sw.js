@@ -1,7 +1,7 @@
 // Keeps the app and the caller's voice clips on the phone, so a weak network cannot break the beat.
-const SHELL = 'wefit-shell-7', CLIPS = 'wefit-clips-1', PATIENCE = 2500;
+const SHELL = 'wefit-shell-8', CLIPS = 'wefit-clips-1', PATIENCE = 2500;
 const FILES = ['./', 'style.css', 'manifest.webmanifest', 'icon.svg', 'api/pack/hi', 'api/pack/ta',
-  ...['app', 'bodies', 'charts', 'coach', 'crew', 'ear', 'engine', 'figure', 'guard', 'label', 'mic-worklet', 'motion', 'pages', 'player', 'qr', 'rope', 'say', 'session', 'sim', 'stage', 'store', 'summary', 'text', 'twin', 'ui', 'voice', 'why', 'workout'].map((f) => `js/${f}.js`),
+  ...['app', 'bodies', 'charts', 'coach', 'crew', 'ear', 'engine', 'figure', 'guard', 'label', 'mic-worklet', 'motion', 'pages', 'plan', 'player', 'qr', 'rope', 'say', 'session', 'sim', 'stage', 'store', 'summary', 'text', 'twin', 'ui', 'voice', 'why', 'workout'].map((f) => `js/${f}.js`),
   ...['latn', 'deva', 'taml'].flatMap((s) => [500, 800].map((w) => `fonts/anek-${s}-${w}.woff2`))];
 
 self.addEventListener('install', (e) => e.waitUntil((async () => {
