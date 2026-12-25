@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Ear } from '../web/js/ear.js';
 
-globalThis.location = { protocol: 'https:', host: 'x' };
+globalThis.location = { href: 'https://x/some/folder/?lang=hi#rope' };
 const lines = [];
 globalThis.WebSocket = class { constructor() { lines.push(this); this.readyState = 1; this.sent = []; } send(x) { this.sent.push(x); } close() { this.onclose?.(); } };
 const say = (ws, m) => ws.onmessage({ data: JSON.stringify(m) });

@@ -7,7 +7,7 @@ import { opening } from './why.js';
 import { dayOf, daysSince, draft, load, save, week } from './store.js';
 import { standing } from './plan.js';
 import { phoneUi, setUi, t } from './text.js';
-import { $, LANGS, NAVY, app, calm, canFeel, day, drawMast, esc, fit, mast, screen } from './ui.js';
+import { $, LANGS, NAVY, app, calm, canFeel, day, drawMast, esc, fit, link, mast, screen } from './ui.js';
 
 const WORDS = { hi: ['दम लगा के…', 'हईशा!'], ta: ['ஏலேலோ…', 'ஐலசா!'] };
 export const me = load();
@@ -20,9 +20,11 @@ const packs = {};
 
 export async function getPack(lang) {
   if (packs[lang]) return packs[lang];
-  const r = await fetch(`/api/pack/${lang}`);
-  if (!r.ok) throw new Error('pack');
-  return (packs[lang] = await r.json());
+  for (const from of [`api/pack/${lang}`, `pack/${lang}.json`]) { // the second one is a plain file, for a page without our server
+    const r = await fetch(from).catch(() => null);
+    if (r?.ok) return (packs[lang] = await r.json());
+  }
+  throw new Error('pack');
 }
 const nextOpening = () => {
   const twin = new Twin(me.twin ?? {});
@@ -66,7 +68,7 @@ function home(error = '') {
       <nav class="links">${['rope', 'breath', 'crew', 'settings'].map((x) => `<button class="btn" data-go="${x}">${t(x)}</button>`).join('')}</nav><p class="small">${t('note')}</p></div></div></div>`, { color: INK.call });
 
   if (matchMedia('(min-width: 900px)').matches && (location.protocol === 'https:' || url.has('qr'))) { // a phone cannot open "localhost"
-    import('./qr.js').then(({ qrSvg }) => { const el = $('#phone'); if (el) { el.innerHTML = `${qrSvg(`${location.origin}/?lang=${me.lang}`)}<p><b>${t('phone_h')}</b><br>${t('phone_p')}</p>`; el.hidden = false; } }).catch(() => {});
+    import('./qr.js').then(({ qrSvg }) => { const el = $('#phone'); if (el) { el.innerHTML = `${qrSvg(link(`?lang=${me.lang}`))}<p><b>${t('phone_h')}</b><br>${t('phone_p')}</p>`; el.hidden = false; } }).catch(() => {});
   }
   const paintStart = (o) => { $('#start').textContent = `${t('start', { sets: o.sets, n: o.reps })} ${t(`start_l.${me.move}`)}`; $('#whyopen').textContent = t(`open.${o.why}`); };
   paintStart(open);

@@ -9,7 +9,7 @@ export class Ear {
   set(status) { if (status !== this.status) { this.status = status; this.onStatus(status); } }
   connect() {
     if (this.closed) return;
-    const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/listen?lang=${this.lang}`);
+    const ws = new WebSocket(new URL(`ws/listen?lang=${this.lang}`, location.href).href.replace(/^http/, 'ws'));
     ws.binaryType = 'arraybuffer';
     this.ws = ws;
     ws.onmessage = ({ data }) => {

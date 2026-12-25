@@ -317,7 +317,7 @@ export class Session {
     const hands = !!this.twin && this.twin.on !== was; // never change who decides without saying so
     if (hands) this.ledger.add('hand', { on: this.twin.on, ...this.twin.trust });
     const d = decide(input);
-    this.choice = this.ledger.add('set', { ...d, set: this.set, last, band, quiet: this.quiet, trust: this.twin?.trust ?? null, ...(today?.kind ? { today } : {}), ...(verdict ? { lo: verdict.lo, hi: verdict.hi, guess: verdict.share, hit: verdict.hit, side: verdict.side } : {}) });
+    this.choice = this.ledger.add('set', { ...d, set: this.set, last, band, quiet: this.quiet, trust: this.twin?.trust ?? null, ...(today?.kind ? { today } : {}), ...(d.by === 'twin' && d.rule !== d.to ? { ends: { rule: this.twin.ending(d.rule, how), to: this.twin.ending(d.to, how) } } : {}), ...(verdict ? { lo: verdict.lo, hi: verdict.hi, guess: verdict.share, hit: verdict.hit, side: verdict.side } : {}) });
     this.target = d.to;
     this.io.show({ phase: 'result', share: now ? s.share : null, band, nowMs: now?.ms, restMs: this.rest?.ms, by: s.by, verdict, choice: this.choice, last });
     if (now && s.share < BANDS.working) { this.caller.move('easier'); this.sum.easier++; }
@@ -564,7 +564,8 @@ export class Session {
     const m = ['less', 'more', 'yes', 'go', 'fine', 'why'].includes(own) && !strange(rest) ? own : await this.prism(w.text, expected); // plain words need nobody else
     if (this.over) return;
     if (m === undefined && own !== 'less') { // other words again and again, and nobody to ask what they mean
-      if (kind !== 'aside' && (this.strange = (this.strange ?? 0) + 1) >= 3) { this.strange = 0; this.interrupt('ask'); }
+      const whole = kind === 'rep' && rest.split(' ').length >= 3; // a whole sentence in place of one shout is no slip of the tongue
+      if (kind !== 'aside' && (this.strange = (this.strange ?? 0) + (whole ? 3 : 1)) >= 3) { this.strange = 0; this.interrupt('ask'); }
       return;
     }
     if (m === 'despair') { this.takeBack(a); return this.grave('heavy'); }

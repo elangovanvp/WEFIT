@@ -26,6 +26,13 @@ async def example(lang: str):
         print(lang, said, "->", lines, flush=True)
 
 
+def write_packs():
+    """The same lines as plain files, so the app also opens where our server does not run, such as GitHub Pages."""
+    verses.PACKS.mkdir(exist_ok=True)
+    for lang in verses.BANK:
+        (verses.PACKS / f"{lang}.json").write_text(verses.plain_pack(lang), encoding="utf-8")
+
+
 async def main(langs: list[str]):
     sarvam.budget.max["voice_chars"] = 10**9
     sarvam.REST = 0  # we wait and try again ourselves
@@ -45,6 +52,7 @@ async def main(langs: list[str]):
                 if attempt == 5:
                     failed += 1
                     print("failed:", args[0], e, flush=True)
+    write_packs()
     print(f"done, {failed} failed", flush=True)
 
 

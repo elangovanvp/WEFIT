@@ -71,6 +71,23 @@ def pack(lang: str) -> dict:
     }
 
 
+# The same pack as a plain file in web/. A page without this server, such as GitHub Pages, reads that one.
+PACKS = Path(__file__).parent.parent / "web" / "pack"
+
+
+def plain_pack(lang: str) -> str:
+    """Only clips that are really there, with an address that works from any folder."""
+    def there(x):
+        if isinstance(x, dict):
+            return {k: there(v) for k, v in x.items()}
+        if isinstance(x, list):
+            return [there(v) for v in x]
+        if isinstance(x, str) and x.startswith("/clips/"):
+            return f"..{x}" if (sarvam.CLIPS / x.rsplit("/", 1)[1]).exists() else None
+        return x
+    return json.dumps(there(pack(lang)), ensure_ascii=False, separators=(",", ":")) + "\n"
+
+
 def vet(text: str, lang: str, low: int = 4, high: int = 18) -> str | None:
     """Returns a clean line, or None if it is unsafe, in another script, or a bad length."""
     t = re.sub(r"\s+", " ", str(text)).strip(" \"'“”।.,")

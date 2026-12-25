@@ -1,6 +1,6 @@
 // Keeps the app and the caller's voice clips on the phone, so a weak network cannot break the beat.
-const SHELL = 'wefit-shell-8', CLIPS = 'wefit-clips-1', PATIENCE = 2500;
-const FILES = ['./', 'style.css', 'manifest.webmanifest', 'icon.svg', 'api/pack/hi', 'api/pack/ta',
+const SHELL = 'wefit-shell-8', CLIPS = 'wefit-clips-1', PATIENCE = 2500, HOME = new URL('./', self.location).pathname; // the app also runs in a folder of a bigger site
+const FILES = ['./', 'style.css', 'manifest.webmanifest', 'icon.svg', 'api/pack/hi', 'api/pack/ta', 'pack/hi.json', 'pack/ta.json',
   ...['app', 'bodies', 'charts', 'coach', 'crew', 'ear', 'engine', 'figure', 'guard', 'label', 'mic-worklet', 'motion', 'pages', 'plan', 'player', 'qr', 'rope', 'say', 'session', 'sim', 'stage', 'store', 'summary', 'text', 'twin', 'ui', 'voice', 'why', 'workout'].map((f) => `js/${f}.js`),
   ...['latn', 'deva', 'taml'].flatMap((s) => [500, 800].map((w) => `fonts/anek-${s}-${w}.woff2`))];
 
@@ -15,9 +15,10 @@ self.addEventListener('activate', (e) => e.waitUntil((async () => {
 })()));
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
-  if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/ws/')) return;
-  if (u.pathname.startsWith('/clips/')) e.respondWith(savedFirst(e.request, u.pathname)); // clips never change
-  else if (!u.pathname.startsWith('/api/') || u.pathname.startsWith('/api/pack/')) e.respondWith(newestFirst(e, u.pathname));
+  if (e.request.method !== 'GET' || u.origin !== location.origin) return;
+  if (/\/clips\/\w+\.mp3$/.test(u.pathname)) return e.respondWith(savedFirst(e.request, u.pathname)); // clips never change
+  const file = u.pathname.startsWith(HOME) ? u.pathname.slice(HOME.length) : '';
+  if (!/^(api|ws)\//.test(file) || file.startsWith('api/pack/')) e.respondWith(newestFirst(e, u.pathname));
 });
 async function savedFirst(request, key) {
   const c = await caches.open(CLIPS), hit = await c.match(key);

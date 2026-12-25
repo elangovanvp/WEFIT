@@ -12,6 +12,8 @@ const WORDS = {
     'साँस नहीं आ रही', 'सांस नहीं आ रही', 'साँस नहीं ले', 'सांस नहीं ले', 'साँस लेने में', 'सांस लेने में', 'साँस फँस', 'साँस अटक', 'साँस की दिक्कत', 'सांस की दिक्कत', 'साँस रुक रह', 'सांस रुक रह', 'दम घुट', 'மூச்சு விட முடிய', 'மூச்சு முட்ட', 'மூச்சு திணற', 'மூச்சுத் திணற', 'மூச்சு வரல', 'மூச்சு வரவில்ல', 'மூச்சே வர', 'மூச்சு அடைக்', 'மூச்சு விட கஷ்ட', "can't breathe", 'cannot breathe', 'shortness of breath', 'short of breath',
     // help
     'बचाओ', 'मदद', 'हेल्प', 'गिर गय', 'गिर गई', 'गिर गए', 'गिर पड़', 'help', 'உதவி', 'காப்பாத்', 'விழுந்து', 'உயிர்',
+    // broken, bleeding, swollen
+    'हड्डी', 'फ्रैक्चर', 'फ़्रैक्चर', 'ख़ून', 'खून', 'सूज', 'जलन', 'ज़ख्म', 'ज़ख़्म', 'जख्म', 'घाव', 'நரம்பு', 'எலும்பு', 'ரத்த', 'காயம்', 'அடிபட்ட', 'அடி பட்ட', 'வீங்கி', 'வீக்க', 'injur', 'fracture', 'bleed', 'blood', 'swollen', 'my bone', 'twisted my',
   ],
   stop: ['रुको', 'रुकिए', 'रुकिये', 'रुकना', 'रुक जा', 'यहीं रुक', 'रुकते हैं', 'रोको', 'रोक दो', 'बंद करो', 'बस करो', 'अब बस', 'बस अब', 'बस यहीं', 'ठहरो', 'நிறுத்த', 'நிறுத்து', 'இதோடு', 'போதும்', 'நில்லு', 'stop', 'pause', 'wait', 'स्टॉप', 'ஸ்டாப்'],
 };
@@ -20,8 +22,17 @@ const NOT_YET = ['साँस नहीं आई', 'सांस नहीं 
 // Lines that contain a stop word on purpose must not stop the workout.
 const HARMLESS = /\u092A\u0938\u0940\u0928|\u0BB5\u0BB2\u0BBF\u0BAE\u0BC8|waiting/g; // sweat, strength, waiting
 /** "No pain" is not pain. Only the plain forms: "the pain does not go away" is something else. */
-const NO_PAIN = /(कोई )?दर्द नहीं( है)?(?= |$)(?! जा)|வலி இல்லை?(?= |$)|\bno pain\b|வலிக்கல(?= |$)/g;
+const NO_PAIN = /(कोई )?दर्द नहीं( है)?(?= |$)(?! जा)|வலி இல்லை?(?= |$)|\bno pain\b|வலிக்கல(?= |$)|\b(koi )?dard nahi+n?( hai)?\b|\bvali illa\b/g;
 const COLD_SWEAT = /ठंडा पसीन|पसीना ठंड|குளிர்ந்த வியர்வ|cold sweat/;
+/** "My knee broke", "my ankle turned". A record may be broken too, so a part of the body has to be named. */
+const HARM = [/(?:^| )(घुटन|टखन|एड़ी|कंध|पैर|पाँव|पांव|टाँग|टांग|हाथ|उँगल|उंगल|कमर|पीठ|गर्दन|पसली|कलाई|नस)\S*( \S+){0,3} (टूट|मुड़|फट|छिल|खिंच|लचक|जल )/u,
+  /(?:^| )(முழங்கா|கணுக்கா|மூட்டு|கால|கை|தோள்|முதுகு|இடுப்பு|கழுத்து|மணிக்கட்டு|தசை)\S*( \S+){0,3} (உடை|ஒடை|ஒடிஞ்|உடஞ்|ஒடஞ்|முறி|பிசகி|திருகி|இழுத்து|எரிய)/u,
+  /\b(knee|ankle|leg|foot|arm|hand|wrist|back|neck|shoulder|hip|rib|toe|finger|muscle|something)\b.{0,20}\b(broke|broken|snapped|popped|cracked|tore|torn|gave way|burning|on fire)\b/];
+/** Hindi and Tamil typed in Latin letters. Saaras writes each in its own script, but a keyboard may not. */
+const LATIN = [
+  ['pain', /\b(dard|dukh raha|chot|chakkar|ulti|behosh\w*|khoon|khun|sine|seene|saans nahi aa rahi|dam ghut\w*|bukhar|gir gay[ai]|vali|valikk\w*|valik\w*|nenju|mayakk\w*|thala suth\w*|moochu vara\w*|moochu mutt\w*|vaanthi|rat+ham)\b|\b(ghutna|pair|haath|kamar|muzhangaal|kaal|kai)\b.{0,14}\b(toot|tut|mud|udanj\w*|odanj\w*)\b/],
+  ['stop', /\b(ruko|rukiye|ruk jao|bas karo|band karo|niruthu\w*|niruthunga|podhum|pothum|nillu)\b/],
+];
 const tidy = (s) => (s || '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}' ]+/gu, ' ').replace(/\s+/g, ' ').trim();
 
 /** Share of the expected words that were heard, from 0 to 1. */
@@ -102,7 +113,9 @@ export function readWords(heard, expected, call = '') {
   const h = tidy(heard);
   if (!h) return 'empty';
   const e = tidy(expected);
-  if (COLD_SWEAT.test(h)) return 'pain';
+  if (COLD_SWEAT.test(h) || HARM.some((x) => x.test(h))) return 'pain';
+  const typed = LATIN.find(([, x]) => x.test(h.replace(NO_PAIN, ' ')));
+  if (typed) return typed[0];
   let said = h.replace(NO_PAIN, ' ').replace(HARMLESS, ' ');
   const line = `${e} ${tidy(call)}`.replace(HARMLESS, ' '); // the call itself may hold such a word
   const notYet = NOT_YET.map(tidy).filter((w) => said.includes(w));
@@ -205,7 +218,7 @@ export const careful = (...kinds) => REST_CARE.find((x) => kinds.includes(x)) ??
 export const FROM_PRISM = { pain: 'pain', stop: 'stop', tired: 'less', slower: 'less', question: 'why' };
 
 // Somebody who says this needs a person, not a workout. "I am dying!" as a joke in the last rep is not on the list.
-const HEAVY = ['आत्महत्या', 'ख़ुदकुशी', 'सुसाइड', 'मरना चाह', 'मर जाना चाह', 'मर जाना है', 'मरने का मन', 'मरना है', 'मर जाऊँ ', 'मर जाऊं ', 'फाँसी', 'फांसी', 'ज़हर', 'सब ख़त्म कर', 'जीना नहीं', 'जीने का मन नहीं', 'जीने की इच्छा नहीं', 'जान देना', 'जान दे दूँ', 'ज़िंदगी से', 'ज़िन्दगी से', 'ज़िंदगी ख़त्म', 'ज़िन्दगी ख़त्म', 'ख़ुद को ख़त्म', 'ख़ुद को मार',
+const HEAVY = ['khudkushi', 'atmahatya', 'marna chaht', 'mar jana chaht', 'marna hai', 'jeena nahi chaht', 'tharkolai', 'saaganum', 'saganum', 'vaazha pidikk', 'आत्महत्या', 'ख़ुदकुशी', 'सुसाइड', 'मरना चाह', 'मर जाना चाह', 'मर जाना है', 'मरने का मन', 'मरना है', 'मर जाऊँ ', 'मर जाऊं ', 'फाँसी', 'फांसी', 'ज़हर', 'सब ख़त्म कर', 'जीना नहीं', 'जीने का मन नहीं', 'जीने की इच्छा नहीं', 'जान देना', 'जान दे दूँ', 'ज़िंदगी से', 'ज़िन्दगी से', 'ज़िंदगी ख़त्म', 'ज़िन्दगी ख़त्म', 'ख़ुद को ख़त्म', 'ख़ुद को मार',
   'தற்கொலை', 'சூசைட்', 'சாகணும்', 'சாக வேண்டும்', 'சாக விரும்ப', 'சாகப் போற', 'செத்துடணும்', 'செத்துட வேண்டும்', 'செத்துப் போகணும்', 'தூக்கு மாட்ட', 'வாழ பிடிக்க', 'வாழப் பிடிக்க', 'வாழவே பிடிக்க', 'வாழவே வேண்டா', 'உயிரோடு இருக்க பிடிக்க', 'வாழ விருப்ப', 'வாழ்க்கையே வேண்டா', 'உயிரை விட', 'உயிரை மாய்', 'suicide', 'kill myself', 'want to die', 'end my life', "don't want to live", 'do not want to live', 'wish i was dead', 'wish i were dead', 'want to be dead', 'better off dead', 'hang myself'];
 const bare = (s) => tidy(s.normalize('NFD').replace(/\u093c/g, '')); // the dot under a letter is often left out
 // To "What do we beat today?" a feeling is a good answer, even one that would be a warning in the middle of a set.

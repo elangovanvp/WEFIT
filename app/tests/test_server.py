@@ -857,6 +857,18 @@ class Deploy(unittest.TestCase):
 
 
 class Repo(unittest.TestCase):
+    def test_the_plain_files_say_the_same_as_the_server(self):
+        for lang in verses.BANK:
+            text = (verses.PACKS / f"{lang}.json").read_text(encoding="utf-8")
+            self.assertEqual(text, verses.plain_pack(lang), "run: python -m server.prerender")
+            clips = re.findall(r'"\.\./clips/(\w+)\.mp3"', text)
+            self.assertGreater(len(clips), 40)
+            self.assertTrue(all((sarvam.CLIPS / f"{c}.mp3").exists() for c in clips))
+
+    def test_the_page_works_from_any_folder(self):
+        for f in [*(ROOT / "web").rglob("*.js"), ROOT / "web" / "index.html"]:
+            self.assertIsNone(re.search(r"""(fetch\(|href=|src=|import\(|from )["'`]/""", f.read_text(encoding="utf-8")), f)
+
     def test_no_key_in_any_file(self):
         for f in ROOT.rglob("*"):
             if f.is_file() and f.suffix in {".py", ".js", ".mjs", ".json", ".html", ".css", ".md", ".txt", ".example"}:

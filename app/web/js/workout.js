@@ -20,7 +20,7 @@ async function addFresh(pack, player) {
   if (pack.fresh) return;
   pack.fresh = true;
   try {
-    const r = await fetch(`/api/fresh/${pack.lang}`);
+    const r = await fetch(`api/fresh/${pack.lang}`);
     if (!r.ok) return;
     const have = new Set(pack.ladder.map((l) => l.text));
     for (const l of (await r.json()).lines.filter((l) => !have.has(l.text)).slice(0, 8)) {

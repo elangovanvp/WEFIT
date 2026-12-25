@@ -39,7 +39,7 @@ export function ics({ at, minutes, title, link }) {
 
 /** Two taps on the page after a workout. `size(day)` gives sets and reps for that day, `save` keeps the plan. */
 export async function planPanel(el, { days, first, cue, kept = {}, size, minutes, save }) {
-  const [{ $, day }, { t }, { download }] = await Promise.all([import('./ui.js'), import('./text.js'), import('./summary.js')]);
+  const [{ $, day, link }, { t }, { download }] = await Promise.all([import('./ui.js'), import('./text.js'), import('./summary.js')]);
   const ended = new Date(), date = (n) => dayOf(new Date(Date.now() + n * DAY)), show = (d) => day(`${d}T12:00`), cap = (s) => s[0].toUpperCase() + s.slice(1);
   let plan = { day: date(first), cue };
   const pick = (kind, v, label, note) => `<button class="btn" data-${kind}="${v}" aria-pressed="false">${label}${note ? `<small>${note}</small>` : ''}</button>`;
@@ -57,7 +57,7 @@ export async function planPanel(el, { days, first, cue, kept = {}, size, minutes
   el.onclick = ({ target }) => {
     const b = target.closest('[data-day], [data-cue]');
     if (b) { plan = { ...plan, ...(b.dataset.day ? { day: b.dataset.day } : { cue: b.dataset.cue }) }; paint(); }
-    if (target.closest('#cal')) download(new Blob([ics({ at: timeOf(plan, ended), minutes, title: `WEFIT: ${cap(t(`cue.${plan.cue}`))}`, link: location.origin })], { type: 'text/calendar' }), 'wefit.ics');
+    if (target.closest('#cal')) download(new Blob([ics({ at: timeOf(plan, ended), minutes, title: `WEFIT: ${cap(t(`cue.${plan.cue}`))}`, link: link() })], { type: 'text/calendar' }), 'wefit.ics');
   };
   paint();
 }

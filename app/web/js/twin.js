@@ -191,13 +191,19 @@ export class Twin {
   secondsUntil(share, most = 75) { let s = 0; while (s < most && this.guess({ ms: s * 1000 }).share < share) s += 5; return s; }
 
   // ---------- planning ----------
+  /** What it believes when the next set starts: after this much rest, or on another day. */
+  ahead({ rest = 0, fresh = false } = {}) {
+    if (fresh) return { w: spread(gather(this.w), MODEL.today.first), debt: new Float64Array(N) }; // another day is another kind of day
+    return { w: this.w, debt: rest ? this.after(this.debt, 0, rest) : this.debt };
+  }
+  /** The breath it expects to be left after a next set of so many reps. */
+  ending(reps, { ms = 7000, ...when } = {}) { return this.guess({ reps, ms, ...this.ahead(when) }).share; }
   /**
    * How many reps should the next set have? The most that lands nearest your target share while the
    * chance of a set that is too hard stays under one in four. `fresh` plans for another day, fully rested.
    */
-  plan({ target = ZONE.aim, min = 4, max = 15, ms = 7000, rest = 0, fresh = false } = {}) {
-    const w = fresh ? spread(gather(this.w), MODEL.today.first) : this.w; // another day is another kind of day
-    const debt = fresh ? new Float64Array(N) : rest ? this.after(this.debt, 0, rest) : this.debt;
+  plan({ target = ZONE.aim, min = 4, max = 15, ms = 7000, ...when } = {}) {
+    const { w, debt } = this.ahead(when);
     let best = null;
     for (let reps = min; reps <= max; reps++) {
       const g = this.guess({ reps, ms, debt, w });

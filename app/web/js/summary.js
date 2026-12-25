@@ -1,7 +1,7 @@
 // After the workout: the label, what was decided and why, and when to come back.
 import { dayOf } from './store.js';
 import { t } from './text.js';
-import { $, day, esc, screen, secs } from './ui.js';
+import { $, day, esc, link, screen, secs } from './ui.js';
 import { INK } from './rope.js';
 import { drawLabel } from './label.js';
 import { reasons } from './stage.js';
@@ -73,11 +73,11 @@ async function verse(s, { pack, n, rec }) {
   const draw = (v) => drawLabel(art, { chant: pack.answer.text + (/[!]$/.test(pack.answer.text) ? '' : '!'), marks: s.marks, reps: s.reps, verse: v, facts, single: !s.twoWitnesses });
   art.setAttribute('aria-label', `${count(s)}. ${t('lab.knots')}. ${t('lab.rays')}.`);
   await draw(null);
-  const picture = () => new Promise((ok) => art.toBlob(ok, 'image/png')), link = `${location.origin}/?lang=${pack.lang}`; // both buttons work at once, with or without the verse
+  const picture = () => new Promise((ok) => art.toBlob(ok, 'image/png')), address = link(`?lang=${pack.lang}`); // both buttons work at once, with or without the verse
   let v = null;
   $('#save').onclick = async () => download(await picture(), 'wefit.png');
   $('#share').onclick = async () => {
-    const files = [new File([await picture()], 'wefit.png', { type: 'image/png' })], text = [...(v?.lines ?? []), t('share_t', { n: s.reps }), link].join('\n');
+    const files = [new File([await picture()], 'wefit.png', { type: 'image/png' })], text = [...(v?.lines ?? []), t('share_t', { n: s.reps }), address].join('\n');
     try {
       if (navigator.canShare?.({ files })) await navigator.share({ files, text });
       else if (navigator.share) await navigator.share({ text });
@@ -85,7 +85,7 @@ async function verse(s, { pack, n, rec }) {
     } catch { /* closed the share sheet */ }
   };
   try {
-    const r = await fetch(`/api/couplet/${pack.lang}`, { method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(25000),
+    const r = await fetch(`api/couplet/${pack.lang}`, { method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(25000),
       body: JSON.stringify({ move: s.move, day: n, easier: s.easier > 0, longest: s.longest?.text ?? '', topic: s.topic ?? '' }) });
     if (!r.ok) throw new Error();
     v = await r.json();

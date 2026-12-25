@@ -33,7 +33,7 @@ function prismOnce() {
   const had = new Map();
   return (text, expected) => {
     const k = `${text}|${expected}`;
-    if (!had.has(k)) had.set(k, fetch('/api/meaning', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, expected }) }).then((r) => (r.ok ? r.json() : null)).catch(() => null));
+    if (!had.has(k)) had.set(k, fetch('api/meaning', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, expected }) }).then((r) => (r.ok ? r.json() : null)).catch(() => null));
     return had.get(k);
   };
 }

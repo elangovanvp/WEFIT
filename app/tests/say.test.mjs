@@ -43,3 +43,8 @@ test('Prism is asked when the rules are not sure, and the careful reading wins',
   const w = await sayAt('work', 'बाहर कौन आया है देखो', { pack: packs.hi, meaning: async () => ({ meaning: 'other', confidence: 0.9 }) });
   assert.equal(w.did, 'nothing'); assert.equal(w.prism.meaning, 'other');
 });
+
+test('when nobody can say what a whole sentence means, it stops and asks. One odd word is no reason', async () => {
+  assert.equal((await at('hi', 'पंखा बिजली तेल वाला')).work, 'ask');
+  assert.equal((await at('hi', 'पंखा')).work, 'nothing');
+});

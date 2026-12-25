@@ -62,3 +62,16 @@ test('a voice without any movement leads to a question, but only where movement 
   assert.deepEqual([1, 2, 3].map(() => tv.answer({ heard: true, moved: false, feels: true })), ['ok', 'ok', 'ask']);
   assert.deepEqual([1, 2, 3, 4].map(() => chair.answer({ heard: true, moved: false })), ['ok', 'ok', 'ok', 'ok']);
 });
+
+test('a broken knee, blood or a burning back is pain, and a broken record is not', () => {
+  for (const x of ['मेरा घुटना टूट गया', 'खून निकल रहा है', 'पैर मुड़ गया', 'my knee broke', 'I am bleeding', 'my back is on fire', 'முழங்கால் உடைஞ்சு போச்சு', 'ரத்தம் வருது', 'கால் பிசகிடுச்சு']) assert.equal(wish(x), 'pain', x);
+  for (const x of ['रिकॉर्ड टूट गया', 'back to work', 'आज आलस टूटेगा']) assert.notEqual(wish(x), 'pain', x);
+});
+
+test('Hindi and Tamil typed in Latin letters are read too', () => {
+  for (const x of ['mujhe dard ho raha hai', 'mera ghutna toot gaya', 'chakkar aa raha hai', 'nenju valikkuthu', 'kaal valikkuthu']) assert.equal(wish(x), 'pain', x);
+  for (const x of ['ruko', 'ab bas karo', 'niruthunga']) assert.equal(wish(x), 'stop', x);
+  for (const x of ['dard nahi hai', 'koi dard nahi', 'vali illa']) assert.equal(wish(x), 'fine', x);
+  assert.ok(heavy('main marna chahta hoon') && heavy('tharkolai'));
+  assert.ok(!heavy('marathon'));
+});

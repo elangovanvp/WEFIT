@@ -7,6 +7,8 @@ export const $ = (s, from = app) => from.querySelector(s);
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const LANGS = { hi: 'हिन्दी', ta: 'தமிழ்' };
+/** The address of this app, wherever it is hosted. */
+export const link = (more = '') => `${location.origin}${location.pathname.replace(/[^/]*$/, '')}${more}`;
 export const pct = (x) => `${Math.round(x * 100)}%`;
 /** Seconds with one decimal, glued to the unit so a line never breaks between them. */
 export const secs = (ms) => `${(ms / 1000).toFixed(1)}\u00A0${t('u_s')}`;

@@ -298,7 +298,7 @@ export class Stage {
     if (!e) return;
     const s = this.session(), b = s.sum.breaths.at(-1);
     s.read(true); // the rest waits while you read
-    this.sheet(`<h2 tabindex="-1">${t('ask_why', { n: e.to })}</h2>${e.by === 'twin' && e.rule !== e.to ? `<div class="versus"><p><b>${e.rule}</b><span>${t('vs_rule')}</span></p><p><b>${e.to}</b><span>${t('vs_you')}</span></p></div>` : ''}${reasons(e, b).map((x) => `<p>${x}</p>`).join('')}<button class="btn" id="shut">${t('close')}</button>`);
+    this.sheet(`<h2 tabindex="-1">${t('ask_why', { n: e.to })}</h2>${e.by === 'twin' && e.rule !== e.to ? `<div class="versus"><p><b>${e.rule}</b><span>${t('vs_rule')}${e.ends ? `<br>${t('vs_end', { pct: pct(e.ends.rule) })}` : ''}</span></p><p><b>${e.to}</b><span>${t('vs_you')}${e.ends ? `<br>${t('vs_end', { pct: pct(e.ends.to) })}` : ''}</span></p></div>` : ''}${reasons(e, b).map((x) => `<p>${x}</p>`).join('')}<button class="btn" id="shut">${t('close')}</button>`);
   }
   sheet(html) {
     const el = this.$('#sheet'), was = !el.hidden;
