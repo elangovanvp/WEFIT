@@ -78,7 +78,7 @@ async function verse(s, { pack, n, rec }) {
   };
   try {
     const r = await fetch(`/api/couplet/${pack.lang}`, { method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(25000),
-      body: JSON.stringify({ move: s.move, reps: s.reps, day: n, easier: s.easier > 0, longest: s.longest?.text ?? '', topic: s.topic ?? '' }) });
+      body: JSON.stringify({ move: s.move, day: n, easier: s.easier > 0, longest: s.longest?.text ?? '', topic: s.topic ?? '' }) });
     if (!r.ok) throw new Error();
     v = await r.json();
   } catch { v = { lines: pack.couplets[(n - 1) % pack.couplets.length], by: 'saved' }; }

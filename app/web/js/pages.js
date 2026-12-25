@@ -4,7 +4,7 @@ import { Crew, firstShout, wav } from './crew.js';
 import { Player } from './player.js';
 import { Rope } from './rope.js';
 import { Twin, ZONE } from './twin.js';
-import { blank, clips, dayOf, daysSince, wipe } from './store.js';
+import { blank, clips, copyOf, dayOf, daysSince, restore, wipe } from './store.js';
 import { UI, phoneUi, setUi, t, ui } from './text.js';
 import { $, LANGS, NAVY, app, day, drawMast, esc, mast, pct, screen } from './ui.js';
 import { download } from './summary.js';
@@ -113,11 +113,22 @@ export function settings() {
     <label class="check"><input type="checkbox" id="asks" ${me.ask !== false ? 'checked' : ''}><span><b>${t('ask_h')}</b><br>${t('ask_s')}</span></label>
     <fieldset><legend>${t('goal')}</legend>${pick('goal', [2, 3, 4, 5].map((n) => [n, n]), me.goal)}</fieldset>
     <section class="stack"><h2>${t('priv_h')}</h2><ul class="plain">${t('priv').map((x) => `<li>${esc(x)}</li>`).join('')}</ul></section>
+    <section class="stack"><h2>${t('copy_h')}</h2><p>${t('copy_s')}</p><div class="row"><button class="btn" id="copy">${t('copy_save')}</button><button class="btn" id="back">${t('copy_back')}</button><input type="file" id="file" accept=".json,application/json" hidden></div><p id="msg" role="status"></p></section>
     <button class="btn wide" id="wipe">${t('wipe')}</button><p class="small soft">${t('made')} ${t('note')}</p>`);
   app.onchange = ({ target }) => {
     if (target.name === 'ui') { me.ui = target.value; setUi(me.ui); keep(); go('settings', { back: true }); $(`[name=ui][value=${me.ui}]`).focus(); }
     if (target.id === 'asks') { me.ask = target.checked; me.silent = 0; keep(); }
     if (target.name === 'goal') { me.goal = +target.value; keep(); }
+  };
+  $('#copy').onclick = () => download(new Blob([copyOf(me)], { type: 'application/json' }), `wefit-${dayOf()}.json`);
+  $('#back').onclick = () => $('#file').click();
+  $('#file').onchange = async ({ target }) => {
+    const file = target.files[0]; target.value = '';
+    if (!file) return;
+    const before = JSON.stringify(me), n = file.size < 4e6 ? restore(me, await file.text()) : null;
+    try { new Twin(me.twin ?? {}).begin({ move: me.move }); } catch { Object.assign(me, JSON.parse(before)); } // a broken twin is worse than none
+    if (n !== null) keep();
+    $('#msg').textContent = n === null ? t('copy_no') : t('copy_ok', { n });
   };
   let armed = false;
   $('#wipe').onclick = async ({ target }) => {

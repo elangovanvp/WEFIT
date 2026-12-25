@@ -280,7 +280,7 @@ export class Session {
     this.io.show({ phase: 'repeat', say: line.text });
     const a = await this.listen({ kind: 'line', line });
     if (a.heard && !a.broke && line.syl > (this.sum.longest?.syl ?? 0)) this.sum.longest = { text: line.text, syl: line.syl };
-    if (line.own && a.heard) this.sum.ownSaid = (this.sum.ownSaid ?? 0) + 1;
+    if (line.own) a.words?.then((w) => { if (w?.text && isChant(w.text, line.text)) this.sum.ownSaid = (this.sum.ownSaid ?? 0) + 1; }); // said, and not only heard as some sound
     this.io.show({ lineOk: a.heard && !a.broke });
     return a;
   }

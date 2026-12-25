@@ -97,7 +97,7 @@ export function opening({ move, past = [], active = 'some', twin = null, gentle 
   if (last.ended === 'spent' || last.ended === 'no-reply') return out(Math.min(base, from) * 0.7, last.ended, true);
   if (last.ended === 'stopped') return out(Math.min(from, same?.start ?? base), 'stopped', true);
   const today = past.filter((s) => s.day === localDay(now)).length;
-  if (today) return out(Math.min(from, same?.start ?? base) * (today > 1 ? 0.7 : 1), 'again', true);
+  if (today) { const o = out(Math.min(from, same?.start ?? base) * (today > 1 ? 0.7 : 1), 'again', true); return { ...o, max: Math.min(max, o.reps) }; } // not a day to grow twice
   if (days > 21) return out(from * 0.7, 'away', true);
   if (!same) return out(slow ? base + 1 : base, slow ? `slow${slow > 1 ? slow : ''}` : hurt >= 0 ? 'careful' : 'new-move', true);
   if (top) return out(from, 'top');

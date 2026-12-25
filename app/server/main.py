@@ -178,7 +178,6 @@ async def fresh(lang: str):
 
 class Facts(BaseModel):
     move: str = "squat"
-    reps: int = Field(0, ge=0, le=2000)
     day: int = Field(1, ge=1, le=5000)
     easier: bool = False
     longest: str = Field("", max_length=90)
@@ -215,7 +214,7 @@ async def own(lang: str, said: Topic):
 
 @app.get("/api/own-clip/{cid}")
 async def own_clip(cid: str):
-    said = verses.OWN.pop(cid, None)  # once, and then it is gone
+    said = verses.take_own(cid)  # handed out once, and then it is gone
     if not said:
         raise HTTPException(404)
     try:
@@ -358,7 +357,7 @@ async def relay(browser: WebSocket, lang: str):
             if m["type"] == "websocket.disconnect":
                 return
             ok = ear is not None and connecting.done()
-            sound, text, good = m.get("bytes"), m.get("text") or "", False
+            sound, text, good, fine = m.get("bytes"), m.get("text") or "", False, False  # good: sound we could use. fine: an order we understood
             try:
                 if sound and ok and live and 320 <= len(sound) <= 16000 and len(sound) % 2 == 0:
                     good = True
@@ -372,7 +371,7 @@ async def relay(browser: WebSocket, lang: str):
                 elif 0 < len(text) <= 200:
                     order = Order.model_validate_json(text)
                     if order.t == "start" and ok:
-                        good = True
+                        fine = True
                         if live:  # the last "stop" got lost
                             await end_turn()
                         if sarvam.budget.left("listen_seconds") < 1:
@@ -383,7 +382,7 @@ async def relay(browser: WebSocket, lang: str):
                         await ear.send('{"event":"speech_start"}')
                         live = True
                     elif order.t == "stop" and live:
-                        good = True
+                        fine = True
                         await end_turn()
             except (sarvam.websockets.ConnectionClosed, OSError):
                 live = False
@@ -392,7 +391,7 @@ async def relay(browser: WebSocket, lang: str):
                 pass
             if good:
                 useful = time.monotonic()
-            else:  # nonsense is read slowly, so a flood of it cannot hold up the other visitors
+            elif not fine:  # orders alone keep no line open. Nonsense is read slowly, so a flood of it cannot hold up the other visitors
                 useful -= IDLE / JUNK
                 await asyncio.sleep(0.02)
             if connecting.done() and reader and reader.done():  # Saaras hung up while we were quiet

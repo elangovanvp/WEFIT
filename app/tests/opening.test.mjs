@@ -52,3 +52,28 @@ test('finishing a quiet set earns one more, but not on day one and not after a s
   assert.equal(decide({ ...q, feel: 'less' }).to, 5);
   assert.equal(decide({ ...q, reps: LIMITS.max }).to, LIMITS.max);
 });
+
+const again = (o, i, more = {}) => ({ day: day(60 - 2 * i), move: 'squat', slow: o.slow, sets: o.sets, start: o.reps, next: Math.min(o.reps + 2, o.max), tries: size(o), reps: size(o), ended: 'done', ...more });
+test('after pain, only what you did since then counts', () => {
+  const past = [];
+  for (let i = 0; i < 10; i++) past.push(again(opening({ move: 'squat', past, now: NOW - (60 - 2 * i) * DAY }), i));
+  const best = Math.max(...past.map((p) => p.tries));
+  past.push({ ...past.at(-1), day: day(6), ended: 'pain', next: 10, tries: 20, reps: 20 });
+  const first = open(past);
+  assert.equal(first.why, 'pain');
+  past.push({ ...again(first, 28), day: day(4) });
+  const second = open(past);
+  assert.ok(size(second) <= size(first) + 4, `${size(first)} then ${size(second)}, and not back to ${best}`);
+});
+test('somebody strong finds a next step for a long time, and is told when there is no more', () => {
+  const past = [], seen = [];
+  for (let i = 0; i < 150; i++) { const o = opening({ move: 'squat', past, now: NOW - (400 - 2 * i) * DAY }); seen.push(o.why); past.push({ ...again(o, 0), day: day(400 - 2 * i) }); }
+  const steps = ['slow', 'slow2', 'slow3', 'top'].map((x) => seen.indexOf(x));
+  assert.ok(steps.every((x, i) => x > (steps[i - 1] ?? 0)), `${steps}`);
+  assert.ok(past.some((p) => p.slow === 3 && p.sets === 4));
+});
+test('a second workout on the same day adds nothing', () => {
+  const past = [w(6, 2, 7, 9), w(3, 3, 8, 10), w(0, 3, 9, 11)], o = open(past);
+  assert.equal(o.why, 'again');
+  assert.ok(o.reps <= 9 && o.sets === 2 && o.max === o.reps);
+});

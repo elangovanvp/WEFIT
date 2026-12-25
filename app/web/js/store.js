@@ -25,6 +25,29 @@ export const draft = {
   /** Left alone while it is fresh, because it may belong to a workout that is still running in another tab. */
   take() { try { const s = JSON.parse(localStorage.getItem(`${KEY}.draft`)); if (!s || Date.now() - s.at < 180000) return null; this.drop(); return s; } catch { return null; } },
 };
+const MOVES = ['squat', 'chair', 'seated'], num = (x) => Number.isFinite(x);
+/** Anything a file may hold: plain values, and no sign that could become part of a page. */
+const plain = (x, deep = 0) => {
+  if (typeof x === 'string') return /[<>&"]/.test(x) || x.length > 300 ? '' : x;
+  if (x === null || typeof x === 'boolean' || num(x)) return x;
+  if (typeof x !== 'object' || deep > 7) return null;
+  return Array.isArray(x) ? x.slice(0, 3000).map((y) => plain(y, deep + 1)) : Object.fromEntries(Object.entries(x).filter(([k]) => /^\w{1,24}$/.test(k) && k !== '__proto__').map(([k, y]) => [k, plain(y, deep + 1)]));
+};
+/** Everything but the voices, as a file for a new phone. */
+export const copyOf = (data) => JSON.stringify({ wefit: 1, ...Object.fromEntries(['move', 'goal', 'twin', 'usual', 'sessions'].map((k) => [k, data[k]])) });
+/** Adds what such a file holds to what is already here. The health questions are always asked again. Returns how many workouts, or null if it is some other file. */
+export function restore(data, text) {
+  let f;
+  try { f = plain(JSON.parse(text)); } catch { return null; }
+  if (f?.wefit !== 1 || !Array.isArray(f.sessions)) return null;
+  const good = f.sessions.filter((s) => num(s?.id) && /^\d{4}-\d\d-\d\d$/.test(s.day) && MOVES.includes(s.move) && ['reps', 'start', 'next'].every((k) => num(s[k])) && (s.marks ?? []).every(Array.isArray) && (s.verse ?? []).every((v) => typeof v === 'string'));
+  if (f.sessions.length && !good.length) return null;
+  const have = new Set(data.sessions.map((s) => s.id));
+  data.sessions = [...data.sessions, ...good.filter((s) => !have.has(s.id))].sort((a, b) => a.id - b.id);
+  if ((f.twin?.guesses?.length ?? 0) > (data.twin?.guesses?.length ?? 0)) Object.assign(data, { twin: f.twin, usual: f.usual ?? null });
+  if (!have.size) Object.assign(data, { ...(MOVES.includes(f.move) ? { move: f.move } : {}), ...([2, 3, 4, 5].includes(f.goal) ? { goal: f.goal } : {}) });
+  return good.length;
+}
 export function wipe() { try { localStorage.removeItem(KEY); localStorage.removeItem(`${KEY}.draft`); } catch { /* private mode */ } return clips.clear(); }
 
 export const dayOf = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

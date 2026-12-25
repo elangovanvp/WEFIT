@@ -39,7 +39,8 @@ export class Stage {
     this.up = this.$('#up'); this.down = this.$('#down');
     this.calm = calm();
     this.rope = new Rope(this.$('#rope'), { calm: this.calm, onLine: (y, D) => this.wipe(y, D) });
-    this.rope.scene({ ...SCENES.them, line: 1 - this.edge, now: true });
+    this.clear();
+    this.rope.scene({ ...SCENES.them, line: 1 - this.foot, now: true });
     this.$('#stop').onclick = onStop;
     this.figure = new Figure(this.$('#me'), press ? 'seated' : move); this.low = 0; this.pose(0);
     root.querySelector('h1').focus({ preventScroll: true });
@@ -88,13 +89,20 @@ export class Stage {
   }
   free(half, html) { half.querySelector('.band').hidden = true; const f = half.querySelector('.free'); f.hidden = false; f.innerHTML = html; return f; }
   refit() {
+    this.clear();
     for (const h of [this.up, this.down]) { const b = h.querySelector('.band'), w = b.querySelector('.word'); if (!b.hidden && w.textContent) this.fill(b); }
     if (!this.$('#marks').hidden) this.labels();
   }
-  /** How far from the edge the rope stops. A wide screen gives more room to the word. */
-  get edge() { return Math.max(this.rope.W > this.rope.H ? 0.23 : 0.28, (92 + this.rope.D * 2.7) / this.rope.H); } // the lower strand hangs deep in a squat, and must not touch the count
+  /** How far from the top the rope stops, and from the bottom. A wide screen gives more room to the word. */
+  get edge() { return this.rope.W > this.rope.H ? 0.23 : 0.28; }
+  get foot() { return Math.max(this.edge, (92 + this.rope.D * 2.7) / this.rope.H); } // the lower strand hangs deep in a squat, and must not touch the count
+  /** The words keep clear of both strands, however thick the rope is on this screen. */
+  clear() {
+    const { H, D } = this.rope, off = H < 480 ? Math.max(18, D * 0.9) : Math.max(36, D * 1.45), put = (k, v) => this.$('.stage').style.setProperty(k, v);
+    put('--edge', `${(this.edge * 100).toFixed(1)}%`); put('--foot', `${(this.foot * 100).toFixed(1)}%`); put('--off', `${off.toFixed(0)}px`);
+  }
   scene(name, more = {}) {
-    if (name === 'them') more = { line: 1 - this.edge, ...more };
+    if (name === 'them') more = { line: 1 - this.foot, ...more };
     if (name === 'you' || name === 'miss') more = { line: this.edge, ...more };
     const el = this.$('.stage');
     el.dataset.side = name; el.dataset.low = LOW_TEXT[name];
@@ -240,13 +248,14 @@ export class Stage {
     const words = v ? t(v.hit ? 'r_in' : v.side === 'over' ? 'r_over' : 'r_under', { a: pct(v.lo), b: pct(v.hi) }) : '';
     this.$('.topbar').hidden = true;
     this.free(this.up, p.share == null ? '' : `<p class="big">${t(`band.${p.band}`)}</p><p class="lead"><span class="num">${pct(p.share)}</span> ${t('of_rest')}</p>`);
-    this.free(this.down, `<p class="next huge"><span>${t(p.last ? 'next_time' : 'next')}</span>${this.change(c)}</p>${words ? `<p class="lead">${words}</p>` : ''}${this.because(c, p.band)}`);
+    const f = this.free(this.down, `<p class="next huge"><span>${t(p.last ? 'next_time' : 'next')}</span> ${this.change(c)}</p>${words ? `<p class="lead">${words}</p>` : ''}${this.because(c, p.band)}`);
+    for (const x of [...f.querySelectorAll('.extra')].reverse()) if (f.scrollHeight > f.clientHeight + 2) x.remove(); // on a small screen the number and the guess come first
     this.announce(`${p.share == null ? '' : `${t(`band.${p.band}`)}, ${pct(p.share)} ${t('of_rest')}`}. ${words} ${t(p.last ? 'next_time' : 'next')}: ${c.to}`);
   }
   /** One line when the number would surprise you: the simple rule disagrees, or an easy set changes nothing. */
   because(c, band) {
-    const s = c.by === 'twin' && c.rule !== c.to ? t('r_rule', { n: c.rule }) : c.way === 'same' && band === 'easy' && ['fresh', 'rhythm', 'unsure', 'halted', 'top'].includes(c.by) ? t(`w.${c.by}`, { n: c.to, lost: c.lost, tries: c.tries }) : '';
-    return s ? `<p class="lead">${s}</p>` : '';
+    const s = c.by === 'twin' && c.rule !== c.to ? [t('r_rule', { n: c.rule }), c.today && t(`w.day_${c.today.kind}`)] : c.last && c.today?.kind === 'hard' && c.way === 'more' ? t('r_hope') : c.way === 'same' && band === 'easy' && ['fresh', 'rhythm', 'unsure', 'halted', 'top'].includes(c.by) ? t(`w.${c.by}`, { n: c.to, lost: c.lost, tries: c.tries }) : '';
+    return [s].flat().filter(Boolean).map((x) => `<p class="lead extra">${x}</p>`).join('');
   }
   change(c) { return c.to === c.from ? `<b>${c.to}</b> <span>${t('same')}</span>` : `<b><s aria-hidden="true">${c.from}</s> ${c.to}</b>`; }
 
@@ -261,8 +270,9 @@ export class Stage {
       if (!se || !this.$('#back')) return;
       if (twin && !this.quiet) {
         const g = twin.guess({ ms: Math.max(0, now() - (se.lastRep ?? now())) });
-        const left = Math.ceil(((se.restUntil ?? now()) - now()) / 5000) * 5; // a whole line follows, so this is honest: about
-        this.text('#back', left > 0 ? t('rest_left', { s: left }) : t('rest_line')); this.text('#est', t('rest_back', { n: Math.round(Math.min(1, g.share) * 100) }));
+        const until = se.restUntil > from ? se.restUntil : null, left = until && Math.ceil((until - now()) / 5000) * 5; // a whole line follows, so this is honest: about
+        this.text('#back', !until ? '' : left > 0 ? t('rest_left', { s: left }) : t('rest_line'));
+        this.text('#est', p.broke ? '' : t('rest_back', { n: Math.round(Math.min(1, g.share) * 100) })); // your broken line knows better than the guess
         this.rope.scene({ sag: 0.015 + 0.09 * Math.max(0, 1 - g.share) });
       } else { this.text('#back', `${Math.max(0, Math.round((now() - from) / 1000))}\u00A0s`); }
     };
@@ -310,10 +320,11 @@ export class Stage {
       this.alarm(kind);
       const head = t(grave ? 'cue.heavy' : pain ? 'cue.pain' : spent ? 'cue.spent' : kind === 'stop' ? 'paused' : 'cue.ask');
       const f = this.free(this.down, `<h2 class="big" tabindex="-1">${head}</h2><p>${pain ? t('pain_p') : grave ? t('heavy_p') : spent ? t('spent_p') : this.session()?.io.canHear?.() ? t('say_too') : t('tap_too')}</p>
-        <div class="stack">${pain ? `<a class="btn fill" href="tel:112">${t('call_112')}</a>` : grave ? `<a class="btn fill" href="tel:14416">${t('call_14416')}</a>` : `<button class="btn fill" id="ok">${t('im_ok')}</button>`}${pain || spent || grave ? '' : `<button class="btn" id="hold">${t('rest_first')}</button>`}<button class="btn" id="end">${t('finish')}</button></div>${ms ? `<p class="small">${t('auto')}</p>` : ''}`);
+        <div class="stack">${pain ? `<a class="btn fill" href="tel:112">${t('call_112')}</a>` : grave ? `<a class="btn fill" href="tel:14416">${t('call_14416')}</a>` : `${spent ? '' : `<button class="btn fill" id="ok">${t('im_ok')}</button><button class="btn" id="hold">${t('rest_first')}</button>`}`}<button class="btn${spent ? ' fill' : ''}" id="end">${t('finish')}</button>${pain || grave ? '' : `${spent ? `<button class="btn" id="ok">${t('im_ok')}</button>` : ''}<button class="btn" id="hurts">${t('hurts')}</button>`}</div>${ms ? `<p class="small">${t('auto')}</p>` : ''}`);
       this.text('#alarm', `${head}. ${pain ? t('pain_p') : grave ? t('heavy_p') : ''}`);
       if (this.$('#ok')) this.$('#ok').onclick = () => done('continue');
       if (this.$('#hold')) this.$('#hold').onclick = () => done('rest');
+      if (this.$('#hurts')) this.$('#hurts').onclick = () => done('hurt');
       this.$('#end').onclick = () => done('finish');
       f.querySelector('h2').focus();
       if (ms) wait(ms).then(() => done(null));
@@ -331,9 +342,10 @@ export class Stage {
 /** One decision, told as short sentences. Used on the stage and again on the summary. */
 export function reasons(e, breath = null) {
   const w = (k, v) => t(`w.${k}`, v), out = [];
-  if (e.quiet) return [w('none')];
+  if (e.quiet) return [...(e.by === 'rule' ? [] : [w(e.by, { n: e.to })]), w('none')].map(esc);
   if (breath) out.push(w('now', { now: secs(breath.ms), rest: secs(breath.restMs), pct: pct(e.share) }), w(e.share < 0.4 ? 'low' : e.share >= 0.6 ? 'high' : 'mid'));
   out.push(w(e.by, { n: e.to, lost: e.lost, tries: e.tries }));
+  if (e.today) out.push(w(`day_${e.today.kind}`));
   if (e.flip) out.push(w('flip', { pct: pct(e.flip.share), n: e.flip.to }));
   if (e.by === 'twin' && e.trust) out.push(w('trust', { r: e.trust.right, n: e.trust.scored }));
   return out.map(esc);

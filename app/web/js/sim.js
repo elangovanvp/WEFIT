@@ -6,16 +6,22 @@
 import { Twin, Usual } from './twin.js';
 
 const VOICE = 1.12, REFRAINS = 6; // rested, they say the refrain six times on one breath
-// The demo's day: 7 reps as last time, but today every rep costs them 1.6 times as much, as after a bad night. The app is not told.
-export const TODAY = { reps: 7, tires: 1.6 };
+// The demo's day: 7 reps as last time, but today every rep costs them 2.3 times as much, as after a very bad night. The app is not told.
+export const TODAY = { reps: 7, tires: 2.3 };
 /** These lungs do not follow the app's own formula, or its good guesses would prove nothing: later reps cost more, and breath comes back fast at first, then slowly. */
 export class Lungs {
   constructor(tires = 1) { this.tires = tires; this.fast = 0; this.slow = 0; this.k = 0; }
   get debt() { return Math.min(0.97, this.fast + this.slow); }
-  rep(n = 1) { while (n--) { const add = (1 - this.debt) * Math.min(0.9, this.tires * (0.075 + 0.008 * this.k++)); this.fast += add * 0.62; this.slow += add * 0.38; } }
-  rest(s) { this.fast *= Math.exp(-s / 32); this.slow *= Math.exp(-s / 170); if (s > 5) this.k = 0; }
+  rep(n = 1) { while (n--) { const add = (1 - this.debt) * Math.min(0.9, this.tires * (0.075 + 0.008 * this.k++)); this.fast += add * 0.8; this.slow += add * 0.2; } }
+  rest(s) { this.fast *= Math.exp(-s / 40); this.slow *= Math.exp(-s / 170); if (s > 5) this.k = 0; }
 }
 
+/** One set at the pace of the app: a rep every three seconds, a long line after the fourth, then the way to the breath check. */
+function live(lungs, twin, reps) {
+  const pass = (s) => { lungs.rest(s); twin.rested(s * 1000); };
+  for (let k = 1; k <= reps; k++) { if (k > 1) pass(k === 5 ? 12 : 3); lungs.rep(); twin.did(1); }
+  pass(8.4);
+}
 /** Three earlier workouts of the pretend person, lived through the real twin. Only for the demo, and always labelled. */
 export function madeUpPast(move, restMs, now = Date.now()) {
   const twin = new Twin(), usual = new Usual(), wobble = [0.05, -0.04, 0.03, -0.05, 0.02, -0.03], sessions = [], n = TODAY.reps;
@@ -25,10 +31,10 @@ export function madeUpPast(move, restMs, now = Date.now()) {
     twin.begin({ move, days: i ? 3 : 0 });
     usual.add(restMs * (1 + wobble[i] / 2), 3);
     for (let set = 1; set <= 2; set++) {
-      lungs.rep(n); lungs.rest(7); twin.did(n); twin.rested(7000);
+      live(lungs, twin, n);
       const guess = twin.guess(), got = 1 - lungs.debt + wobble[i * 2 + set - 1], r = twin.learn(got, guess, day);
       breaths.push({ set, share: got, lo: r.lo, hi: r.hi, guess: r.share, restMs, ms: got * restMs });
-      lungs.rest(30); twin.rested(30000);
+      lungs.rest(35); twin.rested(35000);
     }
     sessions.push({ day, n: i + 1, move, reps: 2 * n, sets: 2, next: n, ended: 'done', breaths, facts: twin.facts(), marks: [Array(n).fill('both'), Array(n).fill('both')] });
   }

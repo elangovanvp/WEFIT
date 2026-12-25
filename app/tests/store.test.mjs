@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 const box = new Map();
 globalThis.localStorage = { getItem: (k) => box.get(k) ?? null, setItem: (k, v) => box.set(k, String(v)), removeItem: (k) => box.delete(k) };
-const { draft, load, save } = await import('../web/js/store.js');
+const { blank, copyOf, draft, load, restore, save } = await import('../web/js/store.js');
 const { readWords } = await import('../web/js/guard.js');
 const fresh = () => box.clear();
 
@@ -40,4 +40,27 @@ test('calls for help stop the workout even without Prism', () => {
 test('a stop word that belongs to the call itself does not stop, but said alone it does', () => {
   assert.equal(readWords('நில்லு', 'ஐலசா', 'நேரா நில்லு') === 'stop', false);
   assert.equal(readWords('நில்லு', 'ஐலசா', 'ஏலேலோ'), 'stop');
+});
+
+const one = (id, o = {}) => ({ id, day: '2026-12-25', move: 'squat', reps: 14, start: 7, next: 8, marks: [['both']], verse: ['a', 'b'], lang: 'hi', ...o });
+test('a copy of the history brings everything back on a new phone, but the health questions are asked again', () => {
+  const old = { ...blank(), okOn: '2026-12-01', gentle: true, move: 'chair', sessions: [one(1), one(2)], twin: { guesses: [1, 2, 3] }, usual: { ms: 9 } }, now = blank();
+  assert.equal(restore(now, copyOf(old)), 2);
+  assert.deepEqual([now.sessions, now.twin, now.move, now.okOn, now.gentle], [old.sessions, old.twin, 'chair', null, false]);
+  assert.equal(restore(now, copyOf(old)), 2);
+  assert.equal(now.sessions.length, 2, 'twice is once');
+});
+test('a copy never takes away what is here, and a strange file changes nothing', () => {
+  const now = { ...blank(), sessions: [one(5)], twin: { guesses: [1, 2, 3, 4] } };
+  restore(now, copyOf({ ...blank(), sessions: [one(1)], twin: { guesses: [1] } }));
+  assert.deepEqual([now.sessions.map((s) => s.id), now.twin.guesses.length], [[1, 5], 4]);
+  const before = JSON.stringify(now);
+  for (const x of ['', '{}', '[1]', 'null', '{"wefit":1}', '{"wefit":1,"sessions":[{"id":1}]}', '{"wefit":2,"sessions":[]}']) assert.equal(restore(now, x), null, x);
+  assert.equal(JSON.stringify(now), before);
+});
+test('nothing in a copy can become part of a page', () => {
+  const now = blank();
+  restore(now, JSON.stringify({ wefit: 1, twin: { a: '<img src=x>' }, sessions: [one(1, { lang: '"><img src=x onerror=alert(1)>', verse: ['<b>'], extra: { '<i>': 1 } }), one(2, { day: '<b>' }), one(3, { reps: '<b>' })] }));
+  assert.equal(now.sessions.length, 1);
+  assert.ok(!/[<>]/.test(JSON.stringify(now)));
 });

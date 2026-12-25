@@ -207,7 +207,22 @@ export class Coach {
     await this.wait(end - this.now());
   }
   has(key) { return this.player.loaded.has(this.pack.say[key]?.url); }
-  async say(key) { const s = this.pack.say[key]; return this.speak(await this.ready(s.url), s.text.length / 2.2); }
+  async say(key) {
+    const s = this.pack.say[key], clip = await this.ready(s.url);
+    return (!clip && (await this.ownVoice(s.text))) || this.speak(clip, s.text.length / 2.2);
+  }
+  /** A line whose sound is missing, or did not come: the phone's own voice says it, if it has one for this language. Not in the demo. */
+  async ownVoice(text) {
+    const synth = globalThis.speechSynthesis, voice = !this.sim && synth?.getVoices().find((v) => v.localService && v.lang.toLowerCase().startsWith(this.pack.lang));
+    if (!voice) return false;
+    const u = Object.assign(new SpeechSynthesisUtterance(text), { voice, lang: voice.lang }), most = 2500 + text.length * 140;
+    const ended = new Promise((ok) => { u.onend = u.onerror = ok; });
+    this.busyUntil = this.now() + most;
+    synth.speak(u);
+    await Promise.race([ended, this.wait(most)]);
+    this.busyUntil = this.now() + 250;
+    return true;
+  }
   async call(line, speed) {
     const clip = await this.ready(line.clips[speed] ?? line.clips.normal);
     this.player.beat(clip ? clip.ms / 1000 : 1);
@@ -221,7 +236,7 @@ export class Coach {
   }
   hit(counted) { this.busyUntil = this.now() + 450; if (counted) { this.player.drum('dha', undefined, 0.9); navigator.vibrate?.(30); } else this.player.drum('ti', undefined, 0.35); }
   hush() {
-    this.player.hush(); this.busyUntil = 0;
+    this.player.hush(); this.busyUntil = 0; globalThis.speechSynthesis?.cancel();
     if (this.turn) { this.turn = null; this.ear?.stop(); this.show({ voice: false }); }
   }
   /** Sends the few words about today. The lines that come back join the others once their sound is here. Returns how many. */

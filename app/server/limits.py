@@ -21,18 +21,23 @@ def setting(name: str, default: str = "") -> str:
 
 class Budget:
     """
-    Everything that costs money has two limits: one for all visitors together, and a third of it for any one visitor.
-    The share is large on purpose. A whole office, or many people on one mobile network, can look like one visitor.
+    Everything that costs money has two limits: one for all visitors together, and a share of it for any one visitor.
+    The share is a third on purpose. A whole office, or many people on one mobile network, can look like one visitor.
+    What a stranger could empty with a few quick requests has a smaller share, and a limit for each minute.
     """
     DEFAULTS = {
-        "voice_chars": 12000, "writes": 150, "decisions": 600, "listen_seconds": 5400, "connects": 900,  # in one day
+        "voice_chars": 30000, "writes": 600, "decisions": 600, "listen_seconds": 5400, "connects": 900,  # in one day
         "sockets": 20, "couplets": 8, "meanings": 12, "requests": 1500,  # at the same moment. Sarvam lists 20 live lines for "Pay as you go"
     }
 
+    SHARE, SMALL = 1 / 3, {"writes": 0.1, "voice_chars": 0.2}  # 60 writes are lines for about 15 workouts
+    MINUTE = {"writes": 12, "decisions": 30}  # for one visitor
+
     def __init__(self):
         self.max = {k: int(setting(f"WEFIT_MAX_{k.upper()}", str(v))) for k, v in self.DEFAULTS.items()}
-        share = float(setting("WEFIT_VISITOR_SHARE") or 1 / 3)
-        self.each = {k: math.ceil(v * share) for k, v in self.max.items()}
+        share = setting("WEFIT_VISITOR_SHARE")
+        self.each = {k: math.ceil(v * float(share or self.SMALL.get(k, self.SHARE))) for k, v in self.max.items()}
+        self.minute, self.lately = None, Counter()
         self.day, self.open = None, Counter()
         self._roll()
 
@@ -51,8 +56,14 @@ class Budget:
         from .sarvam import Unavailable
         if self.left(kind) < amount:
             raise Unavailable(f"daily limit reached: {kind}")
+        if (who := visitor.get()) and kind in self.MINUTE:
+            if (now := int(time.monotonic() // 60)) != self.minute:
+                self.minute, self.lately = now, Counter()
+            if self.lately[who, kind] + amount > self.MINUTE[kind]:
+                raise Unavailable(f"too fast: {kind}")
+            self.lately[who, kind] += amount
         self.used[kind] += amount
-        if who := visitor.get():  # only someone who spends gets a record, so the daily limits also limit this table
+        if who:  # only someone who spends gets a record, so the daily limits also limit this table
             mine = self.used_by.setdefault(who, {})
             mine[kind] = mine.get(kind, 0) + amount
 

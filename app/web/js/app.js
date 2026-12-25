@@ -108,7 +108,7 @@ function safety() {
 /** Once for every move: how to do it safely, seen before the phone goes to the chest. */
 function teach() {
   screen(`${mast(t('teach_h'))}<div class="page">
-    <div class="teach"><span class="fig" id="show"></span><ol class="plain">${t(`teach.${me.move}`).map((x) => `<li>${esc(x)}</li>`).join('')}</ol></div>
+    <div class="teach"><span class="fig" id="show"></span><ol class="plain">${t(`teach.${me.move}${me.move === 'seated' && !canFeel() ? '_v' : ''}`).map((x) => `<li>${esc(x)}</li>`).join('')}</ol></div>
     ${me.active === 'low' && me.move === 'chair' && !me.sessions.length ? `<p class="small">${t('teach_low')}</p>` : ''}
     <div class="stack"><button class="btn go" id="ready">${t('teach_go')}</button>${me.quiet || !canFeel() ? '' : `<button class="btn wide" id="hush">${t('no_mic')}</button><p class="small">${t('no_mic_s')}</p>`}</div></div>`, NAVY); drawMast();
   const f = new Figure($('#show'), me.move), on = (quiet) => { me.taught = [...me.taught, me.move]; me.quiet = quiet; keep(); begin({}); };
