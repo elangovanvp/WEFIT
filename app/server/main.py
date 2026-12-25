@@ -1,22 +1,122 @@
 """WEFIT server: serves the app, keeps the API key private, and relays live speech to Saaras."""
 import asyncio
+import hashlib
 import json
+import logging
+import mimetypes
 import re
 import time
+import traceback
 from pathlib import Path
+from typing import Literal
 
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Request, WebSocket
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from starlette.datastructures import MutableHeaders
+from starlette.requests import HTTPConnection
+from starlette.websockets import WebSocketClose
 
 from . import sarvam, verses
+from .limits import is_https, setting, visitor
 from .syllables import count_word
 
 WEB = Path(__file__).resolve().parents[1] / "web"
-app = FastAPI(title="WEFIT", docs_url=None, redoc_url=None)
+app = FastAPI(title="WEFIT", openapi_url=None)
+mimetypes.add_type("font/woff2", ".woff2")  # small servers do not know this one
 
 
+# ---------- The front door: everything in and out passes here ----------
+MAX_BODY = 4096  # bytes. The app never sends more than about 1,500
+# The page may use its own files and its own live line, and nothing from outside. Inline style attributes set colours and sizes.
+CSP = ("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; style-src-elem 'self'; font-src 'self'; "
+       "img-src 'self' blob: data:; media-src 'self' blob:; worker-src 'self'; manifest-src 'self'; connect-src 'self'{line}; "
+       "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+# The app hears and feels, and never sees. Keeping the screen on, sharing and copying are not named: they work on our own pages anyway.
+OFF = ("camera geolocation display-capture magnetometer payment usb serial hid midi gamepad clipboard-read local-fonts idle-detection "
+       "encrypted-media picture-in-picture publickey-credentials-get xr-spatial-tracking sync-xhr fullscreen")
+PERMISSIONS = "microphone=(self), accelerometer=(self), gyroscope=(self), " + ", ".join(f"{x}=()" for x in OFF.split())
+
+
+def host_of(conn: HTTPConnection) -> str:
+    """The name the visitor used for us, or nothing if it has any letter that could break out of a header or a page."""
+    host = conn.headers.get("host", "")
+    return host if re.fullmatch(r"[A-Za-z0-9.:\[\]-]+", host) else ""
+
+
+def headers_for(conn: HTTPConnection, status: int) -> dict:
+    path, host = conn.scope["path"], host_of(conn)
+    # Older Safari does not count our own live line as 'self', so it is named in full.
+    line = f" ws://{host} wss://{host}" if host else ""
+    if status < 400 and path.startswith(("/clips/", "/fonts/")):
+        cache = "public, max-age=2592000"  # 30 days. After that the phone asks if it changed
+    elif status >= 400 or path.startswith("/api/") or path == "/sw.js":
+        cache = "no-store"
+    else:
+        cache = "no-cache"  # may be kept, but the phone always asks first, so a new version arrives at once
+    return {
+        "Cache-Control": cache, "Content-Security-Policy": CSP.format(line=line), "Permissions-Policy": PERMISSIONS,
+        "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff",
+        **({"Strict-Transport-Security": "max-age=31536000"} if is_https(conn) else {}),
+    }
+
+
+class Front:
+    """
+    Puts our headers on every answer, refuses long bodies, and keeps private words out of error pages and logs.
+    It also knows the visitor, and lets one visitor hold only a third of everything that runs at the same moment.
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "lifespan":
+            return await self.app(scope, receive, send)
+        conn, web, size, started = HTTPConnection(scope), scope["type"] == "http", 0, False
+        visitor.set(sarvam.budget.name(conn))
+
+        async def take():
+            nonlocal size
+            m = await (asyncio.wait_for(receive(), 20) if web else receive())  # a body that drips in is given up
+            size += len(m.get("body") or b"")
+            if size > MAX_BODY:
+                raise HTTPException(413, "Too long")
+            return m
+
+        async def give(m):
+            nonlocal started
+            started = True
+            if m["type"] == "http.response.start":
+                MutableHeaders(scope=m).update(headers_for(conn, m["status"]))
+            await send(m)
+
+        try:
+            with sarvam.budget.place("requests"):
+                return await self.app(scope, take, give)
+        except sarvam.Unavailable:
+            code, why = 503, "Too many at once"
+        except Exception as e:
+            code, why = 500, "Something went wrong here"
+            at = traceback.extract_tb(e.__traceback__)[-1]  # we log where it broke, never what was said
+            logging.getLogger("wefit").error("%s in %s, line %s", type(e).__name__, Path(at.filename).name, at.lineno)
+        if not started:
+            await (JSONResponse({"detail": why}, code) if web else WebSocketClose())(scope, receive, give)
+
+
+app.add_middleware(GZipMiddleware, minimum_size=500, compresslevel=6)
+app.add_middleware(Front)  # the last one added is the outermost
+
+
+@app.exception_handler(RequestValidationError)
+async def not_valid(request, error):
+    return JSONResponse({"detail": "Not valid"}, 422)  # FastAPI's own answer repeats what was sent
+
+
+# ---------- What the app asks for ----------
 def known(lang: str) -> str:
     if lang not in verses.BANK:
         raise HTTPException(404, "Language not available yet")
@@ -25,7 +125,9 @@ def known(lang: str) -> str:
 
 @app.get("/api/health")
 async def health():
-    return {"ok": True, "sarvam_key": bool(sarvam.KEY), "languages": {k: v["name"] for k, v in verses.BANK.items()}}
+    """For the host's health check. "live" says if Saaras can listen now: there is a key, and time left today."""
+    live = bool(sarvam.KEY) and sarvam.budget.left("listen_seconds") > 0
+    return {"ok": True, "live": live, "languages": {k: v["name"] for k, v in verses.BANK.items()}}
 
 
 @app.get("/api/pack/{lang}")
@@ -33,38 +135,44 @@ async def get_pack(lang: str):
     return verses.pack(known(lang))
 
 
+saved_clips = StaticFiles(directory=sarvam.CLIPS)
+
+
 @app.get("/clips/{cid}.mp3")
-async def get_clip(cid: str):
+async def get_clip(cid: str, request: Request):
     if cid not in verses.SPEAKABLE:
         for lang in verses.BANK:
             verses.pack(lang)
     if cid not in verses.SPEAKABLE:
         raise HTTPException(404)
     try:
-        path = await sarvam.clip(cid, *verses.SPEAKABLE[cid])
+        await sarvam.clip(cid, *verses.SPEAKABLE[cid])
     except sarvam.Unavailable as e:
         raise HTTPException(503, str(e))
-    return FileResponse(path, media_type="audio/mpeg", headers={"Cache-Control": "public, max-age=604800"})
+    return await saved_clips.get_response(f"{cid}.mp3", request.scope)  # knows how to say "you already have it"
 
 
 THEMES = ["the stairs and the lift arguing", "the sofa trying to keep you", "the alarm clock and the blanket",
           "the kitchen smelling of snacks", "shoes waiting at the door", "the fan, the chair and the phone being jealous",
           "yesterday's you watching today's you"]
 _fresh: dict[tuple, list] = {}
-_fresh_lock = asyncio.Lock()
+_fresh_wait: dict[str, float] = {}
 
 
 @app.get("/api/fresh/{lang}")
 async def fresh(lang: str):
     """Today's new lines, written once a day per language and shared by everyone."""
     known(lang)
+    visitor.set(None)  # they are for everyone, so nobody pays alone
     day = time.localtime().tm_yday
-    async with _fresh_lock:
-        if (day, lang) not in _fresh:
-            try:
-                _fresh[(day, lang)] = await verses.fresh_lines(lang, THEMES[day % len(THEMES)])
-            except sarvam.Unavailable as e:
-                raise HTTPException(503, str(e))
+    if (day, lang) not in _fresh:
+        if time.monotonic() < _fresh_wait.get(lang, 0):
+            raise HTTPException(503, "No new lines yet")
+        _fresh_wait[lang] = time.monotonic() + 600  # we ask once, and after a failure not again for ten minutes
+        try:
+            _fresh[(day, lang)] = await verses.fresh_lines(lang, THEMES[day % len(THEMES)])
+        except sarvam.Unavailable as e:
+            raise HTTPException(503, str(e))
     return {"theme": THEMES[day % len(THEMES)], "lines": _fresh[(day, lang)]}
 
 
@@ -82,7 +190,8 @@ async def couplet(lang: str, facts: Facts):
     f = facts.model_dump()
     f["longest"] = verses.vet(f["longest"], lang, 1, 30) or ""  # the client's text never reaches the model unchecked
     try:
-        return await verses.couplet(lang, f)
+        with sarvam.budget.place("couplets"):
+            return await verses.couplet(lang, f)
     except sarvam.Unavailable:
         return verses.saved_couplet(lang, facts.day)
 
@@ -95,9 +204,40 @@ class Said(BaseModel):
 @app.post("/api/meaning")
 async def meaning(said: Said):
     try:
-        return await sarvam.meaning(said.text, said.expected)
+        with sarvam.budget.place("meanings"):
+            return await sarvam.meaning(said.text, said.expected)
     except sarvam.Unavailable as e:
         raise HTTPException(503, str(e))
+
+
+# ---------- The live line: browser <-> us <-> Saaras ----------
+IDLE = 300  # seconds. A line nobody speaks on is closed, because Sarvam gives us only a few
+JUNK = 500  # useless messages in a row, and we hang up too. Sound that comes after the day's limit is never that much
+USED_UP = "daily limit reached: listen_seconds"  # ear.js looks for "daily limit", and then knocks again only after ten minutes
+
+
+class Order(BaseModel):
+    """The only text a browser may send on the live line."""
+    t: Literal["start", "stop"]
+    id: int = Field(0, ge=0, le=2**31)
+
+
+def ours(conn: HTTPConnection) -> bool:
+    """A browser always says which site is calling. Other sites may not spend our credits through their visitors."""
+    origin, host = conn.headers.get("origin"), conn.headers.get("host")
+    if not origin:  # not a browser
+        return setting("WEFIT_ALLOW_NO_ORIGIN") == "1"
+    return origin in (f"https://{host}", f"http://{host}", *setting("WEFIT_ORIGINS").replace(",", " ").split())
+
+
+async def tell(browser: WebSocket, bye: int = 0, **m):
+    """Says something to the browser, and with "bye" also hangs up. It may be gone already, and that is fine."""
+    try:
+        await browser.send_text(json.dumps(m, ensure_ascii=False))
+        if bye:
+            await browser.close(bye)
+    except Exception:
+        pass
 
 
 @app.websocket("/ws/listen")
@@ -106,21 +246,24 @@ async def listen(browser: WebSocket, lang: str = "hi"):
     Browser -> server: {"t":"start","id":n}, then 16 kHz audio, then {"t":"stop"}.
     Server -> browser: {"t":"ready"}, {"t":"heard","id":n,"text":..,"words":[..]}, {"t":"offline"}.
     Audio is passed straight through and never saved here.
+    When we cannot listen we say "offline" and hang up. The app carries on alone, and knocks again a few times.
     """
-    await browser.accept()
-    if lang not in verses.BANK:
-        return await browser.close(4004)
-    code = verses.BANK[lang]["code"]
+    if ours(browser) and lang in verses.BANK and sarvam.budget.left("connects") >= 1:
+        try:
+            with sarvam.budget.place("sockets"):
+                await browser.accept()
+                return await relay(browser, lang)
+        except sarvam.Unavailable:
+            pass
+    await browser.close()  # refused before the line is open: a plain 403, which the app also takes as "offline"
+
+
+async def relay(browser: WebSocket, lang: str):
     ear, reader = None, None
     turns: list[dict] = []   # one per spoken turn on this Saaras connection, in order
     sent = 0                 # audio bytes sent on this connection, to turn stream time into turn time
     live = False
-
-    async def tell(**m):
-        try:
-            await browser.send_text(json.dumps(m, ensure_ascii=False))
-        except Exception:
-            pass
+    useful = time.monotonic()  # when the browser last sent something we could use
 
     async def read(ws):
         try:
@@ -134,7 +277,7 @@ async def listen(browser: WebSocket, lang: str = "hi"):
                         if t:
                             at = [None if w[k] is None else round((w[k] - turn["offset"]) * 1000) for k in ("start", "end")]
                             words.append({"text": t, "start": at[0], "end": at[1], "syl": count_word(t, lang)})
-                    await tell(t="heard", id=turn["id"], text=m.get("text", ""), words=words,
+                    await tell(browser, t="heard", id=turn["id"], text=m.get("text", ""), words=words,
                                waitMs=round((time.monotonic() - turn.get("closed", time.monotonic())) * 1000))
                 elif m.get("event") == "error" and m.get("is_fatal"):
                     break
@@ -154,69 +297,123 @@ async def listen(browser: WebSocket, lang: str = "hi"):
         nonlocal ear, reader, turns, sent
         if reader:
             reader.cancel()
-        turns, sent = [], 0
+        old, ear, reader, turns, sent = ear, None, None, [], 0
+        await sarvam.shut(old)
         try:
-            ear = await sarvam.open_ear(code)
-            reader = asyncio.create_task(read(ear))
-            await tell(t="ready")
+            sarvam.budget.spend("connects", 1)
+            if sarvam.budget.left("listen_seconds") < 1:
+                raise sarvam.Unavailable(USED_UP)
+            ear = await sarvam.open_ear(verses.BANK[lang]["code"])
         except sarvam.Unavailable as e:
-            ear = None
-            await tell(t="offline", why=str(e))
+            return await tell(browser, 1013, t="offline", why=str(e))
+        reader = asyncio.create_task(read(ear))
+        await tell(browser, t="ready")
 
     async def reconnect_soon():
-        await tell(t="offline", why="reconnecting")
+        await tell(browser, t="offline", why="reconnecting")
         await connect()
+
+    async def end_turn():
+        nonlocal live
+        live = False
+        turns[-1]["closed"] = time.monotonic()
+        await ear.send('{"event":"speech_end"}')
 
     connecting = asyncio.create_task(connect())
     pinger = asyncio.create_task(keep_alive())
     try:
         while True:
-            m = await browser.receive()
-            if m["type"] == "websocket.disconnect":
-                break
-            ok = ear is not None and connecting.done()
             try:
-                if m.get("bytes") is not None:
-                    if ok and live and len(m["bytes"]) <= 16000:
-                        secs = len(m["bytes"]) / 32000
-                        if sarvam.budget.left("listen_seconds") < secs:  # today's limit ends the turn
-                            live = False
-                            turns[-1]["closed"] = time.monotonic()
-                            await ear.send('{"event":"speech_end"}')
-                            continue
+                m = await asyncio.wait_for(browser.receive(), useful + IDLE - time.monotonic())
+            except TimeoutError:
+                return await tell(browser, 1000, t="offline", why="quiet for too long")
+            if m["type"] == "websocket.disconnect":
+                return
+            ok = ear is not None and connecting.done()
+            sound, text, good = m.get("bytes"), m.get("text") or "", False
+            try:
+                if sound and ok and live and 320 <= len(sound) <= 16000 and len(sound) % 2 == 0:
+                    good = True
+                    secs = len(sound) / 32000
+                    if sarvam.budget.left("listen_seconds") < secs:  # today's limit ends the turn
+                        await end_turn()
+                    else:
                         sarvam.budget.spend("listen_seconds", secs)  # paid as it is sent
-                        await ear.send(m["bytes"])
-                        sent += len(m["bytes"])
-                elif m.get("text"):
-                    c = json.loads(m["text"])
-                    if c.get("t") == "start" and ok and sarvam.budget.left("listen_seconds") > 0:
-                        turns.append({"id": int(c["id"]), "offset": sent / 32000})
+                        await ear.send(sound)
+                        sent += len(sound)
+                elif 0 < len(text) <= 200:
+                    order = Order.model_validate_json(text)
+                    if order.t == "start" and ok:
+                        good = True
+                        if live:  # the last "stop" got lost
+                            await end_turn()
+                        if sarvam.budget.left("listen_seconds") < 1:
+                            return await tell(browser, 1013, t="offline", why=USED_UP)
+                        if len(turns) >= 500:
+                            return await tell(browser, 1013, t="offline", why="too many turns on one line")
+                        turns.append({"id": order.id, "offset": sent / 32000})
                         await ear.send('{"event":"speech_start"}')
                         live = True
-                    elif c.get("t") == "stop" and live:
-                        live = False
-                        if ok and turns:
-                            turns[-1]["closed"] = time.monotonic()
-                            await ear.send('{"event":"speech_end"}')
+                    elif order.t == "stop" and live:
+                        good = True
+                        await end_turn()
             except (sarvam.websockets.ConnectionClosed, OSError):
-                live, ear = False, None
+                live = False
                 connecting = asyncio.create_task(reconnect_soon())
-            except (ValueError, KeyError, TypeError):
-                continue
-            if ear is not None and connecting.done() and reader and reader.done():
-                live, ear = False, None  # Saaras hung up while we were quiet
-                connecting = asyncio.create_task(reconnect_soon())
-    except WebSocketDisconnect:
-        pass
-    finally:
-        for task in (connecting, pinger, reader):
-            if task:
-                task.cancel()
-        if ear:
-            try:
-                await asyncio.wait_for(ear.close(), 2)
-            except Exception:
+            except ValueError:  # not something the app sends
                 pass
+            if good:
+                useful = time.monotonic()
+            else:  # nonsense is read slowly, so a flood of it cannot hold up the other visitors
+                useful -= IDLE / JUNK
+                await asyncio.sleep(0.02)
+            if connecting.done() and reader and reader.done():  # Saaras hung up while we were quiet
+                live = False
+                connecting = asyncio.create_task(reconnect_soon())
+    finally:
+        tasks = [t for t in (connecting, pinger, reader) if t]
+        for t in tasks:
+            t.cancel()
+        try:
+            await sarvam.shut(ear)
+        finally:
+            await asyncio.gather(*tasks, return_exceptions=True)
+
+
+# ---------- The app itself ----------
+@app.api_route("/", methods=["GET", "HEAD"])
+@app.api_route("/index.html", methods=["GET", "HEAD"])
+async def home(request: Request):
+    """The first page. WhatsApp and Facebook show its picture only with a full address, so we write ours into it."""
+    page, host = (WEB / "index.html").read_text(encoding="utf-8"), host_of(request)
+    if host:
+        site = f"{'https' if is_https(request) else 'http'}://{host}/"
+        page = re.sub(r'(property="og:(?:image|url)" content=")(?!https?:)/?', rf"\g<1>{site}", page)
+        if "og:url" not in page:
+            page = page.replace("</head>", f'<meta property="og:url" content="{site}">\n</head>', 1)
+    etag = f'"{hashlib.blake2b(page.encode(), digest_size=16).hexdigest()}"'
+    if etag in request.headers.get("if-none-match", ""):
+        return Response(status_code=304, headers={"ETag": etag})
+    return HTMLResponse(page, headers={"ETag": etag})
 
 
 app.mount("/", StaticFiles(directory=WEB, html=True), name="web")
+
+
+if __name__ == "__main__":  # python -m server.main: the way to start it on a public address
+    import uvicorn
+
+    def no_stack_trace(record):
+        record.exc_info = None
+        return True
+
+    logging.getLogger("uvicorn.error").addFilter(no_stack_trace)
+    port = int(setting("PORT", "8080"))
+    print(f"WEFIT is on port {port}. Sarvam key: {'found' if sarvam.KEY else 'missing, so Saaras is offline'}.", flush=True)
+    uvicorn.run(
+        app, host="0.0.0.0", port=port, server_header=False,
+        access_log=False, log_level="warning",  # both logs would hold every visitor's address
+        proxy_headers=False,  # limits.py reads them, and only when WEFIT_PROXY is set
+        http="h11", ws_max_size=65536, limit_concurrency=2000,  # h11 refuses endless headers, httptools does not
+        timeout_keep_alive=125, timeout_graceful_shutdown=10,  # Render keeps a line open for two minutes
+    )

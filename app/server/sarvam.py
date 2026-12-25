@@ -3,6 +3,7 @@ import asyncio
 import base64
 import json
 import os
+import time
 import urllib.parse
 from pathlib import Path
 
@@ -35,7 +36,8 @@ budget = Budget()
 _http = httpx.AsyncClient(
     transport=httpx.AsyncHTTPTransport(
         retries=3,
-        limits=httpx.Limits(max_connections=4, max_keepalive_connections=2, keepalive_expiry=120),
+        # More room than limits.py allows at once, so one visitor's slow verse never blocks another's question.
+        limits=httpx.Limits(max_connections=24, max_keepalive_connections=2, keepalive_expiry=120),
     ),
     timeout=httpx.Timeout(25, connect=8),
 )
@@ -54,6 +56,8 @@ def _need_client() -> AsyncSarvamAI:
 
 # ---------- Bulbul: the caller's voice ----------
 _making: dict[str, asyncio.Lock] = {}
+_rest: dict[str, float] = {}
+REST = 300  # seconds before a line that failed is tried, and paid for, again
 
 
 async def clip(clip_id: str, text: str, code: str, voice: str, pace: float) -> Path:
@@ -65,17 +69,20 @@ async def clip(clip_id: str, text: str, code: str, voice: str, pace: float) -> P
         if path.exists():
             return path
         client = _need_client()
+        if time.monotonic() < _rest.get(clip_id, 0):
+            raise Unavailable("Bulbul: failed a moment ago")
         budget.spend("voice_chars", len(text))
         try:
             r = await client.text_to_speech.convert(
                 text=text, language_code=code, speaker=voice, model="bulbul:v4-flash",
                 pace=pace, speech_sample_rate=24000, output_audio_codec="mp3",
             )
-        except Exception as e:
+            part = path.with_suffix(".part")
+            part.write_bytes(base64.b64decode(r.audios[0]))
+            part.replace(path)
+        except Exception as e:  # an odd answer or a full disk is no reason to crash either
+            _rest[clip_id] = time.monotonic() + REST
             raise Unavailable(f"Bulbul: {type(e).__name__}") from e
-        part = path.with_suffix(".part")
-        part.write_bytes(base64.b64decode(r.audios[0]))
-        part.replace(path)
         return path
 
 
@@ -142,6 +149,7 @@ async def open_ear(code: str):
     last: Exception | None = None
     for wait in (0, 0.5, 1.5):
         await asyncio.sleep(wait)
+        ws = None
         try:
             ws = await websockets.connect(
                 url, additional_headers={"api-subscription-key": KEY}, open_timeout=9, ping_interval=None,
@@ -149,8 +157,22 @@ async def open_ear(code: str):
             first = json.loads(await asyncio.wait_for(ws.recv(), 8))
             if first.get("event") == "session.begin":
                 return ws
-            last = RuntimeError(first.get("code", "unexpected first message"))
-            await ws.close()
+            last = RuntimeError("unexpected first message")
         except Exception as e:
             last = e
+        except asyncio.CancelledError:  # the visitor left while we were still connecting
+            await shut(ws)
+            raise
+        await shut(ws)
     raise Unavailable(f"Saaras: {type(last).__name__}")
+
+
+async def shut(ws):
+    """Hangs up for certain, even when we are being stopped. A forgotten line would keep one of Sarvam's few live places."""
+    if ws:
+        try:
+            await asyncio.wait_for(ws.close(), 2)
+        except Exception:
+            pass
+        finally:
+            ws.transport.abort()  # after a polite goodbye this does nothing

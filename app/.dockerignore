@@ -1,0 +1,11 @@
+# Nothing goes into the image unless it is named here.
+*
+!requirements.txt
+!server
+!web
+!clips
+
+# The last rule wins, so these stay out even inside those folders.
+**/.env*
+**/__pycache__
+**/*.part

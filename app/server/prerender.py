@@ -10,6 +10,7 @@ from . import sarvam, verses
 
 async def main(langs: list[str]):
     sarvam.budget.max["voice_chars"] = 10**9
+    sarvam.REST = 0  # we wait and try again ourselves
     for lang in langs:
         verses.pack(lang)
     todo = [(c, a) for c, a in verses.SPEAKABLE.items() if not (sarvam.CLIPS / f"{c}.mp3").exists()]

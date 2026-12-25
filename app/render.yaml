@@ -1,0 +1,17 @@
+# Puts WEFIT on Render. In the Render dashboard: New > Blueprint, choose this repo, and give this file as the
+# Blueprint path: app/render.yaml. Render then asks for SARVAM_API_KEY. Type it there, never in a file.
+services:
+  - type: web
+    name: wefit
+    runtime: docker
+    rootDir: app            # the Dockerfile is in here
+    region: singapore       # the closest one to India. It cannot be changed later
+    plan: free              # sleeps after 15 quiet minutes, then needs about a minute to wake up. Pay for a bigger plan on the day people try it
+    numInstances: 1         # the limits are counted in memory, so there must be only one
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: SARVAM_API_KEY
+        sync: false         # a secret: Render asks for it once and hides it
+      - key: WEFIT_PROXY
+        value: cf-connecting-ip   # where Render's front server writes the visitor's real address

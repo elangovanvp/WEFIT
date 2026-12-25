@@ -3,15 +3,26 @@ import asyncio
 import json
 import os
 import re
+import socket
+import subprocess
+import sys
+import time
 import unittest
+import urllib.request
+from contextlib import contextmanager
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 os.environ["SARVAM_API_KEY"] = "test-key-never-sent"
+os.environ["WEFIT_ALLOW_NO_ORIGIN"] = "1"  # the test client is not a browser
+os.environ["WEFIT_PROXY"] = os.environ["WEFIT_ORIGINS"] = os.environ["WEFIT_VISITOR_SHARE"] = ""
 import websockets
 from starlette.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
 from server import main, sarvam, verses
-from server.limits import Budget
+from server.limits import Budget, address, visitor, warn
 from server.syllables import count
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -223,6 +234,549 @@ class Relay(unittest.TestCase):
         seen, last = self.run_with(saaras, script)
         self.assertEqual(seen, ["offline", "ready"])
         self.assertEqual((last["t"], last["id"]), ("heard", 3))
+
+
+A, B = "203.0.113.7", "198.51.100.9"  # two visitors
+
+
+def caller(seen=A, **headers):
+    """A visitor as limits.py sees one: the address of the connection, and what the headers claim."""
+    return SimpleNamespace(client=SimpleNamespace(host=seen), headers=main.HTTPConnection({"type": "http", "headers": [
+        (k.replace("_", "-").encode(), v.encode()) for k, vs in headers.items() for v in ([vs] if isinstance(vs, str) else vs)]}).headers)
+
+
+@contextmanager
+def visit(b, seen, kind):
+    """One visitor doing one thing, the way main.py does it."""
+    before = visitor.set(b.name(caller(seen)))
+    try:
+        with b.place(kind):
+            yield
+    finally:
+        visitor.reset(before)
+
+
+class Limits(unittest.TestCase):
+    def test_one_visitor_cannot_use_up_the_day(self):
+        b = Budget()
+        with visit(b, A, "sockets"):
+            b.spend("listen_seconds", 1800)  # a third of the day
+            self.assertEqual(b.left("listen_seconds"), 0)
+            with self.assertRaises(sarvam.Unavailable):
+                b.spend("listen_seconds", 0.1)
+            with visit(b, B, "sockets"):  # at the same time, somebody else
+                self.assertEqual(b.left("listen_seconds"), 1800)
+                b.spend("listen_seconds", 1800)
+        self.assertEqual(b.left("listen_seconds"), 1800)  # what is left for a third visitor
+        with visit(b, "192.0.2.1", "sockets"):
+            b.spend("listen_seconds", 1800)
+        with visit(b, "192.0.2.2", "sockets"), self.assertRaises(sarvam.Unavailable):
+            b.spend("listen_seconds", 0.1)  # the limit for everyone still holds
+
+    def test_only_a_few_at_the_same_moment(self):
+        b = Budget()
+        with visit(b, A, "couplets"), visit(b, A, "couplets"), visit(b, A, "couplets"):
+            with self.assertRaises(sarvam.Unavailable), visit(b, A, "couplets"):
+                pass
+            with visit(b, B, "couplets"):
+                pass
+        with visit(b, A, "couplets"):  # the places are free again
+            pass
+        self.assertEqual(len(b.open), 0)
+
+    def test_a_new_day_forgets_everyone(self):
+        b = Budget()
+        old = b.name(caller(A))
+        self.assertEqual(b.name(caller(A)), old)
+        with visit(b, A, "couplets"):
+            b.spend("writes", 50)
+        self.assertNotIn(A, repr(vars(b)))  # no address is kept, not even in memory
+        with patch("server.limits.time.strftime", return_value="2099-01-01"):
+            with visit(b, A, "couplets"):
+                self.assertEqual((b.left("writes"), b.used_by), (50, {}))
+            self.assertNotEqual(b.name(caller(A)), old)  # new salt, so the days cannot be joined
+
+    def test_memory_stays_small(self):
+        b = Budget()
+        for i in range(20000):  # visitors who cost nothing leave nothing behind
+            with visit(b, f"10.0.{i // 250}.{i % 250}", "sockets"):
+                b.left("listen_seconds")
+        self.assertEqual((len(b.used_by), len(b.open)), (0, 0))
+        for i in range(1000):
+            with visit(b, f"10.1.{i // 250}.{i % 250}", "sockets"):
+                try:
+                    b.spend("connects", 1)
+                except sarvam.Unavailable:
+                    pass
+        self.assertEqual(len(b.used_by), 900)  # never more than the daily limits allow
+
+    def test_a_visitor_cannot_choose_an_address(self):
+        fake = f"1.1.1.1, 2.2.2.2, {B}"
+        for proxy, want, who in [
+            ("", A, caller(x_forwarded_for=fake, cf_connecting_ip=B)),          # nothing in front of us: headers mean nothing
+            ("1", B, caller(x_forwarded_for=fake)),                             # one proxy: only the last address is its own
+            ("1", B, caller(x_forwarded_for=["1.1.1.1", f"2.2.2.2,{B}"])),      # the header may come in several lines
+            ("2", "2.2.2.2", caller(x_forwarded_for=fake)),
+            ("4", A, caller(x_forwarded_for=fake)),                             # fewer than we were promised
+            ("1", A, caller()), ("1", A, caller(x_forwarded_for="nonsense")), ("0", A, caller(x_forwarded_for=fake)),
+            ("cf-connecting-ip", B, caller(x_forwarded_for="1.1.1.1", cf_connecting_ip=B)),
+            ("CF-Connecting-IP", A, caller(x_forwarded_for=fake)),
+            ("", "2001:db8:1:2::/64", caller("2001:db8:1:2:aaaa::1")),          # one phone can use a whole /64
+            ("", "2001:db8:1:2::/64", caller("2001:db8:1:2:bbbb::9")),
+            ("", A, caller(f"::ffff:{A}")),
+        ]:
+            with patch.dict(os.environ, WEFIT_PROXY=proxy):
+                self.assertEqual(address(who), want, (proxy, dict(who.headers)))
+
+
+    def test_a_wrong_proxy_setting_is_mentioned_once(self):
+        warn.cache_clear()
+        with self.assertLogs("wefit", "WARNING") as log:
+            for _ in range(3):
+                address(caller(x_forwarded_for=B))
+        self.assertEqual(len(log.output), 1)
+        self.assertNotRegex(log.output[0], r"\d+\.\d+")  # and without any address
+
+
+class FakeEar:
+    """Saaras without a network. It answers every finished turn at once."""
+    made: list = []
+
+    def __init__(self):
+        self.out, self.turns, self.got, self.closed, self.transport = asyncio.Queue(), 0, 0, False, self
+        FakeEar.made.append(self)
+
+    async def send(self, m):
+        if isinstance(m, bytes):
+            self.got += len(m)
+        elif "speech_end" in m:
+            self.turns += 1
+            await self.out.put(json.dumps({"event": "transcript.final", "utterance_idx": self.turns - 1, "text": "ok", "words": []}))
+
+    def __aiter__(self):
+        return self
+
+    async def __anext__(self):
+        return await self.out.get()
+
+    async def close(self):
+        self.closed = True
+
+    def abort(self):
+        self.closed = True
+
+
+class Public(unittest.TestCase):
+    """What a stranger on the internet can and cannot do."""
+
+    def setUp(self):
+        async def ear(code):
+            return FakeEar()
+        FakeEar.made = []
+        for p in (patch.object(sarvam, "budget", Budget()), patch.object(sarvam, "open_ear", ear)):
+            p.start()
+            self.addCleanup(p.stop)
+        self.a, self.b = (TestClient(main.app, client=(who, 5000)) for who in (A, B))
+
+    def turn(self, ws, n, sound=b"\0" * 3200):
+        ws.send_json({"t": "start", "id": n})
+        ws.send_bytes(sound)
+        ws.send_json({"t": "stop"})
+        return ws.receive_json()
+
+    # ---------- the live line ----------
+    def test_other_sites_cannot_use_the_live_ear(self):
+        def try_from(origin, **env):
+            with patch.dict(os.environ, {"WEFIT_ALLOW_NO_ORIGIN": "", **env}):
+                try:
+                    with self.a.websocket_connect("/ws/listen", headers={"origin": origin} if origin else {}) as ws:
+                        return ws.receive_json()["t"]
+                except WebSocketDisconnect:
+                    return "refused"
+        for origin in ("https://evil.example", "http://testserver.evil.example", "https://eviltestserver", "http://testserver:81", "null", "testserver", None):
+            self.assertEqual(try_from(origin), "refused", origin)
+        self.assertEqual(FakeEar.made, [])  # and nobody called Saaras for them
+        for origin in ("http://testserver", "https://testserver"):
+            self.assertEqual(try_from(origin), "ready", origin)
+        self.assertEqual(try_from("https://b.example", WEFIT_ORIGINS="https://a.example, https://b.example"), "ready")
+        self.assertEqual(try_from(None, WEFIT_ALLOW_NO_ORIGIN="0"), "refused")
+
+    def test_one_visitor_cannot_open_many_lines(self):
+        open_line = lambda c: c.websocket_connect("/ws/listen?lang=ta")
+        lines = [open_line(self.a) for _ in range(7)]
+        for ws in lines:
+            ws.__enter__()
+            self.assertEqual(ws.receive_json()["t"], "ready")
+        with self.assertRaises(WebSocketDisconnect):  # one too many. It never opens, so it cannot hold anything either
+            open_line(self.a).__enter__()
+        with open_line(self.b) as ws:  # somebody else still gets in
+            self.assertEqual(ws.receive_json()["t"], "ready")
+            self.assertEqual(self.turn(ws, 5)["id"], 5)
+        for ws in lines:
+            ws.__exit__(None, None, None)
+        with open_line(self.a) as ws:
+            self.assertEqual(ws.receive_json()["t"], "ready")
+        self.assertTrue(all(e.closed for e in FakeEar.made))  # every line to Saaras was given back
+        self.assertEqual(len(FakeEar.made), 9)
+        sarvam.budget.each["connects"] = 8  # this visitor has now opened as many as one may in a day
+        with self.assertRaises(WebSocketDisconnect):
+            open_line(self.a).__enter__()
+        with open_line(self.b) as ws:
+            self.assertEqual(ws.receive_json()["t"], "ready")
+
+    USED_UP = {"t": "offline", "why": "daily limit reached: listen_seconds"}  # ear.js looks for "daily limit", and then knocks much later
+
+    def test_a_hog_goes_offline_and_the_other_visitor_does_not_notice(self):
+        sarvam.budget.each["listen_seconds"] = 2
+        with self.a.websocket_connect("/ws/listen") as a, self.b.websocket_connect("/ws/listen") as b:
+            self.assertEqual((a.receive_json()["t"], b.receive_json()["t"]), ("ready", "ready"))
+            a.send_json({"t": "start", "id": 1})
+            for _ in range(9):
+                a.send_bytes(b"\0" * 16000)  # half a second each
+            self.assertEqual(a.receive_json()["id"], 1)  # the turn was ended for them, and answered
+            self.assertEqual(FakeEar.made[0].got / 32000, 2)
+            self.assertEqual(self.turn(b, 7)["id"], 7)
+            a.send_json({"t": "start", "id": 2})
+            self.assertEqual(a.receive_json(), self.USED_UP)
+            self.assertEqual(self.turn(b, 8)["id"], 8)
+        for c, answer, calls in ((self.a, self.USED_UP, 2), (self.b, {"t": "ready"}, 3)):  # knocking again does not cost us a call to Saaras
+            with c.websocket_connect("/ws/listen") as ws:
+                self.assertEqual((ws.receive_json(), len(FakeEar.made)), (answer, calls))
+
+    def test_junk_on_the_live_line_is_ignored(self):
+        with self.a.websocket_connect("/ws/listen") as ws:
+            self.assertEqual(ws.receive_json()["t"], "ready")
+            for junk in ("5", "[]", "null", '"start"', "{", "", "[" * 200, '{"t":"start","id":Infinity}', '{"t":"start","id":-1}', '{"t":"start","id":"x"}',
+                         '{"t":"start","id":1e999}', '{"t":{}}', '{"id":1}', '{"t":"start","id":1,"x":"' + "a" * 70000 + '"}'):
+                ws.send_text(junk)
+            ws.send_bytes(b"\0" * 3200)  # sound before any turn
+            ws.send_json({"t": "start", "id": 1})
+            for sound in (b"", b"\0" * 2, b"\0" * 3201, b"\0" * 16002, b"\0" * 100000, b"\0" * 3200):  # only the last one is right
+                ws.send_bytes(sound)
+            ws.send_json({"t": "start", "id": 2})  # the "stop" got lost: the first turn ends by itself
+            self.assertEqual(ws.receive_json()["id"], 1)
+            ws.send_json({"t": "stop"}), ws.send_json({"t": "stop"})
+            self.assertEqual(ws.receive_json()["id"], 2)
+        self.assertEqual((FakeEar.made[0].got, FakeEar.made[0].turns, sarvam.budget.used["listen_seconds"]), (3200, 2, 0.1))
+
+    def test_a_quiet_line_is_closed(self):
+        with patch.object(main, "IDLE", 0.4), self.a.websocket_connect("/ws/listen") as ws:
+            self.assertEqual(ws.receive_json()["t"], "ready")
+            time.sleep(0.25)
+            self.assertEqual(self.turn(ws, 1)["id"], 1)  # speaking keeps it open
+            began = time.monotonic()
+            for _ in range(6):  # nonsense does not
+                ws.send_text("hello?")
+                time.sleep(0.05)
+            self.assertEqual(ws.receive_json()["t"], "offline")
+            self.assertTrue(0.2 < time.monotonic() - began < 1)
+            with self.assertRaises(WebSocketDisconnect):
+                ws.receive_json()
+
+    def test_a_flood_of_junk_ends_the_line_even_if_the_sender_is_gone(self):
+        with patch.object(main, "JUNK", 20):
+            ws = self.a.websocket_connect("/ws/listen").__enter__()
+            self.assertEqual(ws.receive_json()["t"], "ready")
+            for _ in range(5000):
+                ws.portal.start_task_soon(ws._receive_tx.send, {"type": "websocket.receive", "text": "x"})
+            time.sleep(1)  # 20 pieces at 20 ms each, not 5000
+            self.assertEqual((len(sarvam.budget.open), FakeEar.made[0].closed), (0, True))
+            self.assertEqual(ws.receive_json()["t"], "offline")
+            ws.__exit__(None, None, None)
+
+    def test_a_line_that_never_ends_is_closed(self):
+        with self.a.websocket_connect("/ws/listen") as ws:
+            self.assertEqual(ws.receive_json()["t"], "ready")
+            for i in range(500):
+                ws.send_json({"t": "start", "id": i}), ws.send_json({"t": "stop"})
+                self.assertEqual(ws.receive_json()["id"], i)
+            ws.send_json({"t": "start", "id": 500})
+            self.assertEqual(ws.receive_json(), {"t": "offline", "why": "too many turns on one line"})  # not the day's limit: come back soon
+
+    def test_when_saaras_stays_away_we_hang_up_once(self):
+        calls = []
+
+        async def ear(code):
+            calls.append(1)
+            if len(calls) > 1:
+                raise sarvam.Unavailable("down")
+            e = FakeEar()
+            e.__class__ = Dropped
+            return e
+
+        class Dropped(FakeEar):
+            async def __anext__(self):
+                raise StopAsyncIteration
+        with patch.object(sarvam, "open_ear", ear), self.a.websocket_connect("/ws/listen") as ws:
+            self.assertEqual(ws.receive_json()["t"], "ready")
+            time.sleep(0.05)
+            for _ in range(20):  # sound that was already on its way
+                ws.send_bytes(b"\0" * 3200)
+                time.sleep(0.005)
+            self.assertEqual([ws.receive_json()["t"] for _ in range(2)], ["offline", "offline"])
+            with self.assertRaises(WebSocketDisconnect):
+                ws.receive_json()
+        self.assertEqual((len(calls), sarvam.budget.used["connects"]), (2, 2))
+
+    def test_leaving_while_we_still_connect_gives_the_line_back(self):
+        class Slow(FakeEar):
+            async def recv(self):
+                await asyncio.sleep(60)
+
+        async def go():
+            async def connect(*a, **k):
+                return Slow()
+            with patch.object(sarvam, "websockets", SimpleNamespace(connect=connect)):
+                job = asyncio.create_task(REAL_EAR("hi-IN"))
+                await asyncio.sleep(0.05)
+                job.cancel()
+                await asyncio.gather(job, return_exceptions=True)
+        asyncio.run(go())
+        self.assertEqual([e.closed for e in FakeEar.made], [True])
+
+    # ---------- questions that cost money ----------
+    def test_paid_questions_have_a_share_too(self):
+        async def create(**k):
+            return SimpleNamespace(answers={"meaning": SimpleNamespace(choice="tired", probabilities={"tired": 0.9})})
+
+        async def write(prompt, max_tokens=700):
+            sarvam.budget.spend("writes", 1)
+            return "[]"
+        ask = lambda c, **k: c.post("/api/meaning", json={"text": "बस"}, **k)
+        sarvam.budget.each.update(decisions=2, writes=3)
+        with patch.object(sarvam, "_client", SimpleNamespace(decisions=SimpleNamespace(create=create))), patch.object(sarvam, "write", write):
+            self.assertEqual([ask(self.a).status_code for _ in range(3)], [200, 200, 503])
+            for i in range(3):  # a new made-up address each time does not help
+                self.assertEqual(ask(self.a, headers={"x-forwarded-for": f"9.9.9.{i}", "cf-connecting-ip": f"9.9.9.{i}"}).status_code, 503)
+            with patch.dict(os.environ, WEFIT_PROXY="1"):
+                self.assertEqual(ask(self.b, headers={"x-forwarded-for": f"9.9.9.9, {A}"}).status_code, 503)
+                self.assertEqual(ask(self.b, headers={"x-forwarded-for": f"{A}, 192.0.2.44"}).json(), {"meaning": "tired", "confidence": 0.9})
+            self.assertEqual(ask(self.b).status_code, 200)
+            for c in (self.a, self.a, self.b):  # over the limit there is still a verse
+                r = c.post("/api/couplet/hi", json={"day": 3})
+                self.assertEqual((r.status_code, r.json()["by"]), (200, "saved"))
+        self.assertEqual(sarvam.budget.used["writes"], 6)
+
+    def test_failed_new_lines_are_not_paid_for_again_and_again(self):
+        asked = []
+
+        async def broken(prompt, max_tokens=700):
+            asked.append(1)
+            raise sarvam.Unavailable("down")
+        with patch.object(sarvam, "write", broken), patch.object(main, "_fresh", {}), patch.object(main, "_fresh_wait", {}):
+            self.assertEqual([self.a.get("/api/fresh/hi").status_code for _ in range(5)], [503] * 5)
+            self.assertEqual(len(asked), 1)
+            main._fresh_wait["hi"] = 0  # ten minutes later
+            self.a.get("/api/fresh/hi")
+            self.assertEqual(len(asked), 2)
+
+        async def slow(prompt, max_tokens=700):
+            await asyncio.sleep(0.1)
+            sarvam.budget.spend("writes", 1)
+            return "[]"
+
+        async def many():
+            began = time.monotonic()
+            jobs = [asyncio.create_task(main.fresh("ta")) for _ in range(50)]
+            await asyncio.wait(jobs[1:])
+            self.assertLess(time.monotonic() - began, 0.09)  # nobody stands in a queue while we ask
+            self.assertEqual({j.exception().status_code for j in jobs[1:]}, {503})
+            self.assertEqual((await jobs[0])["lines"], [])
+            return await main.fresh("ta")
+        with patch.object(sarvam, "write", slow), patch.object(main, "_fresh", {}), patch.object(main, "_fresh_wait", {}):
+            self.assertEqual(asyncio.run(many())["lines"], [])
+            self.assertEqual(self.a.get("/api/fresh/hi").json()["lines"], [])
+        self.assertEqual((sarvam.budget.used["writes"], sarvam.budget.used_by), (2, {}))  # asked once each, and no single visitor paid
+
+    def test_a_failed_voice_line_is_not_paid_for_again_and_again(self):
+        asked = []
+
+        async def convert(**k):
+            asked.append(1)
+            raise OSError("down")
+
+        async def go(times):
+            for _ in range(times):
+                with self.assertRaises(sarvam.Unavailable):
+                    await sarvam.clip("no-such-clip", "ज़ोर लगाओ", "hi-IN", "voice", 1.0)
+        with patch.object(sarvam, "_client", SimpleNamespace(text_to_speech=SimpleNamespace(convert=convert))), patch.object(sarvam, "_rest", {}):
+            asyncio.run(go(5))
+            self.assertEqual((len(asked), sarvam.budget.used["voice_chars"]), (1, 9))
+            with patch.object(sarvam, "REST", 0):  # as in prerender.py
+                sarvam._rest.clear()
+                asyncio.run(go(3))
+            self.assertEqual(len(asked), 4)
+
+    def test_one_visitor_cannot_hold_every_place(self):
+        who = sarvam.budget.name(caller(A))
+        sarvam.budget.open.update({"requests": 500, ("requests", who): 500})  # slow uploads, slow downloads, whatever
+        r = self.a.get("/")
+        self.assertEqual((r.status_code, r.json(), "content-security-policy" in r.headers), (503, {"detail": "Too many at once"}, True))
+        with self.assertRaises(WebSocketDisconnect):
+            self.a.websocket_connect("/ws/listen").__enter__()
+        self.assertEqual(self.b.get("/").status_code, 200)
+        sarvam.budget.open.clear()
+        sarvam.budget.open.update({("couplets", who): 3, ("meanings", who): 4})  # as many as one visitor may ask at once
+        asked = []
+
+        async def ask(*a):
+            asked.append(1)
+            return {}
+        with patch.object(sarvam, "meaning", ask), patch.object(verses, "couplet", ask):
+            for c, code, calls in ((self.a, 503, 0), (self.b, 200, 2)):
+                r = c.post("/api/couplet/hi", json={})
+                self.assertEqual((r.status_code, r.json().get("by")), (200, None if c is self.b else "saved"))
+                self.assertEqual(c.post("/api/meaning", json={"text": "x"}).status_code, code)
+                self.assertEqual(len(asked), calls)
+
+    # ---------- every answer ----------
+    def test_every_answer_has_the_safety_headers(self):
+        etag = self.a.get("/").headers["etag"]
+        with patch.object(main.verses, "pack", side_effect=RuntimeError), self.assertLogs("wefit"):
+            crash = self.a.get("/api/pack/hi")
+        answers = {200: self.a.get("/"), 304: self.a.get("/", headers={"if-none-match": etag}), 404: self.a.get("/nope"), 405: self.a.delete("/api/meaning"),
+                   413: self.a.post("/api/meaning", json={"text": "a" * 9000}), 422: self.a.post("/api/meaning", json={}), 500: crash}
+        for code, r in answers.items():
+            self.assertEqual(r.status_code, code)
+            h, csp = r.headers, r.headers["content-security-policy"]
+            for rule in ("default-src 'none'", "script-src 'self';", "style-src-elem 'self'", "font-src 'self';", "worker-src 'self'", "frame-ancestors 'none'",
+                         "base-uri 'none'", "img-src 'self' blob:", "connect-src 'self' ws://testserver wss://testserver;"):
+                self.assertIn(rule, csp)
+            self.assertNotRegex(csp, r"https?:|\*|unsafe-eval|script-src[^;]*unsafe")  # no outside host, no inline script
+            self.assertEqual((h["x-content-type-options"], h["referrer-policy"]), ("nosniff", "no-referrer"))
+            for rule in ("microphone=(self)", "accelerometer=(self)", "gyroscope=(self)", "camera=()", "geolocation=()"):
+                self.assertIn(rule, h["permissions-policy"])
+            self.assertNotIn("strict-transport-security", h)
+        self.assertNotIn("evil", self.a.get("/", headers={"host": "evil; script-src *"}).headers["content-security-policy"])
+
+    def test_https_only_header(self):
+        https = lambda c, **h: "strict-transport-security" in c.get("/api/health", headers=h).headers
+        self.assertTrue(https(TestClient(main.app, base_url="https://testserver")))
+        self.assertFalse(https(self.a, **{"x-forwarded-proto": "https"}))  # anyone can write that
+        with patch.dict(os.environ, WEFIT_PROXY="1"):
+            self.assertTrue(https(self.a, **{"x-forwarded-proto": "https"}))
+            self.assertFalse(https(self.a, **{"x-forwarded-proto": "http"}))
+
+    def test_a_shared_link_gets_a_full_address_for_its_picture(self):
+        def tags(c, path="/", **h):
+            r = c.get(path, headers=h)
+            self.assertEqual(r.status_code, 200)
+            return dict(re.findall(r'<meta property="og:(image|url)" content="([^"]*)"', r.text)), r
+        full = lambda site: {"image": f"{site}/preview.png", "url": f"{site}/"}
+        self.assertEqual(tags(self.a)[0], full("http://testserver"))
+        self.assertEqual(tags(self.a, "/index.html")[0], full("http://testserver"))
+        self.assertEqual(self.a.get("/preview.png").headers["content-type"], "image/png")
+        https = {"host": "wefit.example", "x-forwarded-proto": "https", "x-forwarded-host": "evil.example"}
+        self.assertEqual(tags(self.a, **https)[0], full("http://wefit.example"))  # anyone can write those headers
+        with patch.dict(os.environ, WEFIT_PROXY="1"):
+            self.assertEqual(tags(self.a, **https)[0], full("https://wefit.example"))
+        for bad in ('evil"><script>alert(1)</script>', "evil.example/x", "a b", "user@evil.example", ""):
+            got, r = tags(self.a, host=bad)
+            self.assertEqual(got, {"image": "preview.png"}, bad)  # the page as it is in the file
+            self.assertNotIn("evil", r.text)
+        # A saved copy is good for one address only.
+        etag = tags(self.a)[1].headers["etag"]
+        self.assertEqual([self.a.get("/", headers={"if-none-match": etag, "host": h}).status_code for h in ("testserver", "wefit.example")], [304, 200])
+        self.assertEqual(self.a.head("/").status_code, 200)
+
+    def test_saved_copies_and_small_downloads(self):
+        self.a.get("/api/pack/hi")
+        clip = "/clips/" + sorted(p.name for p in sarvam.CLIPS.glob("*.mp3") if p.stem in verses.SPEAKABLE)[0]
+        for path, rule, kind in [("/", "no-cache", "text/html"), ("/style.css", "no-cache", "text/css"), ("/js/app.js", "no-cache", "javascript"),
+                                 ("/sw.js", "no-store", "javascript"), ("/api/pack/hi", "no-store", "json"), (clip, "public, max-age=2592000", "audio/mpeg"),
+                                 ("/clips/nope.mp3", "no-store", "json"), ("/fonts/nope.woff2", "no-store", "json"),
+                                 *((f"/fonts/{f.name}", "public, max-age=2592000", "font/woff2") for f in (ROOT / "web/fonts").glob("*.woff2"))]:
+            r = self.a.get(path)
+            self.assertEqual(r.headers["cache-control"], rule, path)
+            self.assertIn(kind, r.headers["content-type"], path)
+            if r.status_code == 200:
+                small = kind in ("audio/mpeg", "font/woff2") or len(r.content) < 500  # packing these again only costs time
+                self.assertEqual(r.headers.get("content-encoding"), None if small else "gzip", path)
+        for path in ("/", "/js/app.js", clip):
+            again = self.a.get(path, headers={"if-none-match": self.a.get(path).headers["etag"]})
+            self.assertEqual((again.status_code, again.content), (304, b""), path)
+
+    def test_long_or_broken_questions(self):
+        send = lambda body, kind="application/json": self.a.post("/api/couplet/hi", content=body, headers={"content-type": kind})
+        long = b'{"move":"' + b"a" * 5000 + b'"}'
+        for body, code in [(long, 413), (iter([long[:3000], long[3000:]]), 413), (b"{", 422), (b'{"move":"\xff"}', 400), (b"[" * 4000, None), (b'{"reps":NaN}', 422), (b'{"reps":-5}', 422),
+                           (b'{"longest":"secret words %s"}' % (b"a" * 100), 422)]:
+            r = send(body)
+            self.assertIn(r.status_code, (code,) if code else (400, 422), body)  # Python versions differ on endless brackets
+            self.assertEqual(list(r.json()), ["detail"])
+            self.assertNotIn("secret words", r.text)
+        # Another website cannot make its visitors ask: plain forms are refused, and browsers get no permission for more.
+        self.assertEqual(send(b'{"reps":5}', "text/plain").status_code, 422)
+        r = self.a.options("/api/couplet/hi", headers={"origin": "https://evil.example", "access-control-request-method": "POST"})
+        self.assertNotIn("access-control-allow-origin", r.headers)
+
+    def test_a_crash_tells_nobody_anything(self):
+        async def crash(text, expected):
+            raise RuntimeError(f"could not read {text}")
+        with patch.object(sarvam, "meaning", crash), self.assertLogs("wefit", "ERROR") as log:
+            r = self.a.post("/api/meaning", json={"text": "secret words"})
+        self.assertEqual((r.status_code, r.json()), (500, {"detail": "Something went wrong here"}))
+        self.assertRegex(log.output[0], r"RuntimeError in test_server.py, line \d+$")
+
+    def test_health_says_enough_and_no_more(self):
+        self.assertEqual(self.a.get("/api/health").json(), {"ok": True, "live": True, "languages": {k: v["name"] for k, v in verses.BANK.items()}})
+        sarvam.budget.max["listen_seconds"] = 0
+        self.assertFalse(self.a.get("/api/health").json()["live"])
+        for path in ("/openapi.json", "/docs", "/redoc"):
+            self.assertEqual(self.a.get(path).status_code, 404)
+
+
+REAL_EAR = sarvam.open_ear
+
+
+class Deploy(unittest.TestCase):
+    def test_the_real_start_command(self):
+        """Starts the server as the host does, behaves badly, and reads the log."""
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        nowhere = "http://127.0.0.1:9"  # the server believes it has a key, but every call to Sarvam ends here
+        env = {**os.environ, "PORT": str(port), "HTTPS_PROXY": nowhere, "https_proxy": nowhere, "NO_PROXY": "", "no_proxy": "", "WEFIT_PROXY": "1",
+               "WEFIT_ALLOW_NO_ORIGIN": "", "PYTHONDONTWRITEBYTECODE": "1"}
+        server = subprocess.Popen([sys.executable, "-m", "server.main"], cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        try:
+            for _ in range(100):
+                try:
+                    r = urllib.request.urlopen(f"http://127.0.0.1:{port}/api/health", timeout=2)
+                    break
+                except OSError:
+                    time.sleep(0.1)
+            self.assertTrue(json.load(r)["live"])
+            self.assertNotIn("uvicorn", str(r.headers).lower())
+            self.assertIn("default-src 'none'", r.headers["content-security-policy"])
+
+            async def behave_badly():
+                url, home = f"ws://127.0.0.1:{port}/ws/listen?lang=hi", f"http://127.0.0.1:{port}"
+                with self.assertRaises(websockets.InvalidStatus) as e:
+                    await websockets.connect(url, origin="https://evil.example")
+                self.assertEqual(e.exception.response.status_code, 403)
+                for bad, code in ((b"\xff\xfe secret words", 1007), ("secret" * 20000, 1009)):  # broken text, and far too much
+                    async with websockets.connect(url, origin=home, additional_headers={"x-forwarded-for": B}) as ws:
+                        await ws.send(bad, text=True)
+                        with self.assertRaises(websockets.ConnectionClosed) as e:
+                            await asyncio.wait_for(ws.recv(), 5)
+                        self.assertEqual(e.exception.rcvd.code, code)
+            asyncio.run(behave_badly())
+            self.assertEqual(urllib.request.urlopen(f"http://127.0.0.1:{port}/api/health", timeout=2).status, 200)
+        finally:
+            server.terminate()
+            log = server.communicate(timeout=15)[0]
+        self.assertIn(f"WEFIT is on port {port}", log)
+        self.assertNotRegex(log, r"Traceback|secret|127\.0\.0\.1|198\.51|ws/listen|GET ")
+
+    def test_secrets_stay_out_of_the_image_and_the_blueprint(self):
+        rules = [r for r in (ROOT / ".dockerignore").read_text().splitlines() if r and r[0] != "#"]
+        self.assertEqual(rules[0], "*")  # nothing goes in unless it is named
+        self.assertGreater(rules.index("**/.env*"), max(i for i, r in enumerate(rules) if r.startswith("!")))  # the last rule wins
+        self.assertRegex((ROOT / "render.yaml").read_text(), r"key: SARVAM_API_KEY\n\s+sync: false")
+        docker = (ROOT / "Dockerfile").read_text()
+        self.assertNotRegex(docker, r"(?m)^(ARG|ENV.*SARVAM|COPY \. )")
+        self.assertRegex(docker, r"(?m)^USER 10001")
 
 
 class Repo(unittest.TestCase):
