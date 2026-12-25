@@ -31,7 +31,7 @@ export function breath() {
   const f = twin.facts(), g = twin.guesses.filter((x) => x.move === move), last = me.sessions.findLast((s) => s.move === move), range = (r, how) => t('tw_likely', { a: how(r.lo), b: how(r.hi) });
   const state = twin.on ? 'tw_on' : twin.trust.scored >= 5 ? 'tw_lost' : 'tw_off';
   page(t('breath'), `<p>${t('tw_mean')}</p>
-    ${g.length ? `<section class="stack tight">${reportCard(g)}<p><b>${t(state)}</b></p></section>
+    ${g.length ? `<section class="stack tight">${reportCard(g, 'h2')}<p><b>${t(state)}</b></p></section>
       <section class="stack tight"><h2>${t(move)}</h2><p class="lead">${t('tw_cost', { a: pct(f.perRep.mid) })}</p><p class="small">${range(f.perRep, pct)}</p><p class="lead">${t('tw_back', { s: near(f.halfBack.mid) })}</p><p class="small">${range(f.halfBack, near)}</p></section>` : `<p class="lead">${t('tw_0')}</p>`}
     <section class="stack tight"><h2>${t('tw_try')}</h2>
       <label>${t('tw_reps')}: <b id="nr"></b><input type="range" id="r" min="4" max="15" value="${last?.next ?? 8}"></label>

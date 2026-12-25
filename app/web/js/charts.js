@@ -6,11 +6,11 @@ const W = 360, L = 40, R = 8;
 const axis = (y, ticks) => ticks.map((v) => `<path d="M${L} ${y(v)}H${W - R}" stroke="var(--ink)" stroke-opacity=".18"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v * 100}%</text>`).join('');
 
 /** Each bar is a guess, made before you spoke. Each dot is what you did: filled inside the bar, hollow outside. */
-export function reportCard(guesses) {
+export function reportCard(guesses, h = 'h3') {
   const g = guesses.slice(-12), H = 190, B = 14, y = (v) => 10 + (1 - Math.min(1.1, v) / 1.1) * (H - 10 - B), step = (W - L - R) / Math.max(6, g.length), w = Math.min(20, step - 8);
   const right = g.filter((x) => x.hit).length;
   const marks = g.map((x, i) => { const cx = L + step * (i + 0.5); return `<g><title>${pct(x.lo)}–${pct(x.hi)}: ${pct(x.got)}</title><rect x="${cx - step / 2}" y="0" width="${step}" height="${H}" fill="transparent"/><rect x="${cx - w / 2}" y="${y(x.hi)}" width="${w}" height="${y(x.lo) - y(x.hi)}" rx="4" fill="var(--bar)" stroke="var(--ink)" stroke-width="2"/><circle cx="${cx}" cy="${y(x.got)}" r="5.5" fill="${x.hit ? 'var(--ink)' : 'var(--paper)'}" stroke="${x.hit ? 'var(--paper)' : 'var(--ink)'}" stroke-width="${x.hit ? 2 : 3}"/></g>`; }).join('');
-  return `<h3>${t('tw_score', { r: right, n: g.length })}</h3><svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(g.map((x) => `${pct(x.lo)}–${pct(x.hi)}: ${pct(x.got)}`).join('; '))}">${axis(y, [0, 0.5, 1])}${marks}</svg><p class="small">${t('tw_score_s')}</p>`;
+  return `<${h}>${t('tw_score', { r: right, n: g.length })}</${h}><svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(g.map((x) => `${pct(x.lo)}–${pct(x.hi)}: ${pct(x.got)}`).join('; '))}">${axis(y, [0, 0.5, 1])}${marks}</svg><p class="small">${t('tw_score_s')}</p>`;
 }
 
 /** Breath through a whole workout, as the twin expects it: the line is its best guess, the band holds 8 in 10. */
