@@ -1,7 +1,7 @@
 // One whole workout, from hello to the last word. Sound, sensors and screen come in through
 // `io`, so complete workouts can be tested without a phone.
 import { Caller, BANDS, bandOf, breathShare, judgeRep, median, readyToGo, syllablesBefore } from './engine.js';
-import { SilenceGuard, isChant, readWords, wish } from './guard.js';
+import { SilenceGuard, isChant, readWords, strange, wish } from './guard.js';
 import { Ledger, decide, flip } from './why.js';
 
 export const PLANS = {
@@ -11,7 +11,8 @@ export const PLANS = {
 };
 export const DEMO = { sets: 2, reps: 5, minRestMs: 5000 };
 const SHORT = 3500; // a resting breath under this is shyness or a false start, not a measure
-const TOO_LONG = 120000;
+const TOO_LONG = 120000, MORE_REST = 30000;
+const REST = { easy: 15000, working: 30000, hard: 45000 }, BACK = 0.75; // the shortest rests, and how much breath should be back
 
 class Interrupt extends Error {
   constructor(kind) { super(kind); this.kind = kind; }
@@ -46,6 +47,7 @@ export class Session {
       longest: null, easier: 0, harder: 0, sets: 0, ended: 'done', twoWitnesses: this.hasMotion && !this.quiet, quiet: this.quiet, ledger: this.ledger.list,
     };
     if (opening) this.ledger.add('open', { to: this.target, sets: this.plan.sets, why: opening.why });
+    this.sum.start = this.target; this.sum.slow = !!opening?.slow;
     this.over = false;
   }
 
@@ -130,8 +132,9 @@ export class Session {
   /** Easy marching on the spot, so nobody's first movement is a full squat. Nothing is counted. */
   async warm() {
     if (!this.demo) {
-      this.io.show({ phase: 'warm', say: this.pack.say.warm.text });
-      await this.do(this.io.say('warm'));
+      const key = this.move === 'seated' && this.pack.say.warm_sit ? 'warm_sit' : 'warm';
+      this.io.show({ phase: 'warm', say: this.pack.say[key].text });
+      await this.do(this.io.say(key));
       for (let i = 0; i < 5; i++) {
         const line = this.pick(this.pack.calls);
         this.io.show({ phase: 'warm', say: line.text });
@@ -151,6 +154,8 @@ export class Session {
     this.io.show({ phase: 'start', say: this.pack.say[key].text, target: this.target, sets: this.plan.sets });
     await this.do(this.io.say(key));
     if (this.hasMotion && this.move === 'chair' && !this.demo) await this.tell('hold');
+    if (this.opening?.slow) await this.tell('slow');
+    if (!this.demo) await this.tell(`cue_${this.move}`); // the one thing a trainer never leaves out
     if (!this.quiet && !this.told.deaf && this.io.canHear?.() === false) { this.told.deaf = true; await this.tell('deaf', true); }
     this.phase = 'work';
   }
@@ -170,7 +175,8 @@ export class Session {
     const line = this.pick(this.pack.calls);
     this.io.show({ phase: 'call', say: line.text, set: this.set + 1, sets: this.plan.sets, rep: this.rep, good: this.good, target: this.target, rung: this.caller.rung });
     const from = this.io.now();
-    await this.do(this.io.call(line, this.caller.speed));
+    await this.do(this.io.call(line, this.opening?.slow ? 'slow' : this.caller.speed));
+    if (this.opening?.slow) { this.io.show({ phase: 'hold', say: line.text }); await this.do(this.io.wait(1500)); }
     this.io.show({ phase: 'answer', say: this.pack.answer.text });
     const a = await this.listen({ kind: 'rep', line: this.pack.answer, from, body: this.quiet }, line.text);
     const j = judgeRep({ voiceAt: a.voiceAt, riseAt: a.riseAt, hasMotion: this.hasMotion, quiet: this.quiet });
@@ -237,10 +243,11 @@ export class Session {
       this.sum.breaths.push({ set: this.set, ms: Math.round(now.ms), restMs: Math.round(this.rest.ms), share: s.share, band, by: s.by, ...(guess ? { lo: guess.lo, hi: guess.hi, guess: guess.share } : {}) });
       if (guess && sure) verdict = this.twin.learn(s.share, guess, this.day);
     }
-    const last = this.set >= this.plan.sets, restMs = this.restGuess(), how = { rest: restMs, max: this.opening?.max, target: this.opening?.aim, fresh: last };
+    const last = this.set >= this.plan.sets, restMs = this.restGuess(), how = { rest: restMs, max: this.mostNow(last), target: this.opening?.aim, fresh: last };
     const input = {
       reps: this.target, share: s.share, sure, plan: verdict && this.twin.on ? this.twin.plan(how).reps : null,
       lost: this.target - this.good, tries: this.target, fresh: !!this.opening?.fresh, halted: this.halted, max: how.max,
+      done: this.quiet && last && this.good >= this.target * 0.67,
     };
     this.ask = { input, planFor: verdict ? (share) => this.twin.ifBreath(share, restMs, { ...how, rest: 0 }).reps : null };
     const hands = !!this.twin && this.twin.on !== was; // never change who decides without saying so
@@ -279,6 +286,11 @@ export class Session {
     this.io.show({ choice: this.choice });
     return this.choice;
   }
+  /** The most reps for the next set. What is left for today is shared by the sets that are left. */
+  mostNow(last) {
+    const max = this.opening?.max, room = this.opening?.room;
+    return last || !Number.isFinite(room) ? max : Math.min(max, Math.max(4, Math.floor((room - this.sum.tries) / (this.plan.sets - this.set))));
+  }
   /** How long you usually rest, so the plan counts on your rest and not on a made-up one. */
   restGuess() { return (this.sum.rests.length ? median(this.sum.rests) : 40) * 1000; }
   /** Tells the twin how much time has passed since the last effort. */
@@ -305,14 +317,15 @@ export class Session {
       await this.do(Promise.race([this.io.wait(45000), new Promise((go) => { this.skipRest = go; })]));
       return this.goAgain();
     }
-    const line = this.lineNear(Math.max(8, this.caller.rung));
+    const line = this.lineNear(Math.max(8, this.caller.rung)), least = this.leastRest();
+    this.restUntil = this.restFrom + least;
     for (let i = 0; ; i++) {
-      const past = this.io.now() - this.restFrom;
-      await this.do(this.io.wait(i ? 7000 : Math.max(0, this.plan.minRestMs - past)));
+      if (i) await this.do(this.io.wait(7000));
+      for (let left; (left = this.restUntil - this.io.now()) > 0;) await this.do(this.io.wait(left)); // it may grow while we wait
       if (!i) await this.tell('rest_try');
       const a = await this.repeat(line);
       if (this.guard.answer({ heard: a.heard, moved: false }) === 'ask') throw new Interrupt('ask');
-      const r = readyToGo({ ...a, restMs: this.io.now() - this.restFrom, minMs: this.plan.minRestMs, maxMs: TOO_LONG });
+      const r = readyToGo({ ...a, restMs: this.io.now() - this.restFrom, minMs: least, maxMs: TOO_LONG });
       if (r === 'long-rest') { // still breathless after two minutes: ask, and never push on
         this.restFrom = null;
         this.ledger.add('breathless', { times: (this.told.spent = (this.told.spent ?? 0) + 1) });
@@ -321,6 +334,27 @@ export class Session {
       if (r === 'ready') return this.goAgain();
       this.io.show({ phase: 'rest', say: this.pack.say.rest.text, broke: true });
     }
+  }
+  /** The shortest rest after this set: by how hard it was, and by when Humdum expects most of your breath back. */
+  leastRest() {
+    if (this.demo) return this.plan.minRestMs;
+    const b = this.sum.breaths.at(-1), floor = b?.set === this.set ? REST[b.band] : REST.working, gone = this.io.now() - (this.lastRep ?? this.io.now());
+    return Math.max(this.plan.minRestMs, floor, this.twin && b ? this.twin.secondsUntil(BACK) * 1000 - gone : 0);
+  }
+  /** "I need more rest", by voice or by touch. */
+  moreRest() {
+    if (this.phase !== 'rests' || this.restFrom == null) return;
+    this.restUntil = Math.max(this.restUntil ?? 0, this.io.now()) + MORE_REST;
+    this.ledger.add('more-rest', { set: this.set });
+    this.io.show({ note: this.pack.say.more_rest?.text ?? this.pack.say.easier.text });
+  }
+  /** A pause inside a set for someone who is still panting. Then the same set goes on. */
+  async breather() {
+    this.io.show({ phase: 'rest', say: this.pack.say.rest.text, restFrom: this.io.now(), note: this.pack.say.more_rest?.text ?? '' });
+    this.io.overhear?.((text) => this.onTalk(text));
+    await this.do(this.io.wait(MORE_REST));
+    this.io.overhear?.(null);
+    this.phase = this.back; this.back = null;
   }
   async goAgain() {
     this.io.overhear?.(null);
@@ -362,12 +396,13 @@ export class Session {
     const answer = await Promise.race([this.io.choose(kind, kind === 'pain' ? null : 25000), spoken]);
     this.spoken = null; this.io.overhear?.(null);
     await Promise.race([talk, this.io.wait(50)]);
-    if (kind !== 'pain' && this.handling !== 'pain' && answer === 'continue' && !(kind === 'spent' && this.told.spent > 1)) {
+    if (kind !== 'pain' && this.handling !== 'pain' && (answer === 'continue' || answer === 'rest') && !(kind === 'spent' && this.told.spent > 1)) {
       this.handling = null; this.halfSet = false;
       this.guard.missed = 0;
       this.caller.move('easier');
       this.sum.easier++;
       if (kind === 'spent') { const from = this.target; this.target = Math.max(4, Math.round(from * 0.7)); this.ledger.add('eased', { from, to: this.target }); }
+      if (answer === 'rest' && this.phase !== 'rests') { this.back = this.back ?? this.phase; this.phase = 'breather'; }
       return; // the same phase carries on from the same rep
     }
     const pain = kind === 'pain' || this.handling === 'pain';
@@ -380,18 +415,24 @@ export class Session {
     if (this.over || !text) return;
     this.io.show({ saaras: text });
     let w = wish(text);
-    if (!w) {
+    if (w !== 'pain' && w !== 'stop' && (!w || strange(text))) { // words we do not know: Prism reads them too, and the careful meaning wins
       const m = await this.io.meaning(text, '').catch(() => null);
-      if (m && m.confidence >= 0.6) { this.io.show({ prism: m.meaning }); w = { pain: 'pain', stop: 'stop', tired: 'less', slower: 'less', question: 'why' }[m.meaning] ?? null; }
+      if (m?.confidence >= 0.6) {
+        this.io.show({ prism: m.meaning });
+        const said = { pain: 'pain', stop: 'stop', tired: 'less', slower: 'less', question: 'why' }[m.meaning] ?? null;
+        w = said === 'pain' || said === 'stop' ? said : w ?? said;
+      } else if (!w && !this.handling && this.phase === 'rests' && !this.told.unclear) { this.told.unclear = true; return this.interrupt('ask'); } // nobody understood it, so we ask
     }
     if (this.over || !w) return;
     if (this.handling) {
       if (w === 'pain') { this.handling = 'pain'; this.spoken?.('finish'); this.io.show({ phase: 'pain', say: this.pack.say.pain.text }); this.io.say('pain'); } else if (w === 'yes') this.spoken?.('continue');
+      else if (w === 'rest') this.spoken?.('rest');
       else if (w === 'no' || w === 'stop') this.spoken?.('finish');
       return;
     }
     if (w === 'pain' || w === 'stop') return this.interrupt(w);
     if (this.phase !== 'rests') return;
+    if (w === 'rest') this.moreRest();
     if (w === 'less' || w === 'more') { this.feel(w); this.io.say(w === 'less' ? 'easier' : 'harder'); }
     if (w === 'why') this.io.show({ asksWhy: true });
   }

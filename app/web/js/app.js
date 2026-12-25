@@ -26,7 +26,7 @@ export async function getPack(lang) {
 const nextOpening = () => {
   const twin = new Twin(me.twin ?? {});
   twin.begin({ move: me.move, days: daysSince(me.sessions.at(-1)?.day) });
-  return { twin, open: opening({ move: me.move, past: me.sessions, active: me.active, twin }) };
+  return { twin, open: opening({ move: me.move, past: me.sessions, active: me.active, gentle: me.gentle, twin }) };
 };
 
 // ---------- going from screen to screen ----------
@@ -56,7 +56,7 @@ function home(error = '') {
       <p class="lead" lang="${me.lang}" id="w1">${a}</p></div>
     <canvas id="hrope" aria-hidden="true"></canvas>
     <div class="ground"><div class="hero stack tight"><p class="shout" lang="${me.lang}" id="w2">${b}</p><p class="tag">${t('tag')}</p><p>${t('free')}</p></div>
-      <div class="do stack">${error ? `<p class="err" role="alert">${esc(error)}</p>` : ''}
+      <div class="do stack">${error ? `<p class="err" role="alert">${esc(error)}</p>${error === t('mic_no') && typeof DeviceMotionEvent !== 'undefined' ? `<button class="btn wide" id="hushgo">${t('no_mic')}</button><p class="small">${t('no_mic_s')}</p>` : ''}` : ''}
         <fieldset><legend class="sr">${t('move_l')}</legend><div class="moves">${['squat', 'chair', 'seated'].map((m) => `<label><input type="radio" name="move" value="${m}" ${m === me.move ? 'checked' : ''}><span class="fig" data-fig="${m}"></span>${t(m)}</label>`).join('')}</div></fieldset>
         <div class="stack tight"><button class="btn go" data-go="start" id="start"></button><p class="small" id="whyopen"></p>${okRecently() ? `<p class="small">${t('today')}</p>` : ''}</div>
         <div class="stack tight"><button class="btn wide" data-go="demo">${t('demo')}</button><p class="small">${t('demo_s')}</p></div></div></div>
@@ -71,7 +71,7 @@ function home(error = '') {
   rope.scene({ top: INK.call, low: INK.you, line: 0.5, gap: 0.35, now: true });
   rope.begin({ total: Math.max(6, last.length + 3) });
   for (const m of last) rope.tie(m);
-  const size = () => { const w0 = app.clientWidth, side = parseFloat(getComputedStyle($('.ground')).paddingLeft), h = innerHeight; for (const [id, box] of [['#w1', w0 - 2 * side], ['#w2', $('.hero').clientWidth]]) fit($(id), { w: box, h: h * (id === '#w1' ? 0.24 : 0.3), max: 300 }); };
+  const size = () => { const w0 = app.clientWidth, side = parseFloat(getComputedStyle($('.ground')).paddingLeft), h = innerHeight; for (const [id, box] of [['#w1', w0 - 2 * side], ['#w2', $('.hero').clientWidth]]) fit($(id), { w: box, h: h * ((id === '#w1' ? 0.24 : 0.3) - (h < 700 ? 0.1 : 0)), max: 300 }); };
   size(); document.fonts?.ready.then(() => $('#w1') && size());
   const watch = new ResizeObserver(size); watch.observe(app);
   const figs = Object.fromEntries([...app.querySelectorAll('[data-fig]')].map((el) => [el.dataset.fig, new Figure(el, el.dataset.fig)]));
@@ -81,6 +81,7 @@ function home(error = '') {
     if (target.name === 'move') { figs[me.move].stop(); me.move = target.value; figs[me.move].play(calm()); keep(); paintStart(nextOpening().open); }
     if (target.id === 'quiet') { me.quiet = target.checked; keep(); }
   };
+  if ($('#hushgo')) $('#hushgo').onclick = () => { me.quiet = true; keep(); begin({}); };
   if ($('#pass')) $('#pass').onclick = () => { me.restPass = dayOf(); keep(); go('home', { back: true }); };
   getPack(me.lang).catch(() => {});
   return () => { rope.close(); watch.disconnect(); for (const f of Object.values(figs)) f.stop(); };
@@ -94,18 +95,31 @@ function safety() {
     <h1>${t('safe_h')}</h1><ul class="plain">${t('safe_l').map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
     <div class="stack" id="ans"><button class="btn wide" id="yes">${t('safe_yes')}</button><button class="btn wide" id="no">${t('safe_no')}</button></div>
     <p class="small soft">${t('safe_keep')} ${t('note')}</p></div>`, { color: '#fff0cf' });
-  $('#yes').onclick = () => { me.okOn = null; keep(); $('#ans').innerHTML = `<p class="err" role="alert">${t('safe_stop')}</p><button class="btn wide" data-go="demo">${t('demo')}</button>`; };
+  $('#yes').onclick = () => { me.okOn = null; keep(); $('#ans').innerHTML = `<p class="err" role="alert">${t('safe_stop')}</p><button class="btn wide" data-go="demo">${t('demo')}</button><button class="btn wide" id="doc">${t('doctor')}</button><p class="small">${t('doctor_s')}</p>`; $('#doc').onclick = () => { Object.assign(me, { okOn: dayOf(), okAt: Date.now(), gentle: true, active: 'low' }); if (me.move === 'squat') me.move = 'chair'; keep(); begin({}); }; };
   $('#no').onclick = () => {
     screen(`<div class="page"><div class="nav"><button class="link" data-go="home">${t('back')}</button></div><h1>${t('act_h')}</h1><p>${t('act_s')}</p>
       <div class="stack">${['low', 'some', 'high'].map((k) => `<button class="btn wide" data-act="${k}">${t(`act.${k}`)}</button>`).join('')}</div><p>${t('mic_why')}</p></div>`, { color: '#fff0cf' });
-    for (const x of app.querySelectorAll('[data-act]')) x.onclick = () => { me.okOn = dayOf(); me.okAt = Date.now(); me.active = x.dataset.act; keep(); begin({}); };
+    for (const x of app.querySelectorAll('[data-act]')) x.onclick = () => { Object.assign(me, { okOn: dayOf(), okAt: Date.now(), gentle: false, active: x.dataset.act }); if (me.active === 'low' && me.move === 'squat' && !me.sessions.length) me.move = 'chair'; keep(); begin({}); };
   };
+}
+
+/** Once for every move: how to do it safely, seen before the phone goes to the chest. */
+function teach() {
+  screen(`<div class="page"><div class="nav"><button class="link" data-go="home">${t('back')}</button></div><h1>${t('teach_h')}</h1>
+    <div class="teach"><span class="fig" id="show"></span><ol class="plain">${t(`teach.${me.move}`).map((x) => `<li>${esc(x)}</li>`).join('')}</ol></div>
+    ${me.active === 'low' && me.move === 'chair' && !me.sessions.length ? `<p class="small">${t('teach_low')}</p>` : ''}
+    <div class="stack"><button class="btn go" id="ready">${t('teach_go')}</button>${me.quiet || typeof DeviceMotionEvent === 'undefined' ? '' : `<button class="btn wide" id="hush">${t('no_mic')}</button><p class="small">${t('no_mic_s')}</p>`}</div></div>`, { color: '#fff0cf' });
+  const f = new Figure($('#show'), me.move), on = (quiet) => { me.taught = [...me.taught, me.move]; me.quiet = quiet; keep(); begin({}); };
+  f.play(calm()); tidy = () => f.stop();
+  $('#ready').onclick = () => on(me.quiet);
+  if ($('#hush')) $('#hush').onclick = () => on(true);
 }
 
 // ---------- workout ----------
 
 async function begin({ demo = false }) {
   if (!demo && !okRecently()) return safety();
+  if (!demo && !me.taught.includes(me.move)) return teach();
   if (!globalThis.isSecureContext) return go('home', { error: t('insecure'), back: true });
   tidy?.(); tidy = null;
   // Phones only allow these questions straight after a tap, so they come before anything slow.

@@ -5,7 +5,7 @@ import { Twin } from '../web/js/twin.js';
 import { opening } from '../web/js/why.js';
 
 const L = (text, syl) => ({ text, syl });
-const say = Object.fromEntries('hello practice rest_breath breath start_squat start_chair start_seated repeat rest rest_try go nudge ask stop pain easier harder noisy done warm hold last_two guess right over under hand_on hand_off deaf spent cool start_press'.split(' ').map((k) => [k, { text: k }]));
+const say = Object.fromEntries('cue_squat cue_chair cue_seated warm_sit more_rest slow hello practice rest_breath breath start_squat start_chair start_seated repeat rest rest_try go nudge ask stop pain easier harder noisy done warm hold last_two guess right over under hand_on hand_off deaf spent cool start_press'.split(' ').map((k) => [k, { text: k }]));
 const pack = { say, answer: L('हईशा', 3), refrain: L('दम लगा के हईशा', 7), calls: [L('दम लगा के', 4), L('एक बार और', 4)], ladder: [L('ज़ोर लगाओ', 4), L('आज रुकना नहीं है', 6), L('सीढ़ी बोली थक जाओगे', 8), L('मेहनत मेरी जीत भी मेरी', 9), L('सोफ़ा बोला बैठो ज़रा, हमने बोला कल आना', 15)] };
 
 /** A pretend phone with its own clock. `person(turn)` says how each answer goes. */
@@ -254,4 +254,53 @@ test('without Saaras, two long answers in a row are a reason to ask, once in eac
 test('what Saaras wrote down and what it recognised are counted apart', async () => {
   const s = await go(phone(({ kind, n }) => (kind === 'rep' && n === 13 ? { text: 'मम्मी आ रहा हूँ' } : {}), { meaning: { meaning: 'other', confidence: 0.9 } }));
   assert.equal(s.writtenBySaaras, s.heardBySaaras + 1);
+});
+
+/** Says something once, right after the first set, while resting. */
+const resting = (words, more = {}, o = {}) => {
+  let said = false;
+  const io = phone(({ kind, n }) => ({ ...(kind === 'breath' && n > 9 ? { ms: more.ms ?? 4500 } : {}) }), o), wait = io.wait;
+  io.wait = async (ms) => { if (io.talk && !said && io.log.at(-1) === 'say:rest') { said = true; await io.talk(words); } return wait(ms); };
+  return io;
+};
+
+test('"my chest feels heavy" while resting ends the workout as pain, also without Prism', async () => {
+  const s = await go(resting('छाती भारी लग रही है'));
+  assert.equal(s.ended, 'pain');
+  assert.equal(s.sets, 1);
+});
+
+test('"I need more rest" gives more rest, and never more reps', async () => {
+  const plain = await go(resting('')), s = await go(resting('और आराम चाहिए'));
+  assert.ok(s.rests[0] >= plain.rests[0] + 25, `${plain.rests[0]} s, then ${s.rests[0]} s`);
+  assert.equal(s.ledger.find((e) => e.kind === 'set').to, plain.ledger.find((e) => e.kind === 'set').to);
+  assert.ok(s.ledger.some((e) => e.kind === 'more-rest'));
+});
+
+test('words nobody understands while resting lead to a question, once in each rest', async () => {
+  const io = resting('बाईं आँख में अंधेरा सा छा रहा है', {}, { choice: 'continue' });
+  const s = await go(io);
+  assert.equal(io.log.filter((x) => x === 'choose:ask').length, 1);
+  assert.equal(s.ended, 'done');
+});
+
+test('panting is not a yes: asked "all okay?", it gives half a minute first and then goes on', async () => {
+  let once = false, asked = 0;
+  const io = phone(({ kind, n }) => (kind === 'rep' && n === 13 && !once ? ((once = true), { text: 'रुको' }) : {}), { choice: () => { asked = io.now(); setImmediate(() => io.talk?.('हाँफ रहा हूँ')); return new Promise(() => {}); } });
+  const s = await go(io), after = io.shown.findIndex((p) => p.phase === 'ask');
+  assert.equal(s.ended, 'done');
+  assert.ok(asked > 0 && io.shown.slice(after).some((p) => p.phase === 'rest'));
+  assert.equal(s.sets, 3);
+});
+
+test('a hard set is followed by a longer rest than an easy one', async () => {
+  const rest = async (ms) => (await go(phone(({ kind, n }) => (kind === 'breath' && n > 9 ? { ms } : {})))).rests[0];
+  const [easy, working, hard] = [await rest(8800), await rest(4500), await rest(2500)];
+  assert.ok(easy >= 15 && working >= 30 && hard >= 45 && easy < working && working < hard, `${easy}, ${working}, ${hard} s`);
+});
+
+test('a whole workout stays inside the room it was given', async () => {
+  const s = await go(phone(() => ({})), { opening: { sets: 3, reps: 7, why: 'steady', max: 12, room: 24, aim: 0.5 } }); // every breath is easy
+  assert.ok(s.tries <= 24, `${s.tries} tries`);
+  assert.ok(s.next > 7, 'and next time may still be more');
 });

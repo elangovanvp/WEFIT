@@ -1,4 +1,4 @@
-// Toli: your own earlier shouts, and friends who recorded on this phone, answer just after you.
+// Toli: your own earlier shouts, and friends who recorded here or sent a voice note, answer just after you.
 import { clips, dayOf } from './store.js';
 
 const DELAY = 0.6; // seconds. In our bench test this gap kept the crew from being counted as you.
@@ -35,4 +35,32 @@ export class Crew {
     for (const c of mine.slice(0, -6)) await clips.remove(c.id);
     if (this.voices.length < SEATS.length) this.voices.push(this.toClip(pcm));
   }
+}
+
+/**
+ * One shout out of a voice note: the loudest stretch without a gap, at most 2.2 seconds of it.
+ * Works on 16 kHz sound. Gives null when nobody speaks.
+ */
+export function firstShout(pcm) {
+  const W = 160, n = Math.floor(pcm.length / W), level = new Float32Array(n);
+  for (let i = 0; i < n; i++) { let e = 0; for (let k = i * W; k < (i + 1) * W; k++) e += pcm[k] * pcm[k]; level[i] = Math.sqrt(e / W); }
+  const top = Math.max(0, ...level), quiet = [...level].sort((a, b) => a - b)[Math.floor(n / 5)] ?? 0;
+  if (top < 0.01 || top < quiet * 3) return null; // silence, or one even noise
+  const loud = Math.max(top * 0.12, quiet * 2.5);
+  let best = null, from = -1, last = -1, sum = 0;
+  const close = () => { if (from >= 0 && last - from >= 24 && (!best || sum > best.sum)) best = { from, last, sum }; };
+  for (let i = 0; i < n; i++) if (level[i] >= loud) { if (from < 0 || i - last > 18) { close(); from = i; sum = 0; } last = i; sum += level[i]; }
+  close();
+  if (!best) return null;
+  const a = Math.max(0, best.from - 3) * W, b = Math.min(n, best.last + 5, best.from + 220) * W, out = pcm.slice(a, b), fade = Math.min(800, out.length);
+  for (let i = 0; i < fade; i++) out[out.length - 1 - i] *= i / fade; // a cut never clicks
+  return out;
+}
+/** Plain sound file (WAV, 16 kHz) that every phone can open. */
+export function wav(pcm, rate = 16000) {
+  const v = new DataView(new ArrayBuffer(44 + pcm.length * 2)), text = (at, x) => [...x].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
+  text(0, 'RIFF'); v.setUint32(4, 36 + pcm.length * 2, true); text(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); text(36, 'data'); v.setUint32(40, pcm.length * 2, true);
+  pcm.forEach((x, i) => v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x)) * 32767, true));
+  return v.buffer;
 }

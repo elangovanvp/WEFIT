@@ -57,7 +57,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--ink); }
 .page { max-width: 36rem; margin: 0 auto; padding: max(var(--s4), env(safe-area-inset-top)) var(--side) max(var(--s7), env(safe-area-inset-bottom)); display: grid; gap: var(--s6); }
 .page > * { min-width: 0; }
 .nav { display: flex; justify-content: space-between; align-items: center; min-height: 48px; }
-ul.plain { padding-left: 1.2em; display: grid; gap: var(--s2); }
+ul.plain, ol.plain { padding-left: 1.2em; display: grid; gap: var(--s2); }
 
 /* ---------- home: one poster ---------- */
 .home { min-height: 100svh; background: var(--you); display: flex; flex-direction: column; }
@@ -142,5 +142,6 @@ summary { cursor: pointer; min-height: 32px; } summary b { display: inline !impo
 .log { list-style: none; padding: 0; display: grid; gap: var(--s4); } .log b { display: block; }
 .chart { width: 100%; height: auto; display: block; overflow: visible; } .chart text { font: 500 13px var(--font); fill: var(--ink); }
 .labels { display: grid; gap: var(--s6); }
+.teach { display: grid; grid-template-columns: clamp(64px, 28vw, 116px) 1fr; gap: var(--s4); align-items: center; } .teach .fig svg { width: 100%; height: auto; } .teach ol { padding-left: 1.2em; }
 @media (prefers-reduced-motion: reduce) { *, ::before { animation: none !important; transition: none !important; } }
 @media (forced-colors: active) { .pick label:has(:checked), .moves label:has(:checked), .langs label:has(:checked) { outline: 4px solid Highlight; } }

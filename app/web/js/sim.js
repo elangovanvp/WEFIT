@@ -5,22 +5,28 @@
 // fast. The app is never told these numbers. It has to find them out, as it does with a real person.
 import { Twin, Usual } from './twin.js';
 
-const LUNGS = { cost: 0.115, back: 62 }, REFRAINS = 6; // rested, they say the refrain six times on one breath
-const lose = (debt, reps) => 1 - (1 - debt) * Math.exp(-LUNGS.cost * reps), pay = (debt, s) => debt * Math.exp(-s / LUNGS.back);
+const REFRAINS = 6; // rested, they say the refrain six times on one breath
+/** These lungs do not follow the app's own formula, or its good guesses would prove nothing: later reps cost more, and breath comes back fast at first, then slowly. */
+export class Lungs {
+  constructor() { this.fast = 0; this.slow = 0; this.k = 0; }
+  get debt() { return Math.min(0.97, this.fast + this.slow); }
+  rep(n = 1) { while (n--) { const add = (1 - this.debt) * (0.1 + 0.008 * this.k++); this.fast += add * 0.62; this.slow += add * 0.38; } }
+  rest(s) { this.fast *= Math.exp(-s / 32); this.slow *= Math.exp(-s / 170); if (s > 5) this.k = 0; }
+}
 
 /** Two earlier workouts of the pretend person, lived through the real twin. Only for the demo, and always labelled. */
 export function madeUpPast(move, restMs, now = Date.now()) {
   const twin = new Twin(), usual = new Usual(), wobble = [0.05, -0.04, 0.03, -0.05], sessions = [];
   for (const [i, days] of [5, 2].entries()) {
     const day = new Date(now - days * 864e5).toISOString().slice(0, 10), breaths = [];
-    let debt = 0;
+    const lungs = new Lungs();
     twin.begin({ move, days: i ? 3 : 0 });
     usual.add(restMs * (1 + wobble[i] / 2), 3);
     for (let set = 1; set <= 2; set++) {
-      debt = pay(lose(debt, 5), 7); twin.did(5); twin.rested(7000);
-      const guess = twin.guess(), got = 1 - debt + wobble[i * 2 + set - 1], r = twin.learn(got, guess, day);
+      lungs.rep(5); lungs.rest(7); twin.did(5); twin.rested(7000);
+      const guess = twin.guess(), got = 1 - lungs.debt + wobble[i * 2 + set - 1], r = twin.learn(got, guess, day);
       breaths.push({ set, share: got, lo: r.lo, hi: r.hi, guess: r.share, restMs, ms: got * restMs });
-      debt = pay(debt, 30); twin.rested(30000);
+      lungs.rest(30); twin.rested(30000);
     }
     sessions.push({ day, n: i + 1, move, reps: 10, sets: 2, next: 5, ended: 'done', breaths, facts: twin.facts(), marks: [Array(5).fill('both'), Array(5).fill('both')] });
   }
@@ -40,7 +46,7 @@ export class PretendPerson {
     low.gain.value = 0.0015;
     this.hiss.connect(low).connect(this.out);
     this.hiss.start();
-    this.turns = 0; this.tired = 0; this.debt = 0; this.at = null; this.calls = 0; this.winded = false; this.known = known; this.dips = []; this.last = null;
+    this.turns = 0; this.tired = 0; this.lungs = new Lungs(); this.at = null; this.calls = 0; this.winded = false; this.known = known; this.dips = []; this.last = null;
   }
   async ready() {
     const got = await Promise.all([this.pack.answer.clips.normal, this.pack.refrain.clips.normal].map((u) => this.player.load(u)));
@@ -63,11 +69,11 @@ export class PretendPerson {
   }
   /** How long this person says the refrain when rested, in ms. */
   async restMs() { const c = await this.player.load(this.pack.refrain.clips.normal); return REFRAINS * ((c.to - c.from) * 1000 + 50); }
-  rest(now) { if (this.at != null) this.debt = pay(this.debt, (now - this.at) / 1000); this.at = now; }
+  rest(now) { if (this.at != null) this.lungs.rest((now - this.at) / 1000); this.at = now; }
   onCall(now, ms) {
     this.calls++;
     const lazy = this.act.lazy === this.calls; // once, they only shout and do not move
-    if (this.body && !lazy) { this.rest(now); this.debt = lose(this.debt, 1); }
+    if (this.body && !lazy) { this.rest(now); this.lungs.rep(); }
     if (this.body && !lazy && this.act.still !== true) this.dips.push({ from: now + 80, low: now + ms + 150, up: now + ms + 1100 });
   }
 
@@ -88,7 +94,7 @@ export class PretendPerson {
     } else { // as many refrains as the breath that is left
       const c = await this.player.load(this.pack.refrain.clips.normal), len = c.to - c.from;
       this.rest(T.openAt);
-      const times = Math.max(0.4, REFRAINS * (1 - this.debt));
+      const times = Math.max(0.4, REFRAINS * (1 - this.lungs.debt));
       this.winded = times < REFRAINS * 0.45;
       let t = Math.max(this.ctx.currentTime, at + 0.4);
       for (let left = times; left > 0.05; left--) t = this.voice(c, t, { seconds: len * Math.min(1, left) }) + 0.05;

@@ -1,6 +1,7 @@
 // Everything personal stays on this phone. Nothing here is sent to a server.
 const KEY = 'wefit.v1';
-const blank = () => ({ lang: null, ui: null, move: 'squat', goal: 3, okOn: null, active: 'some', quiet: false, saveVoice: false, crewOn: true, twin: null, usual: null, usualSyl: null, sessions: [] });
+/** Someone new. */
+export const blank = () => ({ lang: null, ui: null, move: 'squat', goal: 3, okOn: null, active: 'some', gentle: false, taught: [], quiet: false, saveVoice: false, crewOn: true, twin: null, usual: null, usualSyl: null, sessions: [] });
 
 export function load() {
   try { return { ...blank(), ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return blank(); }

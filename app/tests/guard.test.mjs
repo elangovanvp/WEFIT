@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readWords, strange, wish } from '../web/js/guard.js';
+
+// Every sentence here is something a tired person may really say while resting or when asked "all okay?".
+// The Hindi and Tamil still need a check by native speakers.
+const SAID = {
+  pain: ['छाती भारी लग रही है', 'सीने में कुछ हो रहा है', 'सिर घूम रहा है', 'चक्कर आ रहा है', 'उल्टी आ रही है', 'दम घुट रहा है', 'साँस नहीं आ रही', 'साँस लेने में दिक्कत है', 'हाँ पर घुटने में दर्द है', 'मेरी कमर अकड़ गई', 'तबीयत ठीक नहीं है', 'अच्छा नहीं लग रहा',
+    'நெஞ்சு கனமா இருக்கு', 'தலை சுத்துது வலிக்குது', 'தலை சுற்றுகிறது', 'வாந்தி வருது', 'உடம்பு சரியில்லை', 'மூச்சு விட முடியல', 'மூச்சு திணறுது', 'my chest feels tight', "I can't breathe", 'I feel dizzy'],
+  stop: ['रुको', 'बस करो', 'போதும்', 'stop'],
+  rest: ['और आराम चाहिए', 'हाँफ रहा हूँ', 'अभी साँस नहीं आई', 'साँस नहीं लौटी अभी', 'एक मिनट और', 'थोड़ा और समय दो', 'अभी नहीं', 'இன்னும் மூச்சு வரவில்லை', 'இன்னும் கொஞ்சம் ஓய்வு வேணும்', 'ஒரு நிமிடம்', 'more rest please', 'not yet'],
+  less: ['थोड़ा कम करो', 'बहुत मुश्किल है', 'थक गया हूँ', 'ये ज़्यादा है', 'கொஞ்சம் குறைக்கணும்', 'ரொம்ப கஷ்டமா இருக்கு', 'too much'],
+  more: ['और', 'थोड़ा और', 'और ज़्यादा', 'இன்னும் கொஞ்சம்', 'more'],
+  yes: ['हाँ', 'हाँ ठीक हूँ', 'जी हाँ चलो', 'सब ठीक है', 'ஆமா', 'சரி போகலாம்', 'நான் நல்லா இருக்கேன்', 'yes I am fine'],
+  no: ['नहीं', 'இல்லை', 'no'],
+  why: ['क्यों', 'ஏன்', 'why'],
+};
+for (const [kind, list] of Object.entries(SAID)) test(`"${kind}" is understood, in every way of saying it`, () => {
+  for (const x of list) assert.equal(wish(x), kind, x);
+});
+
+test('when a sentence is not fully understood, it never means "yes" or "more"', () => {
+  for (const x of ['हाँ पर पेट में अजीब सा लग रहा है', 'और मेरा बेटा कहाँ है', 'ठीक से दिखाई नहीं दे रहा', 'சரி ஆனா கண்ணு மங்கலா தெரியுது', 'okay but my vision is blurry']) {
+    assert.ok(!['yes', 'more'].includes(wish(x)), `${x}: ${wish(x)}`);
+    assert.ok(strange(x) > 0, x);
+  }
+});
+
+test('in the middle of a set, "my breath is not back" stops and asks, and the chant itself never does', () => {
+  assert.equal(readWords('साँस नहीं आई अभी', 'हईशा'), 'stop');
+  assert.equal(readWords('सीना तान के हईशा', 'हईशा', 'सीना तान के'), 'chant');
+  assert.notEqual(readWords('மூச்சை விட்டு ஐலசா', 'ஐலசா', 'மூச்சை விட்டு'), 'pain');
+});

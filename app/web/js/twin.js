@@ -11,7 +11,8 @@
 
 /** Every number the model rests on, in one place. Sources: see "The science" in the README. */
 export const MODEL = {
-  cost: { squat: { mid: 0.05, spread: 0.7 }, chair: { mid: 0.035, spread: 0.7 }, seated: { mid: 0.008, spread: 0.8 } },
+  cost: { squat: { mid: 0.05, spread: 0.7 }, chair: { mid: 0.035, spread: 0.7 }, seated: { mid: 0.008, spread: 0.8 },
+    squat_slow: { mid: 0.07, spread: 0.7 }, chair_slow: { mid: 0.05, spread: 0.7 }, seated_slow: { mid: 0.012, spread: 0.8 } }, // the same moves with a stop at the bottom
   back: { mid: 75, spread: 0.7 }, // seconds until about a third of the debt is left
   noise: 0.1, // how much one breath varies when nothing else changed
   wild: 0.06, // chance that a reading means nothing (a cough, a laugh, giving up early)
@@ -157,6 +158,9 @@ export class Twin {
     const { last, wrong } = this.record();
     return { on: this.on, scored: last.length, right: last.length - wrong, need: Math.max(0, TRUST.first - last.length) };
   }
+
+  /** Seconds from now until it expects this much of your breath to be back. */
+  secondsUntil(share, most = 75) { let s = 0; while (s < most && this.guess({ ms: s * 1000 }).share < share) s += 5; return s; }
 
   // ---------- planning ----------
   /**

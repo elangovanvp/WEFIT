@@ -87,7 +87,8 @@ export async function workout({ ctx, motionAsk, demo, quiet }) {
     const sessions = demo ? past.sessions : me.sessions, days = daysSince(sessions.at(-1)?.day);
     const twin = demo ? past.twin : new Twin(me.twin ?? {}), usual = demo ? past.usual : new Usual(me.usual);
     twin.begin({ move, days });
-    const open = demo ? { sets: 2, reps: 5, why: 'last', aim: 0.5, max: 12 } : opening({ move, past: sessions, active: me.active, twin });
+    const open = demo ? { sets: 2, reps: 5, why: 'last', aim: 0.5, max: 12 } : opening({ move, past: sessions, active: me.active, gentle: me.gentle, twin });
+    if (open.slow) twin.begin({ move: `${move}_slow`, days });
     if (closed) return;
     let session = null;
     stage = new Stage(app, { lang: me.lang, pack, motion: hasMotion, quiet, press: move === 'seated', demo, session: () => session, onStop: () => session?.interrupt('stop') });

@@ -1,13 +1,13 @@
 // The pages you read when you are not moving: your rope, your breath twin, your crew, settings.
 import { Coach } from './coach.js';
-import { Crew } from './crew.js';
+import { Crew, firstShout, wav } from './crew.js';
 import { Player } from './player.js';
 import { Rope } from './rope.js';
 import { Twin, ZONE } from './twin.js';
-import { clips, dayOf, daysSince, wipe } from './store.js';
+import { blank, clips, dayOf, daysSince, wipe } from './store.js';
 import { UI, phoneUi, setUi, t, ui } from './text.js';
 import { $, LANGS, app, esc, pct, screen } from './ui.js';
-import { day } from './summary.js';
+import { day, download } from './summary.js';
 import { curve, reportCard } from './charts.js';
 import { getPack, go, keep, me } from './app.js';
 
@@ -17,9 +17,9 @@ const near = (s) => (s < 90 ? `${Math.round(s / 5) * 5}\u00A0s` : `${(s / 60).to
 
 /** All workouts on one long rope. It never breaks and never starts again. */
 export function rope() {
-  const all = me.sessions, knots = all.reduce((a, s) => a + s.reps, 0), f = all.filter((s) => s.facts && s.breaths?.length), a = f.at(-1)?.facts.perRep.mid, b = f[0]?.facts.perRep.mid;
+  const all = me.sessions, knots = all.reduce((a, s) => a + s.reps, 0), f = all.filter((s) => s.facts && s.breaths?.length), a = f.at(-1)?.facts.perRep, b = f[0]?.facts.perRep, moved = f.length > 2 && f.at(-1).move === f[0].move && (a.hi < b.lo || a.lo > b.hi); // only when the two ranges do not even touch
   page(knots ? t('rope_h', { n: knots }) : t('rope'), `<p>${t(knots ? 'rope_p' : 'rope_0')}</p>
-    ${f.length ? `<p class="lead">${t('cost_h', { a: pct(a) })} ${f.length > 2 ? t('cost_b', { b: pct(b) }) : ''}</p>` : ''}
+    ${f.length ? `<p class="lead">${t('cost_h', { a: pct(a.mid) })} ${moved ? t('cost_b', { b: pct(b.mid) }) : ''}</p>` : ''}
     <ol class="log labels">${all.map((s, i) => `<li><p class="small">${t('day_n', { n: s.n ?? i + 1 })}, ${day(s.day, { day: 'numeric', month: 'short' })}. ${t(s.move)}, ${t('n_reps', { n: s.reps })}</p>${s.marks?.length ? `<canvas data-i="${i}" style="width:100%;height:56px;display:block" role="img" aria-label="${t('n_reps', { n: s.reps })}"></canvas>` : ''}${s.verse ? `<p class="lead" lang="${s.lang}">${s.verse.map(esc).join('<br>')}</p>` : ''}</li>`).reverse().join('')}</ol>
     ${knots ? '' : `<button class="btn go" data-go="start">${t('try_real')}</button>`}`);
   for (const c of app.querySelectorAll('canvas[data-i]')) { const m = all[+c.dataset.i].marks.flat(), d = Math.min(2, devicePixelRatio || 1); c.width = c.clientWidth * d; c.height = 56 * d; const g = c.getContext('2d'); g.scale(d, d); Rope.print(g, { x: 0, y: 28, w: c.clientWidth, marks: m, total: Math.max(8, m.length), thick: 26 }); }
@@ -53,19 +53,40 @@ export async function crew() {
     <div><label class="check"><input type="checkbox" id="on" ${me.crewOn ? 'checked' : ''}><span>${t('crew_on')}</span></label><label class="check"><input type="checkbox" id="savev" ${me.saveVoice ? 'checked' : ''}><span>${t('crew_save')}</span></label></div>
     <div id="who"></div>
     <section class="stack"><h2>${t('friend')}</h2><label class="stack tight"><span>${t('friend_n')}</span><input class="field" id="name" maxlength="24" autocomplete="off"></label>
-    <label class="check"><input type="checkbox" id="agree"><span>${t('friend_ok')}</span></label><button class="btn wide" id="rec">${t('rec')}</button><p id="msg" role="status"></p></section>`);
+    <label class="check"><input type="checkbox" id="agree"><span>${t('friend_ok')}</span></label><div class="row"><button class="btn" id="rec">${t('rec')}</button><button class="btn" id="pick">${t('friend_f')}</button><input type="file" id="file" accept="audio/*,.opus,.ogg,.m4a" hidden></div><p class="small">${t('friend_fs')}</p><p id="msg" role="status"></p></section>`);
   $('#on').onchange = (e) => { me.crewOn = e.target.checked; keep(); };
   $('#savev').onchange = (e) => { me.saveVoice = e.target.checked; keep(); };
-  $('#rec').onclick = () => { const name = $('#name').value.trim(); if (!name || !$('#agree').checked) { $('#msg').textContent = t('rec_need'); return; } record(name); };
+  const ready = () => { const name = $('#name').value.trim(); if (name && $('#agree').checked) return name; $('#msg').textContent = t('rec_need'); return null; };
+  $('#rec').onclick = () => { const name = ready(); if (name) record(name); };
+  $('#pick').onclick = () => { if (ready()) $('#file').click(); };
+  $('#file').onchange = async ({ target }) => { const name = ready(), file = target.files[0]; target.value = ''; if (name && file) voiceNote(name, file); };
   const all = await clips.all();
   if (!$('#who')) return;
-  $('#who').innerHTML = all.length ? `<ul class="log">${all.map((c) => `<li class="row between"><span><b>${c.name ? esc(c.name) : t('me')}</b>${esc(c.day)}, ${LANGS[c.lang]}</span><span class="row"><button class="btn" data-play="${c.id}">${t('play')}</button><button class="btn" data-del="${c.id}">${t('del')}</button></span></li>`).join('')}</ul>` : `<p>${t('crew_0')}</p>`;
+  $('#who').innerHTML = all.length ? `<ul class="log">${all.map((c) => `<li class="row between"><span><b>${c.name ? esc(c.name) : t('me')}</b>${esc(c.day)}, ${LANGS[c.lang]}</span><span class="row"><button class="btn" data-play="${c.id}">${t('play')}</button>${c.name ? '' : `<button class="btn" data-send="${c.id}">${t('send')}</button>`}<button class="btn" data-del="${c.id}">${t('del')}</button></span></li>`).join('')}</ul>` : `<p>${t('crew_0')}</p>`;
   for (const b of app.querySelectorAll('[data-play]')) b.onclick = () => {
     const ctx = new AudioContext(), p = new Player(ctx);
     p.start(new Crew(p, {}).toClip(all.find((c) => c.id === +b.dataset.play).pcm));
     setTimeout(() => ctx.close(), 3000);
   };
+  for (const b of app.querySelectorAll('[data-send]')) b.onclick = async () => { // your own shout, to a friend's phone, by the app you choose
+    const file = new File([wav(all.find((c) => c.id === +b.dataset.send).pcm)], 'wefit-shout.wav', { type: 'audio/wav' });
+    try { if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] }); else download(file, file.name); } catch { /* closed the share sheet */ }
+  };
   for (const b of app.querySelectorAll('[data-del]')) b.onclick = async () => { await clips.remove(+b.dataset.del); go('crew', { back: true }); };
+}
+/** A friend far away sends a voice note. It is opened on this phone, and only one shout of it is kept. */
+async function voiceNote(name, file) {
+  const say = (x) => { if ($('#msg')) $('#msg').textContent = x; }, ctx = new AudioContext();
+  try {
+    if (file.size > 12e6) throw new Error('too long');
+    const sound = await ctx.decodeAudioData(await file.arrayBuffer()), seconds = Math.min(sound.duration, 60);
+    const off = new OfflineAudioContext(1, Math.ceil(seconds * 16000), 16000), src = off.createBufferSource();
+    src.buffer = sound; src.connect(off.destination); src.start();
+    const pcm = firstShout((await off.startRendering()).getChannelData(0));
+    if (!pcm) return say(t('file_no'));
+    await clips.add({ lang: me.lang, day: dayOf(), name, pcm });
+    go('crew', { back: true });
+  } catch { say(t('file_no')); } finally { ctx.close().catch(() => {}); }
 }
 async function record(name) {
   const say = (x) => { if ($('#msg')) $('#msg').textContent = x; }, ctx = new AudioContext();
@@ -101,8 +122,9 @@ export function settings() {
   $('#wipe').onclick = async ({ target }) => {
     if (!armed) { armed = true; target.textContent = t('sure'); return; }
     await wipe();
-    for (const k of Object.keys(me)) if (!['lang', 'ui', 'move'].includes(k)) delete me[k];
-    Object.assign(me, { goal: 3, active: 'some', crewOn: true, sessions: [], ui: me.ui ?? phoneUi() });
+    const { lang, move, ui: words } = me;
+    for (const k of Object.keys(me)) delete me[k];
+    Object.assign(me, blank(), { lang, move, ui: words ?? phoneUi() });
     target.textContent = t('wiped'); target.disabled = true;
   };
 }

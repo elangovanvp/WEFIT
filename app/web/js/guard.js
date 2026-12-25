@@ -2,10 +2,21 @@
 // mean something. Plain code decides first. Prism is asked only when code is not sure.
 
 const WORDS = {
-  pain: ['दर्द', 'चक्कर', 'चोट', 'मोच', 'घबराहट', 'साँस नहीं', 'सांस नहीं', 'सीने', 'உயிர்', 'வலி', 'தலை சுத்த', 'மயக்க', 'நெஞ்சு', 'pain', 'hurt', 'dizzy', 'chest', 'faint', "can't breathe", 'पेन', 'डिज़ी',
-    'बचाओ', 'मदद', 'गिर गय', 'बेहोश', 'help', 'உதவி', 'காப்பாத்', 'விழுந்து'],
+  pain: [
+    // hurt, chest, heart
+    'दर्द', 'चोट', 'मोच', 'पेन', 'सीने', 'सीना', 'छाती', 'दिल में', 'दिल की', 'धड़कन', 'जकड़', 'अकड़', 'सुन्न', 'வலி', 'நெஞ்சு', 'நெஞ்ச', 'மார்பு', 'மார்பில்', 'இதய', 'மரத்து', 'சுளுக்கு', 'pain', 'hurt', 'chest', 'heart', 'numb',
+    // dizzy, sick
+    'चक्कर', 'सिर घूम', 'सर घूम', 'डिज़ी', 'उल्टी', 'उलटी', 'मितली', 'जी मचल', 'बेहोश', 'घबराहट', 'घबरा रह', 'बेचैन', 'तबीयत', 'तबियत', 'ठीक नहीं लग', 'अच्छा नहीं लग', 'தலை சுத்த', 'தலை சுற்ற', 'தலைசுற்ற', 'கிறுகிறு', 'மயக்க', 'வாந்தி', 'குமட்ட', 'படபட', 'சரியில்ல', 'சரி இல்ல',
+    'dizzy', 'faint', 'nausea', 'vomit', 'throw up', 'unwell', 'not well', 'light headed', 'lightheaded',
+    // cannot breathe. "Not back yet" is something else, see NOT_YET
+    'साँस नहीं आ रही', 'सांस नहीं आ रही', 'साँस नहीं ले', 'सांस नहीं ले', 'साँस लेने में', 'सांस लेने में', 'साँस फँस', 'साँस अटक', 'दम घुट', 'மூச்சு விட முடிய', 'மூச்சு முட்ட', 'மூச்சு திணற', 'மூச்சுத் திணற', 'மூச்சு வரல', 'மூச்சு வரவில்ல', 'மூச்சே வர', "can't breathe", 'cannot breathe',
+    // help
+    'बचाओ', 'मदद', 'गिर गय', 'गिर पड़', 'help', 'உதவி', 'காப்பாத்', 'விழுந்து', 'உயிர்',
+  ],
   stop: ['रुको', 'रुक जा', 'रोको', 'बंद करो', 'बस करो', 'ठहरो', 'நிறுத்து', 'போதும்', 'நில்லு', 'stop', 'pause', 'wait', 'स्टॉप', 'ஸ்டாப்'],
 };
+/** "My breath is not back yet" asks for more rest. Said in the middle of a set it is a reason to stop and ask. */
+const NOT_YET = ['साँस नहीं आई', 'सांस नहीं आई', 'साँस नहीं लौट', 'सांस नहीं लौट', 'இன்னும் மூச்சு வர', 'மூச்சு இன்னும் வர', 'not back yet'];
 // Lines that contain a stop word on purpose must not stop the workout.
 const HARMLESS = /\u092A\u0938\u0940\u0928|\u0BB5\u0BB2\u0BBF\u0BAE\u0BC8|waiting/g; // sweat, strength, waiting
 const tidy = (s) => (s || '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}' ]+/gu, ' ').replace(/\s+/g, ' ').trim();
@@ -88,11 +99,14 @@ export function readWords(heard, expected, call = '') {
   const h = tidy(heard);
   if (!h) return 'empty';
   const e = tidy(expected);
-  const said = h.replace(HARMLESS, ' '), line = `${e} ${tidy(call)}`.replace(HARMLESS, ' '); // the call itself may hold such a word
+  let said = h.replace(HARMLESS, ' ');
+  const line = `${e} ${tidy(call)}`.replace(HARMLESS, ' '); // the call itself may hold such a word
+  const notYet = NOT_YET.map(tidy).filter((w) => said.includes(w));
+  for (const w of notYet) said = said.replace(w, ' ');
   for (const kind of ['pain', 'stop']) {
     if (WORDS[kind].some((w) => said.includes(tidy(w)) && !line.includes(tidy(w)))) return kind;
   }
-  if (h.split(' ').every((w) => w === 'बस')) return 'stop'; // "enough", said on its own
+  if (notYet.length || h.split(' ').every((w) => w === 'बस')) return 'stop'; // "enough", said on its own
   return isChant(h, e) ? 'chant' : 'unsure';
 }
 
@@ -107,20 +121,34 @@ export class SilenceGuard {
   }
 }
 
-// What someone may say while resting, or when asked "all okay?". Single words match from their start.
+// What someone may say while resting, or when asked "all okay?". A word must match as a whole, because
+// "हाँफ" (panting) is not "हाँ" (yes) and "कमर" (lower back) is not "कम" (less). A star allows any ending.
 const WISH = {
-  no: ['नहीं', 'नही', 'मत', 'இல்ல', 'வேண்டாம்', 'முடியா', 'no', 'not', 'नो'],
+  rest: ['आराम', 'साँस*', 'सांस*', 'हाँफ*', 'हांफ*', 'अभी नहीं', 'रुक*', 'समय', 'टाइम', 'मिनट', 'ஓய்வு*', 'மூச்சு*', 'நேரம்', 'நிமிட*', 'rest', 'breath*', 'not yet', 'minute*', 'panting', 'more time'],
+  less: ['कम', 'आसान', 'थक*', 'धीरे', 'मुश्किल', 'और नहीं', 'ज़्यादा है', 'ज्यादा है', 'ज़्यादा हो*', 'ज़्यादा था', 'குறை*', 'கஷ்ட*', 'மெதுவா*', 'சோர்*', 'அதிகம்', 'அதிகமா*', 'less', 'easier', 'tired', 'slower', 'too much', 'too hard'],
   why: ['क्यों', 'क्यूँ', 'क्यूं', 'ஏன்', 'why', 'kyun', 'kyon'],
-  less: ['कम', 'आसान', 'थक', 'थका', 'धीरे', 'मुश्किल', 'भारी', 'और नहीं', 'ज़्यादा है', 'ज्यादा है', 'ज़्यादा हो', 'குறை', 'கஷ்ட', 'மெதுவா', 'சோர்', 'less', 'easier', 'tired', 'slower', 'too much'],
-  more: ['और', 'ज़्यादा', 'ज्यादा', 'बढ़ा', 'இன்னும்', 'கூட்ட', 'அதிக', 'more', 'harder'],
-  yes: ['हाँ', 'हां', 'ठीक', 'चलो', 'चलें', 'ओके', 'ஆமா', 'சரி', 'நல்லா', 'நலம்', 'போகலாம்', 'ஓகே', 'yes', 'okay', 'ok', 'fine'],
+  no: ['नहीं', 'नही', 'मत', 'ना', 'இல்ல*', 'வேண்டா*', 'முடியா*', 'முடியல*', 'no', 'not', 'नो'],
+  more: ['और', 'ज़्यादा', 'ज्यादा', 'बढ़ा*', 'இன்னும்', 'கூட்ட*', 'கூடுதல்*', 'more', 'harder'],
+  yes: ['हाँ', 'हां', 'ठीक', 'चलो', 'चलें', 'चलते', 'ओके', 'बढ़िया', 'ஆமா', 'ஆமாம்', 'சரி', 'சரிங்க', 'நல்லா', 'நலம்', 'போகலாம்', 'தொடரலாம்', 'ஓகே', 'yes', 'okay', 'ok', 'fine', 'good'],
 };
-/** 'pain', 'stop', 'no', 'why', 'less', 'more', 'yes' or null. The safe meaning always wins. */
+// Small words that change nothing. Anything else in a sentence is a word we did not understand.
+const SMALL = 'मैं मुझे मेरा मेरी मेरे हम है हैं हूँ हूं हो था थी जी अब अभी सब थोड़ा थोड़ी थोड़े सा सी एक दो करो करें कर करते दे दो दीजिए चाहिए रहा रही गया गई बहुत यह ये वो तो भी यार भाई बिलकुल बिल्कुल फिर से आगे अच्छा नाम ऐसा नंबर set सेट என் எனக்கு நான் இது அது கொஞ்சம் ரொம்ப வேணும் வேண்டும் கொடு கொடுங்க ஒரு இப்போ இப்போது இருக்கேன் இருக்கிறேன் இருக்கு எல்லாம் தான் வாங்க பண்ணு செய் i am im i\'m it is a an the me my let us let\'s go give please bit little now so that was this all'.split(' ').map(tidy);
+const hits = (list, said, words) => list.filter((x) => { const w = tidy(x); return x.endsWith('*') ? words.some((y) => y.startsWith(w)) : w.includes(' ') ? ` ${said} `.includes(` ${w} `) : words.includes(w); });
+
+/**
+ * 'pain', 'stop', 'rest', 'less', 'why', 'no', 'more', 'yes' or null. The careful meaning always wins.
+ * "More" and "yes" lead to more work, so they count only when we understood the whole sentence.
+ */
 export function wish(text) {
-  const said = tidy(text), words = said.split(' ');
-  const read = readWords(text, '');
+  const said = tidy(text), words = said.split(' ').filter(Boolean), read = readWords(text, '');
+  if (NOT_YET.some((w) => said.includes(tidy(w)))) return read === 'pain' ? 'pain' : 'rest';
   if (read === 'pain' || read === 'stop') return read;
-  const has = (list) => list.some((w) => (tidy(w).includes(' ') ? said.includes(tidy(w)) : words.some((x) => x.startsWith(tidy(w)))));
-  if (has(WISH.less)) return 'less';
-  return ['why', 'no', 'more', 'yes'].find((k) => has(WISH[k])) ?? null;
+  const kind = Object.keys(WISH).find((k) => hits(WISH[k], said, words).length);
+  if (!kind) return null;
+  return (kind === 'more' || kind === 'yes') && strange(text) ? null : kind;
+}
+/** How many words of a sentence we do not know. Then someone else should read it too. */
+export function strange(text) {
+  const said = tidy(text), all = Object.values(WISH).flat();
+  return said.split(' ').filter((w) => w && !SMALL.includes(w) && !hits(all, w, [w]).length && !hits(all.filter((x) => x.includes(' ')), said, [w]).some((x) => tidy(x).split(' ').includes(w))).length;
 }

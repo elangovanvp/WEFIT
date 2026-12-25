@@ -13,8 +13,8 @@ export const day = (d, opts = { weekday: 'long' }) => new Date(d).toLocaleDateSt
 
 /** What is kept of one workout, on this phone only. */
 export function record(s, { id, n, lang }) {
-  const { move, reps, sets, ended, breaths, longest, marks, next, facts, quiet } = s;
-  return { id, day: dayOf(), n, move, reps, sets, ended, lang, breaths, longest, marks: marks.filter((m) => m.length), next, facts, quiet, verse: null };
+  const { move, reps, tries, start, slow, sets, ended, breaths, longest, marks, next, facts, quiet } = s;
+  return { id, day: dayOf(), n, move, reps, tries, start, slow, sets, ended, lang, breaths, longest, marks: marks.filter((m) => m.length), next, facts, quiet, verse: null };
 }
 
 export function summary(s, { demo, pack, twin, past, active, id }) {
@@ -32,7 +32,7 @@ export function summary(s, { demo, pack, twin, past, active, id }) {
     <section class="stack">${demo ? `<p>${t('demo_done')}</p><button class="btn go" data-go="start">${t('try_real')}</button><button class="btn wide" data-go="home">${t('home')}</button>`
       : `${pain ? '' : `<p>${n < 3 && s.reps ? `${t('sore')} ` : ''}${t('again', { day: day(next) })}</p><button class="btn wide" id="cal">${t('remind', { day: day(next) })}</button>`}<button class="btn go" data-go="home">${t('home')}</button>`}</section>
     <p class="small">${t('note')}</p></div></div>`, { color: INK.you });
-  if ($('#cal')) $('#cal').onclick = () => download(new Blob([ics(next)], { type: 'text/calendar' }), 'wefit.ics');
+  if ($('#cal')) $('#cal').onclick = () => download(new Blob([ics(next, Math.max(3, Math.ceil((s.seconds ?? 300) / 60)))], { type: 'text/calendar' }), 'wefit.ics');
   if ($('#art')) verse(s, { pack, n, rec });
 }
 
@@ -43,6 +43,7 @@ function entry(e, s) {
   if (e.kind === 'set') return li(k(e.last ? 'last' : 'set', e), reasons(e, s.breaths.find((b) => b.set === e.set)).join(' '));
   if (e.kind === 'hand') return li(k(e.on ? 'hand_on' : 'hand_off'), t('w.trust', { r: e.right, n: e.scored }));
   if (e.kind === 'rest') return li(k(e.quiet ? 'rest_q' : 'rest', { set: e.set, s: e.seconds }));
+  if (e.kind === 'more-rest') return li(k('more_rest', e));
   if (e.kind === 'pace') return li(k(e.way));
   return li(k(e.kind, e));
 }
@@ -78,12 +79,12 @@ async function verse(s, { pack, n, rec }) {
   };
 }
 
-function download(blob, name) {
+export function download(blob, name) {
   const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name });
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 /** A calendar entry at the same time of day. It is the phone's own reminder, not one of ours. */
-function ics(at) {
+function ics(at, minutes) {
   const z = (d) => `${d.toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`;
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//WEFIT//EN', 'BEGIN:VEVENT', `UID:${at.getTime()}@wefit`, `DTSTAMP:${z(new Date())}`, `DTSTART:${z(at)}`, 'DURATION:PT10M', `SUMMARY:${t('remind_t', { n: 8 })}`, `DESCRIPTION:${location.origin}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//WEFIT//EN', 'BEGIN:VEVENT', `UID:${at.getTime()}@wefit`, `DTSTAMP:${z(new Date())}`, `DTSTART:${z(at)}`, `DURATION:PT${minutes}M`, `SUMMARY:${t('remind_t', { n: minutes })}`, `DESCRIPTION:${location.origin}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
 }

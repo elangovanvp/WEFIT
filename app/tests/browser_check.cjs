@@ -40,7 +40,7 @@ function robot(plan) {
   }, 60);
 }
 
-const past = (more) => ({ okOn: new Date().toISOString().slice(0, 10), ui: 'en', sessions: [{ id: 1, day: new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10), n: 1, move: 'squat', reps: 8, sets: 2, next: 4, ended: 'done', breaths: [], marks: [] }], ...more });
+const past = (more) => ({ okOn: new Date().toISOString().slice(0, 10), ui: 'en', taught: ['squat'], sessions: [{ id: 1, day: new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10), n: 1, move: 'squat', reps: 8, sets: 2, next: 4, ended: 'done', breaths: [], marks: [] }], ...more });
 const CHECKS = {
   'demo-hi': { query: 'lang=hi&ui=en', click: 'demo', want: (s) => s.ended === 'done' && s.reps === s.tries - 1 && s.missedWhy['no-move'] === 1 && s.breaths.length === 2 },
   'demo-ta': { query: 'lang=ta&ui=ta&move=chair', click: 'demo', want: (s) => s.ended === 'done' && s.reps === s.tries - 1 },
