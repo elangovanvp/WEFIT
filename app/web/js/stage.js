@@ -15,8 +15,8 @@ const SCENES = {
   alert: { top: INK.alert, low: INK.alert, line: 0, rays: 0, sag: 0, hidden: true },
 };
 const SIDE = {
-  intro: 'them', practice: 'them', warm: 'them', start: 'them', call: 'them', line: 'them', breath: 'them', cool: 'rest', 'cool-in': 'rest', 'cool-out': 'rest',
-  try: 'you', 'warm-answer': 'you', answer: 'you', hold: 'them', repeat: 'you', done: 'you', breathing: 'breath', result: 'breath', miss: 'miss', rest: 'rest', ask: 'alert', pain: 'alert',
+  intro: 'them', topic: 'them', 'topic-answer': 'you', 'topic-heard': 'you', practice: 'them', warm: 'them', start: 'them', call: 'them', line: 'them', breath: 'them', cool: 'rest', 'cool-in': 'rest', 'cool-out': 'rest',
+  try: 'you', 'warm-answer': 'you', answer: 'you', hold: 'them', repeat: 'you', done: 'you', breathing: 'breath', result: 'breath', miss: 'miss', rest: 'rest', ask: 'alert', pain: 'alert', heavy: 'alert',
 };
 const LOW_TEXT = { them: 'ink', you: 'ink', miss: 'ink', breath: 'ink', rest: 'cream', alert: 'cream' };
 
@@ -99,7 +99,7 @@ export class Stage {
     const el = this.$('.stage');
     el.dataset.side = name; el.dataset.low = LOW_TEXT[name];
     this.rope.scene({ ...SCENES[name], ...more });
-    bar(name === 'you' ? INK.call : SCENES[name].top);
+    bar(name === 'you' ? INK.call : more.top ?? SCENES[name].top);
   }
   cue(phase) {
     if (!this.motion && this.press && ['call', 'answer'].includes(phase)) return t(`cue.${phase}_v`);
@@ -163,12 +163,12 @@ export class Stage {
         this.free(this.up, ''); return void this.free(this.down, `<p class="big" style="margin-top:18vh">${t(`cue.${p.phase}`)}</p>`);
       }
       case 'cool': this.scene('rest', { line: 0.72 }); return this.word(this.up, t('cue.cool'), p.say, true);
-      case 'ask': case 'pain': this.scene('alert'); return;
+      case 'ask': case 'pain': case 'heavy': this.alarm(p.phase); return;
       default:
     }
     this.scene(side); this.keepPlace();
-    const talk = ['intro', 'practice', 'warm', 'start', 'breath', 'done'].includes(p.phase) && (p.say ?? '').length > 14;
-    this.word(side === 'you' ? this.down : this.up, this.cue(p.phase), p.say, talk);
+    const talk = ['intro', 'topic', 'practice', 'warm', 'start', 'breath', 'done'].includes(p.phase) && (p.say ?? '').length > 14;
+    this.word(side === 'you' ? this.down : this.up, p.own ? t('cue.own', { w: p.own.length > 22 ? `${p.own.slice(0, 20)}…` : p.own }) : this.cue(p.phase), p.say, talk);
   }
   /** Why the last one did not count: as large as the word it replaces, and the sun goes out. */
   miss(why) {
@@ -294,14 +294,16 @@ export class Stage {
   }
 
   // ---------- are you okay? ----------
+  /** Red for pain and questions. Heavy words get the calm colour. */
+  alarm(kind) { this.scene('alert', kind === 'heavy' ? { top: INK.rest, low: INK.rest } : {}); }
   choose(kind, ms, wait) {
     return new Promise((done) => {
-      const pain = kind === 'pain', spent = kind === 'spent';
-      this.scene('alert');
-      const head = t(pain ? 'cue.pain' : spent ? 'cue.spent' : kind === 'stop' ? 'paused' : 'cue.ask');
-      const f = this.free(this.down, `<h2 class="big" tabindex="-1">${head}</h2><p>${pain ? t('pain_p') : spent ? t('spent_p') : this.session()?.io.canHear?.() ? t('say_too') : t('tap_too')}</p>
-        <div class="stack">${pain ? `<a class="btn fill" href="tel:112">${t('call_112')}</a>` : `<button class="btn fill" id="ok">${t('im_ok')}</button>`}${pain || spent ? '' : `<button class="btn" id="hold">${t('rest_first')}</button>`}<button class="btn" id="end">${t('finish')}</button></div>${ms ? `<p class="small">${t('auto')}</p>` : ''}`);
-      this.text('#alarm', `${head}. ${pain ? t('pain_p') : ''}`);
+      const pain = kind === 'pain', spent = kind === 'spent', grave = kind === 'heavy';
+      this.alarm(kind);
+      const head = t(grave ? 'cue.heavy' : pain ? 'cue.pain' : spent ? 'cue.spent' : kind === 'stop' ? 'paused' : 'cue.ask');
+      const f = this.free(this.down, `<h2 class="big" tabindex="-1">${head}</h2><p>${pain ? t('pain_p') : grave ? t('heavy_p') : spent ? t('spent_p') : this.session()?.io.canHear?.() ? t('say_too') : t('tap_too')}</p>
+        <div class="stack">${pain ? `<a class="btn fill" href="tel:112">${t('call_112')}</a>` : grave ? `<a class="btn fill" href="tel:14416">${t('call_14416')}</a>` : `<button class="btn fill" id="ok">${t('im_ok')}</button>`}${pain || spent || grave ? '' : `<button class="btn" id="hold">${t('rest_first')}</button>`}<button class="btn" id="end">${t('finish')}</button></div>${ms ? `<p class="small">${t('auto')}</p>` : ''}`);
+      this.text('#alarm', `${head}. ${pain ? t('pain_p') : grave ? t('heavy_p') : ''}`);
       if (this.$('#ok')) this.$('#ok').onclick = () => done('continue');
       if (this.$('#hold')) this.$('#hold').onclick = () => done('rest');
       this.$('#end').onclick = () => done('finish');

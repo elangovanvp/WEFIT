@@ -1,7 +1,7 @@
 // What happens when things go wrong: a phone call, a missing file, a bad link, no network, a dead page, a friend's voice note.
-// Needs Playwright and a running server. About 30 seconds.  node tests/recovery_check.cjs http://localhost:8321
+// Needs Playwright and a running server. About 30 seconds.  node tests/recovery_check.cjs http://localhost:8080
 const { chromium } = require('playwright');
-const B = process.argv[2] || 'http://localhost:8321', out = [];
+const B = process.argv[2] || 'http://localhost:8080', out = [];
 const say = (ok, name, more = '') => out.push(`${ok ? 'ok    ' : 'NOT OK'} ${name} ${more}`);
 const phase = (p, x, t = 25000) => p.waitForFunction((x) => window.wefit?.state.phase === x, x, { timeout: t });
 (async () => {

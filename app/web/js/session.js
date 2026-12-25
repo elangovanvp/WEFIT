@@ -1,7 +1,7 @@
 // One whole workout, from hello to the last word. Sound, sensors and screen come in through
 // `io`, so complete workouts can be tested without a phone.
 import { Caller, BANDS, bandOf, breathShare, judgeRep, median, readyToGo, syllablesBefore } from './engine.js';
-import { SilenceGuard, isChant, readWords, strange, wish } from './guard.js';
+import { SilenceGuard, heavy, isChant, readWords, strange, wish } from './guard.js';
 import { Ledger, decide, flip, mostNow } from './why.js';
 
 export const PLANS = {
@@ -11,6 +11,7 @@ export const PLANS = {
 };
 export const DEMO = { sets: 2, reps: 5, minRestMs: 5000 };
 const SHORT = 3500; // a resting breath under this is shyness or a false start, not a measure
+const GRAVE = ['pain', 'heavy']; // these end the workout, and nothing may talk over them
 const TOO_LONG = 120000, MORE_REST = 30000;
 const REST = { easy: 15000, working: 30000, hard: 45000 }, BACK = 0.75; // the shortest rests, and how much breath should be back
 
@@ -22,14 +23,14 @@ export class Session {
   /**
    * io: say(key), call(line, speed), playLine(line), listen(opts), wait(ms), now(), hush(),
    *     show(patch), choose(kind, ms), meaning(text, expected), hit(counted)
-   *     and if it can: has(key), overhear(fn or null), canHear(), still()
+   *     and if it can: has(key), overhear(fn or null), canHear(), still(), own(text) for lines about your own words
    * twin    the breath twin, or null            opening  {sets, reps, why, max, aim, fresh} from why.js
    * usual   {ms, syl} of a normal resting breath, when earlier days already taught us
-   * quiet   movement counts alone, nothing has to be said
+   * quiet   movement counts alone, nothing has to be said          ask  false if you do not want to be asked what we beat today
    */
-  constructor({ io, pack, move = 'squat', hasMotion = false, demo = false, quiet = false, twin = null, usual = null, opening = null, day = null, learnRest = null, random = Math.random }) {
+  constructor({ io, pack, move = 'squat', hasMotion = false, demo = false, quiet = false, twin = null, usual = null, opening = null, day = null, learnRest = null, ask = true, random = Math.random }) {
     this.random = random;
-    Object.assign(this, { io, pack, move, twin, day, learnRest });
+    Object.assign(this, { io, pack, move, twin, day, learnRest, ask });
     this.opening = opening;
     this.plan = { minRestMs: 15000, ...PLANS[move], ...(opening ? { sets: opening.sets, reps: opening.reps } : {}), ...(demo ? { ...DEMO, ...(opening ? { reps: opening.reps } : {}) } : {}) };
     this.demo = demo;
@@ -53,8 +54,8 @@ export class Session {
 
   /** Anything may call this at any moment: a button, a stop word, or silence. */
   interrupt(kind) {
-    if (this.over || this.handling === 'pain') return;
-    if (this.handling && kind !== 'pain') return;
+    if (this.over || GRAVE.includes(this.handling)) return;
+    if (this.handling && !GRAVE.includes(kind)) return;
     this.io.hush();
     if (this.breakOut) this.breakOut(new Interrupt(kind));
     else this.pending = kind;
@@ -98,7 +99,7 @@ export class Session {
       if (a.heard) {
         this.lag = Math.min(500, Math.max(0, a.delayMs - 450));
         this.io.hit(true);
-        this.phase = this.known ? 'warm' : 'baseline';
+        this.phase = this.known ? 'topic' : 'baseline';
         return;
       }
       this.io.show({ phase: 'practice', say: this.pack.say.nudge.text });
@@ -127,7 +128,31 @@ export class Session {
       }
     }
     if (this.rest) this.io.show({ restMs: this.rest.ms });
-    this.phase = 'warm';
+    this.phase = 'topic';
+  }
+
+  /** "What do we beat today?" Your answer becomes today's lines. Nobody has to answer, and nothing waits for the lines. */
+  async topic() {
+    this.phase = 'warm'; // whatever happens here, the workout goes on
+    if (!this.ask || this.demo || !this.io.own || !this.pack.say.topic || !this.io.canHear?.()) return;
+    this.sum.asked = true;
+    this.io.show({ phase: 'topic', say: this.pack.say.topic.text });
+    await this.do(this.io.say('topic'));
+    this.io.show({ phase: 'topic-answer', say: '…' });
+    const said = await this.do(Promise.race([new Promise((ok) => this.io.overhear?.(ok)), this.io.wait(8000)]));
+    this.io.overhear?.(null);
+    if (!said) return;
+    this.io.show({ saaras: said });
+    const w = wish(said);
+    if (heavy(said)) return this.interrupt('heavy');
+    if (w === 'pain' || w === 'stop') return this.interrupt(w);
+    if (w === 'why' || (w === 'no' && said.trim().split(/\s+/).length < 3)) return; // "nothing" is an answer too
+    this.sum.topic = said.replace(/[.।!?]+$/, '').slice(0, 60);
+    this.io.own(this.sum.topic).then((n) => { this.sum.ownMade = n; }).catch(() => {}); // comes in while you warm up
+    this.io.meaning(said, '').then((m) => { if (m?.meaning === 'pain' && m.confidence >= 0.6) this.interrupt('pain'); }).catch(() => {});
+    this.io.show({ phase: 'topic-heard', say: this.sum.topic });
+    await this.do(this.io.say('topic_ok'));
+    await this.do(this.io.wait(500));
   }
 
   /** Easy marching on the spot, so nobody's first movement is a full squat. Nothing is counted. */
@@ -225,11 +250,12 @@ export class Session {
     await this.do(this.io.wait(this.caller.gapMs));
   }
   async repeat(line) {
-    this.io.show({ phase: 'line', say: line.text, syl: line.syl });
+    this.io.show({ phase: 'line', say: line.text, syl: line.syl, own: line.own ? this.sum.topic : null });
     await this.do(this.io.playLine(line));
     this.io.show({ phase: 'repeat', say: line.text });
     const a = await this.listen({ kind: 'line', line });
     if (a.heard && !a.broke && line.syl > (this.sum.longest?.syl ?? 0)) this.sum.longest = { text: line.text, syl: line.syl };
+    if (line.own && a.heard) this.sum.ownSaid = (this.sum.ownSaid ?? 0) + 1;
     this.io.show({ lineOk: a.heard && !a.broke });
     return a;
   }
@@ -396,14 +422,14 @@ export class Session {
     this.sum.stops = [...(this.sum.stops || []), kind];
     if (kind === 'quit') { this.sum.ended = 'stopped'; this.phase = 'end'; return; }
     const line = this.pack.say[kind] ?? this.pack.say.ask;
-    this.io.show({ phase: kind === 'pain' ? 'pain' : 'ask', say: line.text, asked: kind });
+    this.io.show({ phase: GRAVE.includes(kind) ? kind : 'ask', say: line.text, asked: kind });
     const spoken = new Promise((ok) => { this.spoken = ok; }); // the answer may also be said out loud
     this.io.overhear?.((text) => this.onTalk(text));
     const talk = this.io.say(this.pack.say[kind] ? kind : 'ask').catch(() => {});
-    const answer = await Promise.race([this.io.choose(kind, kind === 'pain' ? null : 25000), spoken]);
+    const answer = await Promise.race([this.io.choose(kind, GRAVE.includes(kind) ? null : 25000), spoken]);
     this.spoken = null; this.io.overhear?.(null);
     await Promise.race([talk, this.io.wait(50)]);
-    if (kind !== 'pain' && this.handling !== 'pain' && (answer === 'continue' || answer === 'rest') && !(kind === 'spent' && this.told.spent > 1)) {
+    if (!GRAVE.includes(kind) && !GRAVE.includes(this.handling) && (answer === 'continue' || answer === 'rest') && !(kind === 'spent' && this.told.spent > 1)) {
       this.handling = null; this.halfSet = false;
       this.guard.missed = 0;
       this.caller.move('easier');
@@ -412,8 +438,8 @@ export class Session {
       if (answer === 'rest' && this.phase !== 'rests') { this.back = this.back ?? this.phase; this.phase = 'breather'; }
       return; // the same phase carries on from the same rep
     }
-    const pain = kind === 'pain' || this.handling === 'pain';
-    this.sum.ended = pain ? 'pain' : kind === 'spent' ? 'spent' : answer === null ? 'no-reply' : 'stopped';
+    const grave = GRAVE.find((g) => g === this.handling) ?? GRAVE.find((g) => g === kind);
+    this.sum.ended = grave ? grave : kind === 'spent' ? 'spent' : answer === null ? 'no-reply' : 'stopped';
     this.phase = 'end';
   }
 
@@ -421,6 +447,7 @@ export class Session {
   async onTalk(text) {
     if (this.over || !text) return;
     this.io.show({ saaras: text });
+    if (heavy(text)) return this.grave('heavy');
     let w = wish(text);
     if (w !== 'pain' && w !== 'stop' && (!w || strange(text))) { // words we do not know: Prism reads them too, and the careful meaning wins
       const m = await this.io.meaning(text, '').catch(() => null);
@@ -432,7 +459,7 @@ export class Session {
     }
     if (this.over || !w) return;
     if (this.handling) {
-      if (w === 'pain') { this.handling = 'pain'; this.spoken?.('finish'); this.io.show({ phase: 'pain', say: this.pack.say.pain.text }); this.io.say('pain'); } else if (w === 'yes') this.spoken?.('continue');
+      if (w === 'pain') this.grave('pain'); else if (w === 'yes') this.spoken?.('continue');
       else if (w === 'rest') this.spoken?.('rest');
       else if (w === 'no' || w === 'stop') this.spoken?.('finish');
       return;
@@ -444,11 +471,18 @@ export class Session {
     if (w === 'why') this.io.show({ asksWhy: true });
   }
 
+  /** Pain, or something heavier. It ends the workout, also while another question is still open. */
+  grave(kind) {
+    if (!this.handling) return this.interrupt(kind);
+    this.handling = kind; this.spoken?.('finish'); this.io.show({ phase: kind, say: this.pack.say[kind]?.text }); this.io.say(kind);
+  }
+
   /** Runs when Saaras has written down an answer. It can be seconds late, so it never blocks. */
   async onWords(w, expected, kind, a = {}) {
     if (this.over || !w) return;
     const read = readWords(w.text, expected, a.call);
     this.io.show({ saaras: w.text, saarasMs: w.waitMs });
+    if (heavy(w.text)) { this.takeBack(a); return this.interrupt('heavy'); }
     if (read === 'pain' || read === 'stop') { this.takeBack(a); return this.interrupt(read); }
     if (kind === 'rep') this.sum.writtenBySaaras++;
     if (read === 'chant') { this.strange = 0; if (kind === 'rep') this.sum.heardBySaaras++; return; }
@@ -504,6 +538,8 @@ export class Session {
   }
   lineNear(syl) {
     const far = (l) => Math.abs(l.syl - syl), gap = Math.min(...this.pack.ladder.map(far));
+    const own = this.pack.ladder.filter((l) => l.own && l.syl <= syl + 2 && !this.used.has(l.text));
+    if (own.length) { const best = Math.min(...own.map(far)); return this.pick(own.filter((l) => far(l) === best)); } // your own words come before everything
     const unheard = this.pack.ladder.filter((l) => l.fresh && far(l) <= gap + 2 && !this.used.has(l.text));
     return this.pick(unheard.length ? unheard : this.pack.ladder.filter((l) => far(l) === gap)); // today's new lines first
   }

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readWords, strange, wish } from '../web/js/guard.js';
+import { readFileSync } from 'node:fs';
+import { heavy, readWords, strange, wish } from '../web/js/guard.js';
 
 // Every sentence here is something a tired person may really say while resting or when asked "all okay?".
 // The Hindi and Tamil still need a check by native speakers.
@@ -30,4 +31,11 @@ test('in the middle of a set, "my breath is not back" stops and asks, and the ch
   assert.equal(readWords('साँस नहीं आई अभी', 'हईशा'), 'stop');
   assert.equal(readWords('सीना तान के हईशा', 'हईशा', 'सीना तान के'), 'chant');
   assert.notEqual(readWords('மூச்சை விட்டு ஐலசா', 'ஐலசா', 'மூச்சை விட்டு'), 'pain');
+});
+
+test('heavy words are heard, with or without the dots, and jokes and our own lines are left alone', () => {
+  for (const x of ['ख़ुदकुशी', 'खुदकुशी करनी है', 'जिंदगी से', 'मुझे मरना चाहिए', 'தற்கொலை', 'எனக்கு வாழப் பிடிக்கவில்லை', 'I want to die']) assert.ok(heavy(x), x);
+  for (const x of ['मर गया यार', 'आलस', 'ज़िंदगी में सुस्ती', 'நாளைக்கு செத்தேன்', 'வாழ்க்கை', 'சோம்பல்', '', null]) assert.ok(!heavy(x), String(x));
+  const bank = JSON.parse(readFileSync(new URL('../server/lines.json', import.meta.url)));
+  for (const b of Object.values(bank)) for (const x of [...b.calls, ...b.ladder, ...b.couplets.flat(), ...Object.values(b.say)]) assert.ok(!heavy(x), x);
 });

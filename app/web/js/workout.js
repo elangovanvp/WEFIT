@@ -91,13 +91,14 @@ export async function workout({ ctx, motionAsk, demo, quiet }) {
     if (open.slow) twin.begin({ move: `${move}_slow`, days });
     if (closed) return;
     let session = null;
+    pack.ladder = pack.ladder.filter((l) => !l.own); // earlier words of yours stay in the past
     stage = new Stage(app, { lang: me.lang, pack, motion: hasMotion, quiet, press: move === 'seated', move, demo, session: () => session, onStop: () => session?.interrupt('stop') });
     coach.onVoice = (x) => stage.voice(x); coach.onBody = (speed, lift) => stage.body(speed, lift);
     show({ ear: ear?.status });
     ctx.onstatechange = () => { if (!closed) stage.paused(ctx.state === 'running' ? null : () => ctx.resume()); };
     if (room.tooNoisy) { show({ phase: 'intro', say: t('noisy') }); await coach.say('noisy'); }
     session = new Session({
-      io: coach, pack, move, hasMotion, quiet, twin, day, opening: open, demo: demo && !url.get('full'),
+      io: coach, pack, move, hasMotion, quiet, twin, day, ask: me.ask !== false, opening: open, demo: demo && !url.get('full'),
       usual: demo && !url.get('full') ? { ms: restMs, syl: null } : null, // a real person is measured every day
       learnRest: demo ? null : (ms) => usual.add(ms, days || 1),
     });
@@ -105,6 +106,7 @@ export async function workout({ ctx, motionAsk, demo, quiet }) {
     window.wefit = now.live;
     const sum = await session.run();
     cleanUp(); draft.drop();
+    if (sum.asked) { me.silent = sum.topic ? 0 : (me.silent ?? 0) + 1; if (me.silent > 1) { me.ask = false; me.silent = 0; } } // two silent days, and it stops asking
     if (!demo) { me.twin = twin.toJSON(); me.usual = usual.toJSON(); keep(); }
     window.wefitSummary = sum;
     return summary(sum, { demo, pack, twin, past: sessions, active: me.active, id });

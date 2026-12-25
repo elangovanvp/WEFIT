@@ -203,6 +203,13 @@ export class Coach {
     this.player.hush(); this.busyUntil = 0;
     if (this.turn) { this.turn = null; this.ear?.stop(); this.show({ voice: false }); }
   }
+  /** Sends the few words about today. The lines that come back join the others once their sound is here. Returns how many. */
+  async own(text) {
+    const r = await fetch(`/api/own/${this.pack.lang}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) });
+    let n = 0;
+    for (const l of r.ok ? (await r.json()).lines : []) if (await this.player.load(l.clips.normal)) { this.pack.ladder.push({ ...l, own: true }); n++; }
+    return n;
+  }
   async meaning(text, expected) {
     if (!this.canHear()) return null;
     const r = await fetch('/api/meaning', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, expected }) });

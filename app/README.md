@@ -16,12 +16,14 @@ Someone who works out alone at home, thinks in Hindi or Tamil, and quits because
 
 | You do | WEFIT does |
 |---|---|
+| Say what you want to beat today: "आलस" (laziness), "exam stress" | Turns your words into today's lines and calls them back at you. Skip it by saying nothing |
 | Rise and shout **हईशा!** | Counts the rep only if your voice **and** your movement arrive together. On screen they are two strands of one rope, and a counted rep is a knot |
 | Finish a set, then chant on one breath | Shows its **guess first**, then measures you against it |
 | Rest | Waits longer after a harder set, and until Humdum expects most of your breath back. Then you go on when a whole line comes out on one breath |
 | Ask **"Kyun?"** (why?) | Shows the rule that really ran, and which breath would have changed the answer |
 | Say "too much", "a bit more" or "I need more rest" | Changes the next set, or the rest, at once |
 | Say रुको, दर्द, or nothing at all | Stops, and asks if you are okay. It listens for the answer too |
+| Say something much heavier than "tired" | Ends the workout, stops cheering, and shows Tele-MANAS 14416, the free helpline of the Government of India |
 
 At the end you get a **matchbox label**: one knot and one sun ray for each counted rep, a loose strand where voice or body was missing, and two lines of verse about today.
 
@@ -48,8 +50,10 @@ It is not a heart rate and not a medical measure.
 |---|---|---|
 | **Saaras v4** (live speech to text) | Understands *what* you say: the chant, "stop", "pain", "why?", "too much" | Counting still works. The app says that voice stop is off |
 | **Bulbul v4 Flash** (text to speech) | The caller's voice at three speeds, saved as files so the beat never waits | A drum keeps the beat and the words are shown |
-| **Sarvam 105B Conversations** | New lines each day, and your verse. Code counts the syllables and drops unsafe lines | Saved lines |
+| **Sarvam 105B Conversations** | Lines about what **you** want to beat today, new lines each day, and your verse. Code counts the syllables and drops unsafe lines | Saved lines, and no question |
 | **Prism** (decisions) | Sorts unclear words into pain, stop, tired, slower or other | After three unclear answers it asks if you are okay |
+
+**Your words, called back.** This is the one part that needs all of Sarvam at once: Saaras hears "आलस" at the start, code checks it for pain first, 105B writes ten lines about it while you warm up, code measures them and drops the bad ones, a second look proofreads, and Bulbul has them ready for your first set. If they come late, the workout does not wait.
 
 **Why we send Saaras no hints.** Saaras can be told which words to expect. When we did that, it reported the expected line for plain panting, and even for silence. Without the hint it returned nothing, which is correct. So the app compares by sound instead: Saaras often writes the shout "हईशा" as "हे शाह!".
 
@@ -62,10 +66,12 @@ cd app
 pip install -r requirements.txt
 cp .env.example .env                 # then paste your key into .env
 python -m server.prerender hi ta     # makes any voice clips that are missing
-python -m uvicorn server.main:app --port 8321
+python -m server.main                # http://localhost:8080
 ```
 
-Open <http://localhost:8321> and tap **Watch the demo**. It needs no microphone: a recorded voice and made-up movement play a returning user, and the app has to work them out live. The demo's earlier workouts are made up too, and the screen says so.
+Please start a public server this way too. Plain `uvicorn` also works, but it prints every visitor's address.
+
+Open <http://localhost:8080> and tap **Watch the demo**. It needs no microphone: a recorded voice and made-up movement play a returning user, and the app has to work them out live. The demo's earlier workouts are made up too, and the screen says so.
 
 **On a phone** it needs https, because browsers allow the microphone and the motion sensor only there. The `Dockerfile` runs anywhere. For Render, `render.yaml` is ready: New > Blueprint, path `app/render.yaml`, then type the key when it asks.
 
@@ -74,8 +80,8 @@ Open <http://localhost:8321> and tap **Watch the demo**. It needs no microphone:
 ```bash
 npm test                                                  # rules, twin, movement and whole workouts (Node 22 or newer)
 python -m unittest tests.test_server                      # server, with a fake Saaras: no key or internet needed
-node tests/browser_check.cjs http://localhost:8321        # whole workouts in a hidden browser (needs Playwright)
-node tests/recovery_check.cjs http://localhost:8321       # a phone call, a missing file, no network, a dead page
+node tests/browser_check.cjs http://localhost:8080        # whole workouts in a hidden browser (needs Playwright)
+node tests/recovery_check.cjs http://localhost:8080       # a phone call, a missing file, no network, a dead page
 ```
 
 ### What we know, and how
@@ -113,6 +119,7 @@ Saaras ───── server/main.py ─ guard.js   what did you say? ───
 - While you rest, only speech is sent. Silence is not.
 - Your workouts, breath model, labels and crew clips are saved only in your browser. Settings deletes them all.
 - For your two lines of verse, the server gets the move, the number of reps, which workout it is and the longest line you answered, and sends them to Sarvam 105B. No name, and it keeps nothing.
+- What you want to beat today goes to Sarvam to write your lines. The server keeps neither the words nor the lines, and it hands out their sound once. You can switch the question off in Settings.
 - Crew clips leave the phone only if you send one yourself.
 - It never scores how loud you are. A soft voice works.
 

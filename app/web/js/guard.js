@@ -147,6 +147,12 @@ export function wish(text) {
   if (!kind) return null;
   return (kind === 'more' || kind === 'yes') && strange(text) ? null : kind;
 }
+// Somebody who says this needs a person, not a workout. "I am dying!" as a joke in the last rep is not on the list.
+const HEAVY = ['आत्महत्या', 'ख़ुदकुशी', 'सुसाइड', 'मरना चाह', 'मर जाना चाह', 'जीना नहीं', 'जीने का मन नहीं', 'जीने की इच्छा नहीं', 'जान देना', 'जान दे दूँ', 'ज़िंदगी से', 'ज़िन्दगी से', 'ज़िंदगी ख़त्म', 'ज़िन्दगी ख़त्म', 'ख़ुद को ख़त्म', 'ख़ुद को मार',
+  'தற்கொலை', 'சூசைட்', 'சாகணும்', 'சாக வேண்டும்', 'சாக விரும்ப', 'வாழ பிடிக்க', 'வாழப் பிடிக்க', 'வாழ விருப்ப', 'வாழ்க்கையே வேண்டா', 'உயிரை விட', 'உயிரை மாய்', 'suicide', 'kill myself', 'want to die', 'end my life'];
+const bare = (s) => tidy(s.normalize('NFD').replace(/\u093c/g, '')); // the dot under a letter is often left out
+export function heavy(text) { const said = bare(text ?? ''); return HEAVY.some((w) => said.includes(bare(w))); }
+
 /** How many words of a sentence we do not know. Then someone else should read it too. */
 export function strange(text) {
   const said = tidy(text), all = Object.values(WISH).flat();

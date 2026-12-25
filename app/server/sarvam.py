@@ -60,6 +60,24 @@ _rest: dict[str, float] = {}
 REST = 300  # seconds before a line that failed is tried, and paid for, again
 
 
+async def _bulbul(text: str, code: str, voice: str, pace: float) -> bytes:
+    r = await _need_client().text_to_speech.convert(
+        text=text, language_code=code, speaker=voice, model="bulbul:v4-flash",
+        pace=pace, speech_sample_rate=24000, output_audio_codec="mp3",
+    )
+    return base64.b64decode(r.audios[0])
+
+
+async def say_once(text: str, code: str, voice: str, pace: float) -> bytes:
+    """An MP3 that is not saved. For lines made from somebody's own words."""
+    _need_client()
+    budget.spend("voice_chars", len(text))
+    try:
+        return await _bulbul(text, code, voice, pace)
+    except Exception as e:
+        raise Unavailable(f"Bulbul: {type(e).__name__}") from e
+
+
 async def clip(clip_id: str, text: str, code: str, voice: str, pace: float) -> Path:
     """Returns the saved MP3, making it once if needed."""
     path = CLIPS / f"{clip_id}.mp3"
@@ -68,17 +86,13 @@ async def clip(clip_id: str, text: str, code: str, voice: str, pace: float) -> P
     async with _making.setdefault(clip_id, asyncio.Lock()):
         if path.exists():
             return path
-        client = _need_client()
+        _need_client()
         if time.monotonic() < _rest.get(clip_id, 0):
             raise Unavailable("Bulbul: failed a moment ago")
         budget.spend("voice_chars", len(text))
         try:
-            r = await client.text_to_speech.convert(
-                text=text, language_code=code, speaker=voice, model="bulbul:v4-flash",
-                pace=pace, speech_sample_rate=24000, output_audio_codec="mp3",
-            )
             part = path.with_suffix(".part")
-            part.write_bytes(base64.b64decode(r.audios[0]))
+            part.write_bytes(await _bulbul(text, code, voice, pace))
             part.replace(path)
         except Exception as e:  # an odd answer or a full disk is no reason to crash either
             _rest[clip_id] = time.monotonic() + REST

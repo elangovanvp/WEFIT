@@ -111,11 +111,13 @@ async function record(name) {
 export function settings() {
   const pick = (name, list, now) => `<div class="pick">${list.map(([k, v]) => `<label ${name === 'ui' ? `lang="${k}"` : ''}><input type="radio" name="${name}" value="${k}" ${String(k) === String(now) ? 'checked' : ''}>${v}</label>`).join('')}</div>`;
   page(t('settings'), `<fieldset><legend>${t('screen')}</legend>${pick('ui', Object.entries(UI), ui())}</fieldset>
+    <label class="check"><input type="checkbox" id="asks" ${me.ask !== false ? 'checked' : ''}><span><b>${t('ask_h')}</b><br>${t('ask_s')}</span></label>
     <fieldset><legend>${t('goal')}</legend>${pick('goal', [2, 3, 4, 5].map((n) => [n, n]), me.goal)}</fieldset>
     <section class="stack"><h2>${t('priv_h')}</h2><ul class="plain">${t('priv').map((x) => `<li>${esc(x)}</li>`).join('')}</ul></section>
     <button class="btn wide" id="wipe">${t('wipe')}</button><p class="small soft">${t('made')} ${t('note')}</p>`);
   app.onchange = ({ target }) => {
     if (target.name === 'ui') { me.ui = target.value; setUi(me.ui); keep(); go('settings', { back: true }); $(`[name=ui][value=${me.ui}]`).focus(); }
+    if (target.id === 'asks') { me.ask = target.checked; me.silent = 0; keep(); }
     if (target.name === 'goal') { me.goal = +target.value; keep(); }
   };
   let armed = false;

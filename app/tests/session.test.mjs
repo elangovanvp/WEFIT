@@ -5,7 +5,7 @@ import { Twin } from '../web/js/twin.js';
 import { opening } from '../web/js/why.js';
 
 const L = (text, syl) => ({ text, syl });
-const say = Object.fromEntries('cue_squat cue_chair cue_seated warm_sit more_rest slow hello practice rest_breath breath start_squat start_chair start_seated repeat rest rest_try go nudge ask stop pain easier harder noisy done warm hold last_two guess right over under hand_on hand_off deaf spent cool start_press'.split(' ').map((k) => [k, { text: k }]));
+const say = Object.fromEntries('cue_squat cue_chair cue_seated warm_sit more_rest slow hello practice rest_breath breath start_squat start_chair start_seated repeat rest rest_try go nudge ask stop pain easier harder noisy done warm hold last_two guess right over under hand_on hand_off deaf spent cool start_press topic topic_ok heavy'.split(' ').map((k) => [k, { text: k }]));
 const pack = { say, answer: L('हईशा', 3), refrain: L('दम लगा के हईशा', 7), calls: [L('दम लगा के', 4), L('एक बार और', 4)], ladder: [L('ज़ोर लगाओ', 4), L('आज रुकना नहीं है', 6), L('सीढ़ी बोली थक जाओगे', 8), L('मेहनत मेरी जीत भी मेरी', 9), L('सोफ़ा बोला बैठो ज़रा, हमने बोला कल आना', 15)] };
 
 /** A pretend phone with its own clock. `person(turn)` says how each answer goes. */
@@ -303,4 +303,58 @@ test('a whole workout stays inside the room it was given', async () => {
   const s = await go(phone(() => ({})), { opening: { sets: 3, reps: 7, why: 'steady', max: 12, room: 24, aim: 0.5 } }); // every breath is easy
   assert.ok(s.tries <= 24, `${s.tries} tries`);
   assert.ok(s.next > 7, 'and next time may still be more');
+});
+
+// ---------- your own words ----------
+/** A phone where Saaras hears `said` right after the question, and the model answers with two lines. */
+function asked(said, person = () => ({}), o = {}) {
+  const io = phone(person, o), mine = { ...pack, ladder: [...pack.ladder] }, over = io.overhear;
+  io.sent = [];
+  io.own = async (text) => { io.sent.push(text); mine.ladder.push({ ...L('आलस बोला सो जाओ', 7), own: true }, { ...L('आज हम, आलस कल', 7), own: true }); return 2; };
+  let first = true;
+  io.overhear = (fn) => { over(fn); if (fn && first) { first = false; if (said) setImmediate(() => fn(said)); } };
+  return { io, run: (x = {}) => new Session({ io, pack: mine, hasMotion: true, ...x }).run() };
+}
+
+test('what you want to beat becomes the lines of this workout', async () => {
+  const { io, run } = asked('आलस।'), s = await run();
+  assert.deepEqual(io.sent, ['आलस']);
+  assert.equal(s.topic, 'आलस');
+  assert.deepEqual([s.ownMade, s.ownSaid], [2, 2]);
+  const own = io.shown.filter((p) => p.own);
+  assert.deepEqual(own.map((p) => p.own), ['आलस', 'आलस']);
+  assert.ok(io.log.indexOf('topic') < io.log.indexOf('warm'), 'asked before the warm-up, so the lines have time to come');
+  assert.equal(s.ended, 'done');
+});
+test('silence or "nothing" is fine, and nothing is sent', async () => {
+  for (const said of [null, 'कुछ नहीं', 'क्यों']) {
+    const { io, run } = asked(said), s = await run();
+    assert.deepEqual([io.sent.length, s.topic, s.asked, s.ended], [0, undefined, true, 'done'], String(said));
+  }
+});
+test('it does not ask without Saaras, in the demo, or when you switched it off', async () => {
+  const deaf = asked('आलस', undefined, { deaf: true }), demo = asked('आलस'), off = asked('आलस');
+  for (const s of [await deaf.run(), await demo.run({ demo: true }), await off.run({ ask: false })]) assert.equal(s.asked, undefined);
+});
+test('pain in the answer stops the workout before anything is written', async () => {
+  const { io, run } = asked('सीने में दर्द है'), s = await run();
+  assert.deepEqual([s.ended, s.reps, io.sent.length], ['pain', 0, 0]);
+  const said = asked('कमर की तकलीफ़', () => ({}), { meaning: { meaning: 'pain', confidence: 0.9 } }), b = await said.run();
+  assert.equal(b.ended, 'pain', 'Prism may see it when our word list does not');
+});
+test('heavy words end the workout with a person to talk to, and never become a chant', async () => {
+  for (const words of ['ज़िंदगी से थक गया हूँ', 'मुझे जीना नहीं है', 'வாழ பிடிக்கல']) {
+    const { io, run } = asked(words), s = await run();
+    assert.deepEqual([s.ended, s.reps, io.sent.length], ['heavy', 0, 0], words);
+    assert.ok(io.log.includes('say:heavy') && io.log.includes('choose:heavy'));
+  }
+});
+test('heavy words in the rest are heard too, also while another question is open', async () => {
+  let n = 0;
+  const io = phone(() => ({})), over = io.overhear;
+  io.overhear = (fn) => { over(fn); if (fn && !n++) setImmediate(() => fn('मैं मरना चाहता हूँ')); };
+  assert.equal((await go(io)).ended, 'heavy');
+  const b = phone(({ n: k }) => (k > 5 ? quiet : {}), { choice: () => new Promise(() => {}) }), o2 = b.overhear;
+  b.overhear = (fn) => { o2(fn); if (fn) setImmediate(() => fn('आत्महत्या')); };
+  assert.equal((await go(b)).ended, 'heavy');
 });

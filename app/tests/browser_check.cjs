@@ -1,13 +1,13 @@
 // Runs whole workouts in a hidden browser against the real server. Needs Playwright (npm i playwright).
 //
-//   node tests/browser_check.cjs http://localhost:8321 [folder for pictures] [names...]
+//   node tests/browser_check.cjs http://localhost:8080 [folder for pictures] [names...]
 //
 // "demo" checks use the app's own demo. "real" checks take the path of a real user: a robot answers
 // through the microphone and moves through the phone's motion sensor, and the app cannot tell.
 const { chromium } = require('playwright');
 const fs = require('fs');
 
-const [, , BASE = 'http://localhost:8321', OUT = '', ...ONLY] = process.argv;
+const [, , BASE = 'http://localhost:8080', OUT = '', ...ONLY] = process.argv;
 const PHONE = { width: 390, height: 844 };
 
 /** Lives in the page. It hears nothing special: it only reads the phase that a person would see. */

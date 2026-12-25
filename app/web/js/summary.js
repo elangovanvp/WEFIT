@@ -1,7 +1,7 @@
 // After the workout: the label, what was decided and why, and when to come back.
 import { dayOf } from './store.js';
 import { t, ui } from './text.js';
-import { $, screen, secs } from './ui.js';
+import { $, esc, screen, secs } from './ui.js';
 import { INK } from './rope.js';
 import { drawLabel } from './label.js';
 import { reasons } from './stage.js';
@@ -14,19 +14,23 @@ export const day = (d, opts = { weekday: 'long' }) => new Date(d).toLocaleDateSt
 /** What is kept of one workout, on this phone only. */
 export function record(s, { id, n, lang }) {
   const { move, reps, tries, start, slow, sets, ended, breaths, longest, marks, next, facts, quiet } = s;
-  return { id, day: dayOf(), n, move, reps, tries, start, slow, sets, ended, lang, breaths, longest, marks: marks.filter((m) => m.length), next, facts, quiet, verse: null };
+  return { id, day: dayOf(), n, move, reps, tries, start, slow, sets, ended: ended === 'heavy' ? 'stopped' : ended, // some things nobody has to find in a diary
+     lang, breaths, longest, marks: marks.filter((m) => m.length), next, facts, quiet, verse: null };
 }
 
 export function summary(s, { demo, pack, twin, past, active, id }) {
-  const n = past.length + 1, pain = s.ended === 'pain', missed = Object.entries(s.missedWhy), next = new Date(Date.now() + FULL[active] * 864e5);
+  const n = past.length + 1, pain = s.ended === 'pain', heavy = s.ended === 'heavy', missed = Object.entries(s.missedWhy), next = new Date(Date.now() + FULL[active] * 864e5);
   let rec = null;
   if (!demo && s.tries) { rec = record(s, { id, n, lang: pack.lang }); me.sessions.push(rec); keep(); }
+  if (heavy) { // no numbers, no label, no cheering
+    return screen(`<div class="after"><div class="page"><h1>${t('ended.heavy')}</h1><p>${t('heavy_p')}</p><a class="btn fill" href="tel:14416">${t('call_14416')}</a><button class="btn go" data-go="home">${t('home')}</button></div></div>`, { color: INK.you });
+  }
   screen(`<div class="after"><div class="page">
     <h1>${t(`ended.${s.ended}`)}</h1>
     ${pain ? `<p>${t('pain_p')}</p><a class="btn fill" href="tel:112">${t('call_112')}</a>` : ''}
     ${s.reps && !pain ? `<section class="stack"><canvas class="label-art" id="art" role="img"></canvas><p class="small" id="by" role="status">${t('writing')}</p>
       <div class="row"><button class="btn fill" id="share">${t('share')}</button><button class="btn" id="save">${t('save_img')}</button></div></section>` : ''}
-    <section class="stack tight"><h2>${count(s)}</h2><p>${s.reps ? t(s.quiet ? 'by_body' : s.voiceOnly || !s.twoWitnesses ? 'by_voice' : 'by_both') : ''} ${missed.map(([why, k]) => t('missed', { n: k, why: t(`missed_w.${why}`) })).join(' ')}${s.writtenBySaaras ? ` ${t('saaras_n', { a: s.heardBySaaras, b: s.writtenBySaaras, w: `<span lang="${pack.lang}">${pack.answer.text}</span>` })}` : ''}</p></section>
+    <section class="stack tight"><h2>${count(s)}</h2><p>${s.reps ? t(s.quiet ? 'by_body' : s.voiceOnly || !s.twoWitnesses ? 'by_voice' : 'by_both') : ''} ${missed.map(([why, k]) => t('missed', { n: k, why: t(`missed_w.${why}`) })).join(' ')}${s.writtenBySaaras ? ` ${t('saaras_n', { a: s.heardBySaaras, b: s.writtenBySaaras, w: `<span lang="${pack.lang}">${pack.answer.text}</span>` })}` : ''}</p>${s.ownMade ? `<p>${t('own_n', { w: `<span lang="${pack.lang}">${esc(s.topic)}</span>`, n: s.ownMade, k: s.ownSaid ?? 0 })}</p>` : ''}</section>
     ${s.ledger.length > 1 ? `<section class="stack"><h2>${t('log_h')}</h2><ol class="log">${s.ledger.filter((e) => e.kind !== 'pace' || e.why === 'asked').map((e) => entry(e, s)).join('')}</ol></section>` : ''}
     ${twin.guesses.length ? `<section class="stack tight">${demo ? `<p class="small"><b>${t('demo_tag')}</b></p>` : ''}${reportCard(twin.guesses)}</section>` : ''}
     <section class="stack">${demo ? `<p>${t('demo_done')}</p><button class="btn go" data-go="start">${t('try_real')}</button><button class="btn wide" data-go="home">${t('home')}</button>`
@@ -70,7 +74,7 @@ async function verse(s, { pack, n, rec }) {
   };
   try {
     const r = await fetch(`/api/couplet/${pack.lang}`, { method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(25000),
-      body: JSON.stringify({ move: s.move, reps: s.reps, day: n, easier: s.easier > 0, longest: s.longest?.text ?? '' }) });
+      body: JSON.stringify({ move: s.move, reps: s.reps, day: n, easier: s.easier > 0, longest: s.longest?.text ?? '', topic: s.topic ?? '' }) });
     if (!r.ok) throw new Error();
     v = await r.json();
   } catch { v = { lines: pack.couplets[(n - 1) % pack.couplets.length], by: 'saved' }; }

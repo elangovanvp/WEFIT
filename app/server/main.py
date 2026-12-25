@@ -182,6 +182,7 @@ class Facts(BaseModel):
     day: int = Field(1, ge=1, le=5000)
     easier: bool = False
     longest: str = Field("", max_length=90)
+    topic: str = Field("", max_length=80)
 
 
 @app.post("/api/couplet/{lang}")
@@ -189,11 +190,38 @@ async def couplet(lang: str, facts: Facts):
     known(lang)
     f = facts.model_dump()
     f["longest"] = verses.vet(f["longest"], lang, 1, 30) or ""  # the client's text never reaches the model unchecked
+    f["topic"] = verses.topic(f["topic"], lang) or ""
     try:
         with sarvam.budget.place("couplets"):
             return await verses.couplet(lang, f)
     except sarvam.Unavailable:
         return verses.saved_couplet(lang, facts.day)
+
+
+class Topic(BaseModel):
+    text: str = Field(max_length=80)
+
+
+@app.post("/api/own/{lang}")
+async def own(lang: str, said: Topic):
+    """Lines about what this person wants to beat today. An empty list means: use the songbook."""
+    about = verses.topic(said.text, known(lang))
+    try:
+        with sarvam.budget.place("couplets"):
+            return {"lines": await verses.own_lines(lang, about) if about else []}
+    except sarvam.Unavailable as e:
+        raise HTTPException(503, str(e))
+
+
+@app.get("/api/own-clip/{cid}")
+async def own_clip(cid: str):
+    said = verses.OWN.pop(cid, None)  # once, and then it is gone
+    if not said:
+        raise HTTPException(404)
+    try:
+        return Response(await sarvam.say_once(*said), media_type="audio/mpeg", headers={"Cache-Control": "no-store"})
+    except sarvam.Unavailable as e:
+        raise HTTPException(503, str(e))
 
 
 class Said(BaseModel):
