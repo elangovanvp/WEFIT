@@ -1,7 +1,7 @@
 // What a spoken answer does, for every question. A wrong line here can make a tired person go on, so everything is written out.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ANSWERS, SilenceGuard, careful, delicate, heavy, leftOver, mood, readWords, reply, wish } from '../web/js/guard.js';
+import { ANSWERS, SilenceGuard, beats, careful, delicate, glad, heavy, leftOver, mood, readWords, reply, wish } from '../web/js/guard.js';
 
 const SAID = {
   yes: ['हाँ', 'हाँ ठीक है', 'ஆமா', 'சரி', 'yes', 'I am okay'],
@@ -15,7 +15,8 @@ const SAID = {
   more: ['थोड़ा और', 'बहुत आसान है', 'too easy'],
 };
 const DOES = {
-  ask: { yes: 'continue', go: 'continue', more: 'continue', rest: 'rest', less: 'rest', no: 'hurt', cant: 'finish', stop: 'finish', pain: 'hurt' },
+  ask: { yes: 'continue', go: 'continue', more: 'continue', rest: 'rest', less: 'rest', no: 'again', cant: 'finish', stop: 'finish', pain: 'hurt' },
+  sure: { yes: 'hurt', go: 'continue', more: 'continue', rest: 'rest', less: 'rest', no: 'continue', cant: 'finish', stop: 'finish', pain: 'hurt' },
   stop: { yes: 'heard', go: 'continue', more: 'continue', rest: 'rest', less: 'rest', no: 'finish', cant: 'finish', stop: 'finish', pain: 'hurt' },
   spent: { yes: 'finish', go: 'continue', more: 'continue', rest: 'rest', less: 'finish', no: 'rest', cant: 'finish', stop: 'finish', pain: 'hurt' },
 };
@@ -98,6 +99,24 @@ test('"there was no pain, now there is" is pain', () => {
 });
 test('"no, all is fine" is good news, "not fine" is not', () => {
   for (const s of ['नहीं, सब ठीक है', 'नहीं मैं ठीक हूँ', 'नहीं ठीक हूँ', 'இல்ல, நல்லா இருக்கேன்', "no, I'm fine", 'ஒண்ணும் இல்ல', 'கொஞ்சம் கூட வலி இல்ல']) assert.equal(reply('ask', wish(s)), 'continue', s);
-  for (const s of ['ठीक नहीं हूँ', 'நல்லா இல்ல', 'not fine', 'नहीं', 'இல்ல', 'नहीं, ठीक नहीं हूँ', 'no, not okay']) assert.equal(reply('ask', wish(s)), 'hurt', s);
+  for (const s of ['नहीं', 'இல்ல', 'no', 'இல்ல நிக்கல']) assert.equal(reply('ask', wish(s)), 'again', `${s}: "did you stop? all okay?" are two questions, so it asks once more`);
+  for (const s of ['ठीक नहीं हूँ', 'நல்லா இல்ல', 'not fine', 'नहीं, ठीक नहीं हूँ', 'no, not okay']) assert.equal(reply('ask', wish(s)), 'hurt', s);
   assert.ok(heavy('I don’t want to live')); assert.ok(heavy('मुझे नहीं जीना')); assert.equal(readWords('I can’t breathe', ''), 'pain');
+});
+
+test('"not much pain" is some pain, and never asks for more work', () => {
+  for (const s of ['ज़्यादा दर्द नहीं है', 'ज्यादा दर्द नहीं है', 'अभी ज़्यादा दर्द नहीं है', 'दर्द ज़्यादा नहीं है', 'दर्द तो बहुत नहीं है', 'कोई ख़ास दर्द नहीं है', 'ரொம்ப வலி இல்ல', 'ரொம்ப வலிக்கல', 'வலி அதிகமா இல்ல', 'பெரிய வலி இல்ல', 'not much pain', "it doesn't hurt much", "it doesn't hurt that much", 'not too much pain', 'not a lot of pain']) assert.equal(wish(s), 'pain', s);
+  for (const s of ['दर्द नहीं है, और ज़्यादा', 'कोई दर्द नहीं, और', 'ज़्यादा दिक्कत नहीं', 'no pain, more']) assert.equal(wish(s), 'fine', s);
+});
+test('"no problem" means that all is fine, in every way of saying it', () => {
+  const good = ['कोई दिक्कत नहीं', 'कोई दिक्कत नहीं है', 'कोई परेशानी नहीं', 'कोई प्रॉब्लम नहीं', 'दर्द बिल्कुल नहीं है', 'दर्द वर्द कुछ नहीं', 'नहीं, दर्द नहीं है', 'चोट नहीं लगी', 'வலி எதுவும் இல்லை', 'ஒரு பிரச்சனையும் இல்ல', 'எந்த பிரச்சனையும் இல்லை', 'ஒண்ணும் பிரச்சனை இல்ல', 'பிரச்சினை இல்லை', 'no problem', 'no problem at all', 'it does not hurt', "it doesn't hurt at all"];
+  for (const s of good) for (const q of ['ask', 'sure']) assert.equal(reply(q, wish(s)), 'continue', `${q}: ${s}`);
+  for (const s of ['दर्द बिल्कुल नहीं जा रहा', 'तकलीफ़ नहीं सही जा रही', 'சீக்கிரம் வாங்க வலி தாங்கல', 'it hurts', 'சாப்பிடல வலி போகல']) assert.equal(wish(s), 'pain', s);
+});
+test('"okay" to "is something wrong?" is no yes, and "yes, okay" waits', () => {
+  assert.equal(glad('हाँ'), 'yes'); assert.equal(glad('ठीक है'), 'fine'); assert.equal(glad('சரி'), 'fine'); assert.equal(glad('हाँ ठीक है'), null);
+});
+test('two Tamil words can be a whole sentence', () => {
+  for (const s of ['கால் மடங்கிருச்சு', 'விழப்போறேன்', 'மைக் கீழே விழுந்துடுவேன்', 'मैं गिर जाऊँगा']) assert.equal(readWords(s, 'ஐலசா'), 'pain', s);
+  assert.ok(beats('கண்ணெல்லாம் எரியுது') >= 6 && beats('ஐலசா') === 3 && beats('हईशा') === 3 && beats('banana') === 3);
 });

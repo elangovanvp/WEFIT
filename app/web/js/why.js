@@ -47,7 +47,7 @@ export function decide({ reps, share, sure = true, heard = true, plan = null, tr
   if (plan != null && !trusted && feel !== 'more') hold(reps + 1, 'earn');
   hold(reps + LIMITS.step, 'step');
   hold(Math.max(max, reps), 'top');
-  to = Math.max(to, share < LIMITS.spent ? LIMITS.least : LIMITS.min);
+  to = Math.max(to, share < BANDS.working ? LIMITS.least : LIMITS.min);
   return { from: reps, to, by: held ?? who, breath, rule, way: to > reps ? 'more' : to < reps ? 'less' : 'same', share, feel, lost, tries };
 }
 
@@ -74,11 +74,12 @@ const when = (s) => new Date(s.day).getTime(), size = (s) => s.tries ?? s.reps, 
 /**
  * How many tries a whole workout may hold: about a third more than the biggest of your last three, and about half more
  * than a week ago. Breath comes back in minutes and legs need days, so an easy breath alone may not load them faster.
+ * `floor` is the first day as it was planned. One odd breath may cut that day, but it says nothing about legs, so the limit does not start lower.
  */
-export const roomFor = (mine, now, strong = false) => {
-  const best = most(mine.slice(-3)), old = mine.filter((s) => now - when(s) > 6.5 * DAY).slice(-3), week = old.length ? most(old) : size(mine[0]);
-  const step = strong ? Math.max(best * 1.5, best + 6) : Math.max(best * 1.3, best + 4), slow = strong ? Math.max(week * 2, week + 12) : Math.max(week * 1.5, week + 6); // `strong`: you told us that your legs work hard on most days
-  return { room: Math.floor(Math.min(step, slow)), by: slow < step ? 'week' : 'steady' };
+export const roomFor = (mine, now, strong = false, floor = 0) => {
+  const best = Math.max(floor, most(mine.slice(-3))), old = mine.filter((s) => now - when(s) > 6.5 * DAY).slice(-3), week = Math.max(floor, old.length ? most(old) : size(mine[0]));
+  const last = size(mine.at(-1)), more = (n) => (strong ? Math.max(n * 1.5, n + 6) : Math.max(n * 1.3, n + 4)), step = last < best ? Math.max(best, more(last)) : more(best), slow = strong ? Math.max(week * 2, week + 12) : Math.max(week * 1.5, week + 6); // `strong`: you told us that your legs work hard on most days
+  return { room: Math.floor(Math.min(step, slow)), by: slow < step ? 'week' : step > more(last) ? 'back' : 'steady' };
 };
 /** The most reps for the next set: what is left for today, shared by the sets that are left. */
 export const mostNow = ({ max = LIMITS.max, room = Infinity }, tries, setsLeft) => (setsLeft > 0 && Number.isFinite(room) ? Math.min(max, Math.max(LIMITS.min, Math.floor((room - tries) / setsLeft))) : max);
@@ -90,9 +91,14 @@ function stepFor(mine) {
 }
 /** Somebody who keeps losing their breath, or keeps hurting, needs a person who can look at them. The health questions come again, too. */
 export function seeDoctor(past) {
-  const [a, b] = past.slice(-2), spent = (s) => s?.ended === 'spent', hurt = (s) => s?.ended === 'pain';
-  return spent(a) && spent(b) ? 'doctor-breath' : hurt(past.at(-1)) && past.slice(-3).filter(hurt).length > 1 ? 'doctor-pain' : null;
+  const last = past.at(-1), again = (ended) => last?.ended === ended && past.slice(-8).filter((s) => s.ended === ended).length > 1; // good days between do not make it go away
+  if (again('spent')) return 'doctor-breath';
+  if (again('pain')) return 'doctor-pain';
+  return last?.start < LIMITS.min || (past.length > 1 && past.slice(-2).every((s) => tough(s) && s.move === last.move && small(s))) ? 'doctor-hard' : null;
 }
+/** A workout in which more than half of the sets were too hard by your own breath, or already the first small one. */
+const small = (s) => s.start <= LIMITS.min + 1;
+const tough = (s) => { const b = s.breaths ?? []; return b.filter((x) => x.share < BANDS.working).length * 2 > b.length || (small(s) && b[0]?.share < BANDS.working); };
 const localDay = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 /**
  * How a workout opens: sets, first reps, and why. It starts from your own last time, not from a table.
@@ -121,19 +127,22 @@ export function opening({ move, past = [], active = 'some', twin = null, gentle 
   const { step, top } = gentle || days > AWAY ? { step: 0 } : careful ? { step: stepOf(recent.at(-1)) } : stepFor(recent), slow = step;
   const mine = recent.filter((s) => stepOf(s) === step), same = mine.at(-1);
   const base = BASE[move] + (active === 'low' || gentle ? -2 : active === 'high' ? 2 : 0);
-  const early = past.length < 6, max = gentle ? GENTLE : early ? LIMITS.early : LIMITS.max, { room: cap, by } = same ? roomFor(mine, now, quick || (active === 'high' && !gentle && (!told || told === 'fresh'))) : { room: Infinity };
+  const heavy = !!same && tough(same), least = heavy || same?.start < LIMITS.min ? LIMITS.least : LIMITS.min; // the weakest get fewer and smaller sets, not three small ones
+  const floor = since.length === past.length && !gentle ? 2 * base : 0;
+  const stuck = mine.length > 2 && size(same) <= size(mine.at(-3)); // two sets have not grown for a while, so a short third one comes in
+  const early = past.length < 6, max = gentle ? GENTLE : early ? LIMITS.early : LIMITS.max, { room: cap, by } = same ? roomFor(mine, now, quick || (active === 'high' && !gentle && (!told || told === 'fresh')), floor) : { room: Infinity };
   const room = stiff && same ? Math.min(cap, size(same)) : cap;
   const out = (reps, why, two = false) => {
-    let n = past.length < 2 || two || gentle ? 2 : step === HOLD.length - 1 || PAIRS.includes(move) ? 4 : 3, r = clamp(Math.round(reps), LIMITS.min, max);
+    let n = past.length < 2 || two || heavy || gentle ? 2 : step === HOLD.length - 1 || PAIRS.includes(move) ? 4 : 3, r = clamp(Math.round(reps), least, max);
     if (n * r > room) { // the whole workout grows slowly, not only each set
-      if (n > 2 && room / n < LIMITS.min + 1) n = 2;
+      if (n > 2 && room / n < LIMITS.min + (stuck ? 0 : 1)) n = 2;
       const fits = Math.max(LIMITS.min, Math.floor(room / n));
       if (fits < r) { r = fits; if (['last', 'twin'].includes(why)) why = by; }
     }
-    if (quick && same && n * r > roomFor(mine, now).room && ['last', 'twin', 'steady', 'week'].includes(why)) why = 'legs'; // bigger than it would be without your answers
+    if (quick && same && n * r > roomFor(mine, now, false, floor).room && ['last', 'twin', 'steady', 'week'].includes(why)) why = 'legs'; // bigger than it would be without your answers
     return { sets: n, reps: r, why, max, days, room, slow, fresh: !past.length, aim: aimFor(past, gentle) };
   };
-  const from = same?.next ?? base;
+  const from = same?.next ?? base, plan = { target: aimFor(past, gentle), max, min: least };
   const flat = (o) => ({ ...o, max: Math.min(o.max, o.reps) }), doctor = seeDoctor(past); // no set of such a day grows
   if (ache || doneToday.some((s) => s.ended === 'pain')) return { ...flat(out(LIMITS.min, 'hurt-today', true)), slow: 0, stay: true };
   if (doneToday.some((s) => s.ended === 'spent')) return { ...flat(out(LIMITS.min, doctor ?? 'spent-today', true)), slow: 0, stay: true };
@@ -148,8 +157,8 @@ export function opening({ move, past = [], active = 'some', twin = null, gentle 
   if (days > AWAY) return flat(out(days > 60 ? Math.min(from * 0.5, base) : from * 0.7, 'away', true));
   if (!same) return out(slow ? base + 1 : base, slow ? `slow${slow > 1 ? slow : ''}` : hurt >= 0 ? 'careful' : 'new-move', true);
   if (top) return out(from, 'top');
-  if (twin?.knows) return out(Math.min(twin.plan({ target: aimFor(past, gentle), max }).reps, from + (twin.on ? LIMITS.step : 1)), 'twin');
-  return out(from, 'last');
+  const reps = twin?.knows ? Math.min(twin.plan(plan).reps, from + ((twin.may?.(from, plan) ?? twin.on) ? LIMITS.step : 1)) : from;
+  return out(reps, doctor ?? (reps < LIMITS.min ? 'doctor-hard' : heavy ? 'tough' : twin?.knows ? 'twin' : 'last'));
 }
 
 /** The list of everything that was decided in one workout, newest last. */

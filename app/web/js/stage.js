@@ -2,7 +2,7 @@
 // into the other. Everything shown here comes from what the session reports, never the other way.
 import { INK, Rope } from './rope.js';
 import { calm, bar, day, esc, fit, pct, secs } from './ui.js';
-import { GLOSS, t, ui, LINES } from './text.js';
+import { GLOSS, SOUNDS, t, ui, LINES } from './text.js';
 import { Figure } from './figure.js';
 
 const TWO = { top: INK.call, low: INK.you, sag: 0, hidden: false };
@@ -77,7 +77,7 @@ export class Stage {
   word(half, cue, say, talk) {
     const box = half.querySelector('.band'), w = box.querySelector('.word'), c = box.querySelector('.cue');
     half.querySelector('.free').hidden = true; box.hidden = false;
-    const g = this.gloss(say), chant = g && say === this.chant;
+    const aloud = ui() === 'en' && half === this.down && SOUNDS[say], g = aloud ? `“${aloud}”` : this.gloss(say), chant = g && say === this.chant;
     this.text(c, chant ? `${cue} ${g}` : cue); this.text(w, say ?? '');
     this.text(box.querySelector('.gloss'), chant ? '' : g);
     w.classList.toggle('talk', !!talk);
@@ -87,7 +87,7 @@ export class Stage {
     const w = box.querySelector('.word'), used = box.querySelector('.cue').offsetHeight + box.querySelector('.gloss').offsetHeight;
     fit(w, { w: box.clientWidth, h: Math.max(60, box.clientHeight - used - 8), max: w.classList.contains('talk') ? 52 : 340 });
   }
-  /** With English screens, a small line under the caller's words says what they mean. */
+  /** With English screens, a small line under the caller's words says what they mean. Under your own words it says how they sound. */
   gloss(say) {
     if (ui() !== 'en' || !say) return '';
     return say === this.chant ? GLOSS[this.lang === 'ta' ? 'ailasa' : 'haisha'] : GLOSS[this.keys.get(say)] ?? LINES[say] ?? '';
@@ -144,7 +144,7 @@ export class Stage {
     if (p.choice && !p.phase) this.nextSet();
     if (p.hand != null) this.announce(t(p.hand ? 'log.hand_on' : 'log.hand_off'));
     if (p.asksWhy) this.why();
-    if (p.ear === 'offline') this.text('#heard', this.quiet ? '' : t('offline')); else if (p.ear === 'ready' && this.$('#heard').textContent === t('offline')) this.text('#heard', '');
+    if (p.ear === 'offline') this.text('#heard', this.quiet || this.demo ? '' : t('offline')); else if (p.ear === 'ready' && this.$('#heard').textContent === t('offline')) this.text('#heard', '');
     if (p.saaras) this.$('#heard').innerHTML = `Saaras: <q lang="${this.lang}">${esc(p.saaras)}</q>${p.saarasMs ? ` ${secs(p.saarasMs)}` : ''}`;
     if (p.prism) this.$('#heard').insertAdjacentHTML('beforeend', `. Prism: ${esc(p.prism)}`);
   }
@@ -231,10 +231,10 @@ export class Stage {
     const g = p.guess;
     this.scene('breath');
     this.rope.breath({ now: 0, lo: g?.lo ?? null, hi: g?.hi ?? null, over: false });
-    this.free(this.down, `<p class="cue">${t('cue.breathing')}</p><p class="word" lang="${this.lang}">${esc(p.say)}</p>`);
+    this.free(this.down, `<p class="cue">${t('cue.breathing')}</p><p class="word" lang="${this.lang}">${esc(p.say)}</p>${ui() === 'en' && SOUNDS[p.say] ? `<p class="gloss">“${SOUNDS[p.say]}”</p>` : ''}`);
     const w = this.down.querySelector('.free .word');
     const box = w.parentElement;
-    fit(w, { w: box.clientWidth, h: Math.max(60, box.clientHeight - box.querySelector('.cue').offsetHeight - 28), max: 170 });
+    fit(w, { w: box.clientWidth, h: Math.max(60, box.clientHeight - box.querySelector('.cue').offsetHeight - (box.querySelector('.gloss')?.offsetHeight ?? 0) - 28), max: 170 });
     this.free(this.up, `<p class="big num"><span id="now">0.0</span><small>\u00A0${t('u_s')}</small></p>`);
     this.$('.topbar').hidden = true;
     this.$('#marks').hidden = false;
@@ -253,7 +253,7 @@ export class Stage {
     this.rope.breath({ now: rest ? ms / rest : Math.min(1.1, ms / 12000) });
   }
   result(p) {
-    const v = p.verdict, c = p.choice, head = t(`band.${p.band === 'working' && c.way === 'less' ? 'tiring' : p.band}`); // the headline and the number never disagree
+    const v = p.verdict, c = p.choice, head = t(`band.${p.band}`); // the same breath always gets the same word. Why the next set may still be smaller stands below
     this.scene('breath');
     if (p.share == null) { this.$('#marks').hidden = true; this.rope.breath(null); } else this.rope.breath({ now: p.share, over: true });
     const words = v ? t(v.hit ? 'r_in' : v.side === 'over' ? 'r_over' : 'r_under', { a: pct(v.lo), b: pct(v.hi) }) : '';
@@ -265,7 +265,8 @@ export class Stage {
   }
   /** One line when the number would surprise you: the simple rule disagrees, or an easy set changes nothing. */
   because(c, band) {
-    const s = c.by === 'twin' && c.rule !== c.to ? [!c.last && c.way === 'less' ? t('r_less', { n: c.to, rule: c.rule }) : t('r_rule', { n: c.rule }), c.today && t(`w.day_${c.today.kind}`)] : c.last && c.today?.kind === 'hard' && c.way === 'more' ? t('r_hope') : c.way === 'same' && band === 'easy' && ['fresh', 'rhythm', 'unsure', 'halted', 'top'].includes(c.by) ? t(`w.${c.by}`, { n: c.to, lost: c.lost, tries: c.tries }) : '';
+    if (c.enough) return `<p class="lead extra">${t('w.enough')}</p>`;
+    const s = c.by === 'twin' && c.rule !== c.to ? [!c.last && c.way === 'less' ? t('r_less', { n: c.to, rule: c.rule }) : t('r_rule', { n: c.rule }), c.today && t(`w.day_${c.today.kind}`)] : c.last && c.today?.kind === 'hard' && c.way === 'more' ? t('r_hope') : !c.last && c.way === 'less' && band === 'working' ? t(c.by === 'twin' ? 'r_start' : `w.${c.by}`, { n: c.to, lost: c.lost, tries: c.tries }) : c.way === 'same' && band === 'easy' && ['fresh', 'rhythm', 'unsure', 'halted', 'top'].includes(c.by) ? t(`w.${c.by}`, { n: c.to, lost: c.lost, tries: c.tries }) : '';
     return [s].flat().filter(Boolean).map((x) => `<p class="lead extra">${x}</p>`).join('');
   }
   change(c) { return c.to === c.from ? `<b>${c.to}</b> <span>${t('same')}</span>` : `<b><s aria-hidden="true">${c.from}</s> ${c.to}</b>`; }
@@ -282,7 +283,7 @@ export class Stage {
       if (twin && !this.quiet) {
         const g = twin.guess({ ms: Math.max(0, now() - (se.lastRep ?? now())) });
         const until = se.restUntil > from ? se.restUntil : null, left = until && Math.ceil((until - now()) / 5000) * 5; // a whole line follows, so this is honest: about
-        this.text('#back', !until ? '' : left > 0 ? t('rest_left', { s: left }) : t('rest_line'));
+        this.text('#back', !until ? '' : left > 0 ? t('rest_left', { s: left }) : p.broke ? '' : t('rest_line')); // after a broken line the words below say what comes
         this.text('#est', p.broke || se.blind ? '' : t('rest_back', { n: Math.round(Math.min(1, g.share) * 100) })); // your broken line knows better than the guess
         this.rope.scene({ sag: 0.015 + 0.09 * Math.max(0, 1 - g.share) });
       } else { this.text('#back', `${Math.max(0, Math.round((now() - from) / 1000))}\u00A0s`); }
@@ -340,10 +341,10 @@ export class Stage {
     return new Promise((done) => {
       const pain = kind === 'pain', spent = kind === 'spent', grave = kind === 'heavy';
       this.alarm(kind);
-      const head = t(grave ? 'cue.heavy' : pain ? 'cue.pain' : spent ? 'cue.spent' : kind === 'stop' ? 'paused' : 'cue.ask');
+      const head = t(grave ? 'cue.heavy' : pain ? 'cue.pain' : spent ? 'cue.spent' : kind === 'stop' ? 'paused' : kind === 'sure' ? 'cue.sure' : 'cue.ask');
       const call = pain ? `<a class="btn fill" href="tel:112">${t('call_112')}</a>` : grave ? `<a class="btn fill" href="tel:14416">${t('call_14416')}</a>` : ''; // above the text, so it is on the first screen with very large letters, too
       const f = this.free(this.down, `<h2 class="big" tabindex="-1">${head}</h2>${call}<p>${pain ? t('pain_p') : grave ? t('heavy_p') : spent ? t('spent_p') : this.session()?.io.canHear?.() ? t('say_too') : t('tap_too')}</p>
-        <div class="stack">${pain || grave ? '' : `${spent ? '' : `<button class="btn fill" id="ok">${t('im_ok')}</button><button class="btn" id="hold">${t('rest_first')}</button>`}`}<button class="btn${spent ? ' fill' : ''}" id="end">${t('finish')}</button>${pain || grave ? '' : `${spent ? `<button class="btn" id="ok">${t('im_ok')}</button>` : ''}<button class="btn" id="hurts">${t('hurts')}</button>`}</div>${ms ? `<p class="small">${t('auto')}</p>` : ''}${words ? `<p class="small">${t('heard_as', { x: esc(words.slice(0, 80)) })}</p><button class="btn" id="wrong">${t('misheard')}</button>` : ''}`);
+        <div class="stack">${pain || grave ? '' : `${spent ? '' : `<button class="btn fill" id="ok">${t('im_ok')}</button><button class="btn" id="hold">${t('rest_first')}</button>`}`}<button class="btn${spent ? ' fill' : ''}" id="end">${t('finish')}</button>${pain || grave ? '' : `${spent ? `<button class="btn" id="ok">${t('im_ok')}</button>` : ''}<button class="btn" id="hurts">${t('hurts')}</button>`}</div>${ms ? `<p class="small">${t('auto')}</p>` : ''}${words ? `<p class="small">${t('heard_as', { x: esc(words.slice(0, 80)) })}</p><button class="btn" id="wrong">${t(pain ? 'misheard' : 'misheard_ok')}</button>` : ''}`);
       this.text('#alarm', `${head}. ${pain ? t('pain_p') : grave ? t('heavy_p') : ''}`);
       if (this.$('#ok')) this.$('#ok').onclick = () => done('continue');
       if (this.$('#hold')) this.$('#hold').onclick = () => done('rest');
@@ -368,6 +369,7 @@ export function reasons(e, breath = null) {
   const w = (k, v) => t(`w.${k}`, v), out = [];
   if (e.quiet) return [...(e.by === 'rule' ? [] : [w(e.by, { n: e.to })]), w('none')].map(esc);
   if (breath) out.push(w('now', { now: secs(breath.ms), rest: secs(breath.restMs), pct: pct(e.share) }), w(e.share < 0.4 ? 'low' : e.share >= 0.6 ? 'high' : 'mid'));
+  if (e.enough) out.push(w('enough'));
   out.push(w(e.by, { n: e.to, lost: e.lost, tries: e.tries }));
   if (e.today) out.push(w(`day_${e.today.kind}`));
   if (e.flip) out.push(w('flip', { pct: pct(e.flip.share), n: e.flip.to }));

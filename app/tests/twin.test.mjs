@@ -121,7 +121,7 @@ test('safety beats you, you beat the twin, the twin beats the rule', () => {
 test('no path adds more than two reps, or grows after a lost beat, a doubtful breath, a stop, or on day one', () => {
   for (let share = 0; share <= 1.2; share += 0.1) for (const plan of [null, 4, 9, 15]) for (const feel of [null, 'less', 'more']) for (const reps of [4, 8, 14, 15]) {
     const d = decide({ reps, share, plan, feel });
-    assert.ok(d.to >= (share < LIMITS.spent ? LIMITS.least : LIMITS.min) && d.to <= Math.min(reps + 2, LIMITS.max), JSON.stringify(d));
+    assert.ok(d.to >= (share < 0.4 ? LIMITS.least : LIMITS.min) && d.to <= Math.min(reps + 2, LIMITS.max), JSON.stringify(d));
     for (const hold of [{ sure: false }, { fresh: true }, { halted: true }, { lost: 4, tries: 8 }]) assert.ok(decide({ reps, share, plan, feel, ...hold }).to <= reps);
   }
 });

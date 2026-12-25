@@ -134,6 +134,7 @@ test('breath that does not come back twice, or pain again, leads to a doctor and
   assert.equal(seeDoctor([spent(5), spent(3)]), 'doctor-breath');
   assert.equal(seeDoctor([pain(7), easy(5), pain(3)]), 'doctor-pain');
   assert.equal(seeDoctor([pain(7), pain(5), easy(3)]), null);
+  for (const bad of [pain, spent]) assert.ok(seeDoctor([bad(9), easy(7), easy(5), easy(4), bad(2)]), 'good days between do not make it go away');
   assert.equal(opening({ move: 'squat', past: [spent(5), spent(3)], now: NOW }).why, 'doctor-breath');
   assert.ok(opening({ move: 'squat', past: [easy(5), spent(0)], now: NOW }).stay, 'and no second try on the same day');
 });
@@ -166,4 +167,22 @@ test('your muscles have a say: fresh twice grows faster, one answer does not, an
   const stiff = open([...past('fresh', 'fresh').slice(0, -1), w(2, 3, 11, 15, { legs: 'stiff', legsOn: day(0) })]);
   assert.ok(size(stiff) <= 33 && stiff.max === stiff.reps, JSON.stringify(stiff)); assert.equal(stiff.why, 'stiff');
   assert.notEqual(open([...past('fresh', 'fresh').slice(0, -1), w(2, 3, 11, 15, { legs: 'stiff', legsOn: day(1) })]).why, 'stiff', 'yesterday\'s answer is not today\'s');
+});
+
+test('when even the smallest sets take too much breath, the next day has two small sets, and then a doctor is named', () => {
+  const hard = (ago, start) => w(ago, 2, start, 4, { breaths: [{ share: 0.39 }, { share: 0.32 }] }), fine = (ago) => w(ago, 3, 6, 6, { breaths: [{ share: 0.55 }, { share: 0.5 }, { share: 0.38 }] });
+  const one = open([fine(9), fine(7), hard(2, 6)]), two = open([fine(9), hard(5, 5), hard(2, 4)]);
+  assert.deepEqual([one.sets, one.why], [2, 'tough']); assert.deepEqual([two.sets, two.why], [2, 'doctor-hard']);
+  assert.equal(open([fine(9), fine(7), w(2, 2, 3, 3, { breaths: [{ share: 0.5 }] })]).why, 'doctor-hard', 'three chair stands are enough for a workout, and a reason to ask a doctor');
+  assert.equal(open([fine(9), fine(7), fine(2)]).sets, 3, 'one hard set at the end is a normal day');
+});
+
+test('after a short day the plan goes back to your usual size, never above it, and only says "a little more" when that is true', () => {
+  const usual = [w(16, 2, 7, 7), w(14, 2, 7, 8), w(10, 3, 7, 7), w(8, 3, 7, 7), w(6, 3, 7, 9), w(4, 3, 7, 12)], o = open([...usual, w(2, 2, 4, 12)]);
+  assert.equal(o.why, 'back'); assert.ok(size(o) <= 21, `${size(o)}`);
+  for (let last = 4; last <= 45; last++) for (let best = 8; best <= 45; best++) {
+    const n = open([...usual.slice(0, 4), w(4, 1, best, 14), w(2, 1, last, 14)]), more = size(n) - last;
+    if (n.why === 'steady') assert.ok(more <= Math.max(4, last * 0.34), `${best} ${last} ${size(n)}`);
+    assert.ok(size(n) <= Math.max(best, 21, last * 1.34, last + 4), `${best} ${last}: ${size(n)} ${n.why}`);
+  }
 });

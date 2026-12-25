@@ -30,7 +30,7 @@ const BINS = 260, TOP = 1.3; // shares are handled in steps of half a percent
  * at a time. Its range promises to hold 8 breaths in 10, so after 5 scored guesses with no more than 1 wrong
  * (2 once there are 8), and a range narrow enough to be useful, it may add two. Two wrong in a row and that is over.
  */
-export const TRUST = { first: 5, last: 8, wrong: 1, wrongFull: 2, width: 0.42 };
+export const TRUST = { first: 5, last: 8, wrong: 1, wrongFull: 2, width: 0.42, clear: 0.1 };
 
 function grid(a, b, n) { return Float64Array.from({ length: n }, (_, i) => a * (b / a) ** (i / (n - 1))); }
 const bell = (x, mid, spread) => Math.exp(-0.5 * (Math.log(x / mid) / spread) ** 2);
@@ -71,6 +71,8 @@ export class Twin {
   /** Has it earned trust with this movement? */
   get on() { return !!this.trusted[this.move]; }
   set on(v) { this.trusted[this.move] = v; }
+  /** May it add two reps at once? With trust. While it is still new, only when even two more are very unlikely to be too hard. After too many misses, never. */
+  may(reps, how) { return this.on || (this.trust.scored < TRUST.first && this.odds(reps + 2, how).hard <= TRUST.clear); }
 
   /** Has it ever seen you do this movement? */
   get knows() { return this.guesses.some((g) => g.move === this.move); }
@@ -144,12 +146,12 @@ export class Twin {
     return [level(w), level(sway)];
   }
   /** The plan if that last breath had been `got` instead, and whether it would then be trusted. Changes nothing. */
-  ifBreath(got, restMs, options) {
+  ifBreath(got, restMs, options = {}) {
     const { w, sway, debt, guesses, trusted } = this, b = this.before;
     this.guesses = [...guesses]; this.trusted = { ...trusted };
     if (b) { const g = guesses.at(-1); Object.assign(this, { w: b.w, sway: b.sway }); this.on = b.on; this.guesses[this.guesses.length - 1] = { ...g, got, hit: got >= g.lo && got <= g.hi }; this.judge(); }
     [this.w, this.sway] = this.weigh(got); this.debt = this.after(debt, 0, restMs);
-    const p = { ...this.plan(options), trusted: this.on };
+    const p = { ...this.plan(options), trusted: this.may(options.reps ?? 0, options) };
     Object.assign(this, { w, sway, debt, guesses, trusted });
     return p;
   }

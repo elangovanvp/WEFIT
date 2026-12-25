@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 globalThis.document ??= { documentElement: {} };
-const { GLOSS, LINES, _all } = await import('../web/js/text.js');
+const { GLOSS, LINES, SOUNDS, _all } = await import('../web/js/text.js');
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
 /** Every name in an object, with the names around it. The later of two equal names would silently win, and a screen would show "cue.rest". */
@@ -28,6 +28,9 @@ function twice(src) {
 test('no name stands twice in the texts', () => {
   assert.deepEqual(twice("x = { a: { b: 1, 'c': 2, b: 3 }, d: 'a: 1', a: 4 }"), ['b', 'a'], 'the check itself works');
   assert.deepEqual(twice(read('../web/js/text.js')), []);
+});
+test('every line that is said back has Latin letters for people who read only English', () => {
+  for (const l of ['hi', 'ta']) { const p = JSON.parse(read(`../web/pack/${l}.json`)); for (const x of [p.refrain, ...p.ladder]) assert.match(SOUNDS[x.text] ?? '', /^[a-z ,]+$/, x.text); }
 });
 test('all three languages have the same texts', () => {
   const names = (o, at = '') => Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' && !Array.isArray(v) ? names(v, `${at}${k}.`) : [`${at}${k}`])).sort();

@@ -55,6 +55,7 @@ function run(world, who, { people, seed, centre, free }) {
       twin?.begin({ move: 'squat', days: day ? 2 : 0 });
       let open = opening({ move: 'squat', past, twin, now });
       if (free) open = { ...open, sets: day < 2 ? 2 : 3, max: 15, room: Infinity, reps: twin?.knows ? twin.plan({ max: 15, target: open.aim }).reps : past.at(-1)?.next ?? open.reps };
+      const breaths = [];
       let debt = 0, tries = 0, reps = who === 'fixed' ? 8 : open.reps;
       const start = reps;
       for (let set = 1; set <= open.sets; set++) {
@@ -65,11 +66,12 @@ function run(world, who, { people, seed, centre, free }) {
         const guess = twin?.guess(), verdict = twin?.learn(read, guess ?? undefined), max = free ? 15 : mostNow(open, tries, open.sets - set);
         if (guess) { out.guesses++; out.hits += verdict.hit; }
         if (day >= LATE) { out.sets++; out.zone += share >= 0.4 && share < 0.6; out.hard += share < 0.4; }
-        const plan = twin?.knows ? twin.plan({ rest: 45000, max, target: open.aim, fresh: last }).reps : null;
-        if (who !== 'fixed') reps = decide({ reps, share: read, plan, trusted: twin?.on ?? true, fresh: open.fresh && !free, max }).to;
+        breaths.push({ share: read });
+        const low = read < 0.4 && !last ? { min: 2 } : {}, plan = twin?.knows ? twin.plan({ rest: 45000, max, target: open.aim, fresh: last, ...low }).reps : null;
+        if (who !== 'fixed') reps = decide({ reps, share: read, plan, trusted: twin?.may?.(reps, { rest: 45000, target: open.aim, fresh: last }) ?? true, fresh: open.fresh && !free, max }).to;
         debt = W.rest(debt, L.pause, back); twin?.rested(L.pause * 1000);
       }
-      past.push({ day: new Date(now).toISOString().slice(0, 10), move: 'squat', start, tries, reps: tries, next: reps, ended: 'done' });
+      past.push({ day: new Date(now).toISOString().slice(0, 10), move: 'squat', start, tries, reps: tries, next: reps, ended: 'done', breaths });
     }
   }
   return { world, who, free, ...out };

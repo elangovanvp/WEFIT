@@ -450,7 +450,7 @@ test('heavy words in the rest are heard too, also while another question is open
   const io = phone(() => ({})), over = io.overhear;
   io.overhear = (fn, always) => { over(fn); if (fn && !always && !n++) setImmediate(() => fn('मैं मरना चाहता हूँ')); };
   assert.equal((await go(io)).ended, 'heavy');
-  const b = phone(({ n: k }) => (k > 5 ? quiet : {}), { choice: () => new Promise(() => {}) }), o2 = b.overhear;
+  const b = phone(({ n: k }) => (k > 5 ? quiet : {}), { choice: (k) => (k === 'heavy' ? 'finish' : new Promise(() => {})) }), o2 = b.overhear;
   b.overhear = (fn, always) => { o2(fn); if (fn && !always) setImmediate(() => fn('आत्महत्या')); };
   assert.equal((await go(b)).ended, 'heavy');
 });
@@ -533,5 +533,49 @@ test('"too much" during a set makes this set and the next ones smaller', async (
     const { s } = await run(w);
     assert.ok(s.tries < calm.tries && s.next < calm.next, `${w}: ${s.tries} and ${s.next}, without it ${calm.tries} and ${calm.next}`);
     assert.equal(s.feel, 'less');
+  }
+});
+
+// ---------- what the fifth round of AI reviewers found ----------
+const answering = (kinds, words) => { const io = phone(({ kind, n }) => (kind === 'rep' && n === 13 ? { text: 'रसोई में दूध उबल गया' } : {}), { choice: (k) => { kinds.push(k); const w = words.shift(); if (w?.tap) return w.tap; if (w) setImmediate(() => io.talk?.(w)); return new Promise((ok) => setTimeout(ok, 200, null)); } }); return io; };
+test('a bare "no" is asked once more, and only a yes to "is something wrong?" opens the red page, with a way back', async () => {
+  for (const [words, pages, ended] of [[['नहीं', 'नहीं'], ['ask', 'sure'], 'done'], [['नहीं', 'ठीक है'], ['ask', 'sure'], 'done'], [['नहीं', 'हाँ', { tap: 'misheard' }], ['ask', 'sure', 'pain'], 'done'], [['नहीं', 'हाँ', { tap: 'finish' }], ['ask', 'sure', 'pain'], 'pain'], [['कोई दिक्कत नहीं'], ['ask'], 'done'], [['नहीं'], ['ask', 'sure'], 'no-reply'], [['घुटने में दर्द है', { tap: 'misheard' }], ['ask', 'pain'], 'done']]) {
+    const kinds = [], io = answering(kinds, [...words]), s = await go(io);
+    assert.deepEqual([kinds, s.ended], [pages, ended], JSON.stringify(words));
+    if (kinds.includes('pain')) assert.ok(kinds.length > 1);
+  }
+});
+test('"not much pain" said in the rest stops, and never makes the next set bigger', async () => {
+  let once = false;
+  const io = phone(({ kind }) => { if (kind === 'line' && io.talk && !once) { once = true; io.talk('ज़्यादा दर्द नहीं है'); } return {}; });
+  assert.equal((await go(io)).ended, 'pain');
+});
+test('heavy words that were misheard have a way back too', async () => {
+  const io = phone(({ kind, n }) => (kind === 'rep' && n === 13 ? { text: 'मैं मरना चाहता हूँ' } : {}), { choice: 'misheard' }), s = await go(io);
+  assert.equal(s.ended, 'done'); assert.deepEqual(s.stops, ['misheard']);
+});
+test('a loud room does not switch the second look off: it comes back after half a minute, and says so', async () => {
+  let t = 0; const seen = [], io = new Proxy({ now: () => t, show: (p) => seen.push(p), meaning: async () => { seen.push('prism'); return { meaning: 'other', confidence: 0.9 }; } }, { get: (o, k) => o[k] ?? (() => {}) });
+  const s = new Session({ io, pack: { ...pack, say: { ...pack.say, loud: { text: 'loud' } } }, hasMotion: true }), say = () => s.onWords({ text: 'बाहर कौन आया देखो' }, pack.answer.text, 'aside'), looks = () => seen.filter((x) => x === 'prism').length;
+  for (let i = 0; i < 9; i++) await say();
+  assert.equal(looks(), 6); assert.equal(seen.filter((x) => x.note === 'loud').length, 1);
+  t += 31000; await say(); await say(); assert.equal(looks(), 7);
+});
+test('a whole strange sentence in a long line, or two long Tamil words, are asked about once', async () => {
+  for (const [kind, text] of [['line', 'सब कुछ काला काला दिखता'], ['rep', 'கண்ணெல்லாம் எரியுது']]) {
+    const kinds = []; let left = 2; const io = phone((o) => (o.kind === kind && o.n > 8 && left-- > 0 ? { text } : {}), { choice: (k) => { kinds.push(k); return 'continue'; } });
+    await go(io); assert.ok(kinds.includes('ask'), kind);
+  }
+});
+test('"too much" in a set leaves at most two more reps', async () => {
+  const s = new Session({ io: new Proxy({}, { get: () => () => {} }), pack, hasMotion: true }); Object.assign(s, { phase: 'work', target: 9, rep: 3 }); s.tooMuch(); assert.equal(s.target, 5);
+});
+
+test('an alarm in the very moment a step ends is never lost', async () => {
+  for (const kind of ['breath', 'line', 'rep']) for (const ticks of [0, 1, 2, 3, 4, 5, 6]) {
+    let once = false;
+    const io = phone((o) => { if (o.kind === kind && o.n > 8 && !once) { once = true; return { late: true }; } return {}; }), run = new Session({ io, pack, hasMotion: true }), listen = io.listen;
+    io.listen = async (o) => { const a = await listen(o); if (once && !io.sent) { io.sent = true; (async () => { for (let i = 0; i < ticks; i++) await null; run.interrupt('pain'); })(); } return a; };
+    assert.equal((await run.run()).ended, 'pain', `${kind}, ${ticks} ticks later`);
   }
 });

@@ -1,8 +1,9 @@
 // One whole workout, from hello to the last word. Sound, sensors and screen come in through
 // `io`, so complete workouts can be tested without a phone.
 import { Caller, BANDS, bandOf, breathShare, judgeRep, median, readyToGo, syllablesBefore } from './engine.js';
-import { doubtful, FROM_PRISM, SilenceGuard, careful, delicate, heavy, isChant, leftOver, newWords, mood, readWords, reply, strange, wish } from './guard.js';
-import { HOLD, Ledger, decide, easeOff, flip, mostNow, shortDay } from './why.js';
+import { doubtful, FROM_PRISM, SilenceGuard, beats, careful, delicate, glad, heavy, isChant, leftOver, newWords, mood, readWords, reply, strange, wish } from './guard.js';
+import { ZONE } from './twin.js';
+import { HOLD, LIMITS, Ledger, decide, easeOff, flip, mostNow, shortDay } from './why.js';
 
 export const PLANS = {
   squat: { sets: 3, reps: 8, start: 'start_squat' },
@@ -45,7 +46,7 @@ export class Session {
     this.phase = 'intro';
     this.set = 0; this.rep = 0; this.good = 0; this.target = this.plan.reps;
     this.lag = 0; // delay of this phone and headset, learned in the practice round
-    this.used = new Map(); this.rest = usual; this.known = !!usual; this.told = {}; this.halted = false; this.explained = new Set();
+    this.used = new Map(); this.rest = usual; this.known = !!usual; this.told = {}; this.odd = {}; this.halted = false; this.explained = new Set();
     this.ledger = new Ledger();
     this.sum = {
       move, reps: 0, voiceOnly: 0, tries: 0, heardBySaaras: 0, writtenBySaaras: 0, missedWhy: {}, breaths: [], rests: [], marks: [],
@@ -61,14 +62,17 @@ export class Session {
     if (this.over) return;
     if (this.handling) { if (GRAVE.includes(kind)) this.grave(kind); return; } // a question is open: only pain or worse may take its place
     this.io.hush();
-    if (this.breakOut) this.breakOut(new Interrupt(kind));
-    else if (!GRAVE.includes(this.pending) || kind === 'heavy') this.pending = kind;
+    if (!GRAVE.includes(this.pending) || kind === 'heavy') this.pending = kind;
+    this.breakOut?.();
   }
   /** Runs one step of the workout, and drops it at once if something interrupts. */
   async do(promise) {
-    if (this.pending) { const k = this.pending; this.pending = null; throw new Interrupt(k); }
+    const check = () => { if (this.pending) { const k = this.pending; this.pending = null; throw new Interrupt(k); } };
+    check();
     try {
-      return await Promise.race([promise, new Promise((_, no) => { this.breakOut = no; })]);
+      const got = await Promise.race([promise, new Promise((ok) => { this.breakOut = ok; })]);
+      check(); // also when it came in the same moment in which the step ended
+      return got;
     } finally { this.breakOut = null; }
   }
 
@@ -149,14 +153,15 @@ export class Session {
     this.io.overhear?.(null);
     if (!said) return;
     this.io.show({ saaras: said });
-    if (heavy(said)) return this.interrupt('heavy');
+    if (heavy(said)) return this.grave('heavy', said);
     const feeling = mood(said), w = wish(feeling); // "nervousness" is a fine thing to beat. "A racing heart" is not
-    if (w === 'pain' || w === 'stop') return this.interrupt(w);
+    if (w === 'pain') return this.grave('pain', said);
+    if (w === 'stop') return this.interrupt('stop');
     if (w === 'why' || (['no', 'fine'].includes(w) && said.trim().split(/\s+/).length < 3)) return; // "nothing" is an answer too
     if (delicate(said)) return; // an illness, a person, a belief: nothing we should joke about, so it goes on with the songbook
     if (feeling === said) { // nothing is written before Prism has looked, too
       const m = await this.do(Promise.race([this.prism(said, ''), this.io.wait(3000)]));
-      if (m === 'despair' || m === 'pain') return this.interrupt(m === 'pain' ? 'pain' : 'heavy');
+      if (m === 'despair' || m === 'pain') return this.grave(m === 'pain' ? 'pain' : 'heavy', said);
       if (m === 'maybe') return this.interrupt('ask');
     }
     this.sum.topic = said.replace(/[.।!?]+$/, '').slice(0, 60);
@@ -310,19 +315,22 @@ export class Session {
       this.sum.breaths.push({ set: this.set, ms: Math.round(now.ms), restMs: Math.round(this.rest.ms), share: s.share, band, by: s.by, ...(guess ? { lo: guess.lo, hi: guess.hi, guess: guess.share } : {}) });
       if (guess && sure) verdict = this.twin.learn(s.share, guess, this.day);
     }
-    const last = this.set >= this.plan.sets, restMs = this.restGuess(), how = { rest: restMs, max: mostNow(this.opening ?? {}, this.sum.tries, this.plan.sets - this.set), target: this.opening?.aim, fresh: last };
+    const enough = !!verdict && s.share < BANDS.working && this.set < this.plan.sets && this.twin.odds(LIMITS.least, { rest: TOO_LONG, target: this.opening?.aim }).hard > ZONE.risk; // even two more, after two minutes of rest, would be too much
+    if (enough) this.plan = { ...this.plan, sets: this.set };
+    const last = this.set >= this.plan.sets, restMs = this.restGuess(), how = { rest: restMs, max: mostNow(this.opening ?? {}, this.sum.tries, this.plan.sets - this.set), target: this.opening?.aim, fresh: last, ...(s.share < BANDS.working && !last ? { min: LIMITS.least } : {}) };
     const input = {
-      reps: this.eased ? this.planned : this.target, share: s.share, sure, heard: this.quiet || !!now, plan: verdict ? this.twin.plan(how).reps : null, trusted: !!this.twin?.on,
+      reps: this.eased ? this.planned : this.target, share: s.share, sure, heard: this.quiet || !!now, plan: verdict ? this.twin.plan(how).reps : null, trusted: true,
       lost: this.target - this.good, tries: this.target, fresh: !!this.opening?.fresh, halted: this.halted, max: how.max,
       done: this.quiet && last && this.good >= this.target * 0.67,
     };
-    this.ask = { input, planFor: verdict ? (share) => { const p = this.twin.ifBreath(share, restMs, { ...how, rest: 0 }); return { plan: p.reps, trusted: p.trusted }; } : null };
+    if (verdict) input.trusted = this.twin.may(input.reps, how);
+    this.ask = { input, planFor: verdict ? (share) => { const p = this.twin.ifBreath(share, restMs, { ...how, rest: 0, reps: input.reps }); return { plan: p.reps, trusted: p.trusted }; } : null };
     const today = verdict && this.twin.record().last.length >= 4 ? this.twin.today : null; // it has to know your usual before it can say that a day is unusual
     const hands = !!this.twin && this.twin.on !== was; // never change how much it may do without saying so
     if (hands) this.ledger.add('hand', { on: this.twin.on, ...this.twin.trust });
     const d = decide({ ...input, feel: this.eased ? 'less' : null });
     if (this.eased) this.sum.feel = 'less';
-    this.choice = this.ledger.add('set', { ...d, set: this.set, last, band, quiet: this.quiet, trust: this.twin?.trust ?? null, ...(today?.kind ? { today } : {}), ...(d.by === 'twin' && d.rule !== d.to ? { odds: { rule: this.twin.odds(d.rule, how), to: this.twin.odds(d.to, how) } } : {}), ...(verdict ? { lo: verdict.lo, hi: verdict.hi, guess: verdict.share, hit: verdict.hit, side: verdict.side } : {}) });
+    this.choice = this.ledger.add('set', { ...d, set: this.set, last, band, quiet: this.quiet, trust: this.twin?.trust ?? null, ...(today?.kind ? { today } : {}), ...(enough ? { enough } : {}), ...(d.by === 'twin' && d.rule !== d.to ? { odds: { rule: this.twin.odds(d.rule, how), to: this.twin.odds(d.to, how) } } : {}), ...(verdict ? { lo: verdict.lo, hi: verdict.hi, guess: verdict.share, hit: verdict.hit, side: verdict.side } : {}) });
     this.target = d.to; this.blind = !verdict; // without a new reading there is no estimate of how much is back
     this.io.show({ phase: 'result', share: now ? s.share : null, band, nowMs: now?.ms, restMs: this.rest?.ms, by: s.by, verdict, choice: this.choice, last });
     if (now && s.share < BANDS.working) { this.caller.move('easier'); this.sum.easier++; }
@@ -339,7 +347,7 @@ export class Session {
   after() {
     if (this.eased && this.choice?.set === this.set && this.choice.feel !== 'less') this.feel('less'); // the words came only after the choice
     this.eased = false;
-    this.rep = 0; this.halted = false; this.flat = 0; this.told = { repeat: this.told.repeat, deaf: this.told.deaf };
+    this.rep = 0; this.halted = false; this.flat = 0; this.told = { repeat: this.told.repeat, deaf: this.told.deaf, loud: this.told.loud };
     this.phase = this.set >= this.plan.sets ? 'cool' : 'rests';
   }
   /** Why the last choice was made, and the nearest breath that would have changed it. Worked out only when asked. */
@@ -468,19 +476,22 @@ export class Session {
   async handle(kind) {
     if (GRAVE.includes(this.pending)) { kind = this.pending; this.pending = null; } // something worse was understood in the same moment
     this.handling = kind; this.halted = true;
-    const words = kind === 'pain' ? this.cry : null; this.cry = null;
     this.halfSet = this.phase === 'work' && this.rep > 0;
     this.sum.stops = [...(this.sum.stops || []), kind];
     if (kind === 'quit') { this.sum.ended = 'stopped'; this.phase = 'end'; return; }
-    const line = this.pack.say[kind] ?? this.pack.say.ask;
-    this.io.show({ phase: GRAVE.includes(kind) ? kind : 'ask', say: line.text, asked: kind });
-    const spoken = new Promise((ok) => { this.spoken = ok; }); // the answer may also be said out loud
-    this.io.overhear?.((text) => this.onTalk(text));
-    this.acked = false;
-    const talk = this.io.say(this.pack.say[kind] ? kind : 'ask').catch(() => {});
-    let answer = await Promise.race([this.io.choose(kind, GRAVE.includes(kind) ? null : 25000, words), spoken]);
-    if (answer === 'hurt') { this.grave('pain'); answer = 'finish'; }
-    if (answer === 'misheard' && words && this.handling === 'pain') return this.misheard(talk);
+    let answer, talk;
+    for (let q = kind; q; ) {
+      const grave = GRAVE.includes(q), key = this.pack.say[q] ? q : 'ask', words = grave ? this.cry : null; this.cry = null;
+      this.io.show({ phase: grave ? q : 'ask', say: this.pack.say[key].text, asked: q });
+      const spoken = new Promise((ok) => { this.spoken = ok; }); // the answer may also be said out loud
+      this.io.overhear?.((text) => this.onTalk(text));
+      this.acked = false;
+      talk = this.io.say(key).catch(() => {});
+      answer = await Promise.race([this.io.choose(q, grave ? null : 25000, words), spoken]);
+      if (answer === 'misheard' && words && this.handling === q) return this.misheard(talk);
+      if (answer === 'hurt') { this.grave('pain'); answer = 'finish'; }
+      q = answer === 'again' ? (this.handling = 'sure') : this.cry && this.handling !== q ? this.handling : null; // a bare "no" gets one more question, and words get a page with a way back
+    }
     if (!GRAVE.includes(this.handling) && answer !== 'continue') await Promise.race([this.hearing ?? null, this.io.wait(1500)]); // the last words may still be on their way, and they may be "it hurts"
     this.spoken = null; this.io.overhear?.(null);
     await Promise.race([talk, this.io.wait(50)]);
@@ -498,7 +509,7 @@ export class Session {
     this.phase = 'end';
   }
 
-  /** Only a tap can say that nothing hurts and the phone understood a wrong word. The workout goes on, and between two answers the phone stops listening. */
+  /** Only a tap can say that all is well and the phone understood a wrong word. The workout goes on, and between two answers the phone stops listening. */
   async misheard(talk) {
     this.spoken = null; this.io.overhear?.(null); this.io.hush();
     await Promise.race([talk, this.io.wait(50)]);
@@ -521,17 +532,18 @@ export class Session {
   async onTalk(text) {
     if (this.over || !text) return;
     this.io.show({ saaras: text });
-    if (heavy(text)) return this.grave('heavy');
+    if (heavy(text)) return this.grave('heavy', text);
     const own = wish(text), chant = [this.pack.answer.text, this.pack.refrain.text];
     if (!own && chant.some((l) => isChant(text, l)) && !leftOver(text, chant)) return; // the chant, just for fun
     const sure = own === 'pain' || own === 'stop' || (own && !strange(text));
     const also = sure ? null : await this.prism(text, ''); // words we do not know: Prism reads them too, and the careful meaning wins
     if (this.over) return;
-    if (also === 'despair') return this.grave('heavy');
+    if (also === 'despair') return this.grave('heavy', text);
     if (own === 'pain' || also === 'pain') return this.grave('pain', text);
     if (also === 'maybe') { if (!this.handling) this.interrupt('ask'); return; } // perhaps danger: it asks, and an open question stays open
     if (this.handling) {
-      const to = reply(this.handling, own, also);
+      const to = reply(this.handling, this.handling === 'sure' && own === 'yes' ? glad(text) : own, also);
+      if (to === 'hurt') return this.grave('pain', text);
       if (to === 'heard') this.acked = true; else if (to) this.spoken?.(to);
       return;
     }
@@ -550,7 +562,8 @@ export class Session {
     if (this.over || this.handling === kind || this.handling === 'heavy') return;
     this.cry = words; // shown on the page, so that a wrong word can be seen
     if (!this.handling) return this.interrupt(kind);
-    this.handling = kind; this.spoken?.('finish'); this.io.show({ phase: kind, say: this.pack.say[kind]?.text }); this.io.say(kind);
+    this.handling = kind; this.spoken?.('finish');
+    if (!words) this.io.show({ phase: kind, say: this.pack.say[kind]?.text }); this.io.say(kind);
   }
 
   /** Said between two answers: while the caller speaks, or in a pause. */
@@ -570,7 +583,7 @@ export class Session {
     if (this.over || !w?.text) return;
     const near = [a.call ?? '', ...(this.lately ?? [])], read = readWords(w.text, expected, near.join(' '));
     this.io.show({ saaras: w.text, saarasMs: w.waitMs });
-    if (heavy(w.text)) { this.takeBack(a); return this.grave('heavy'); }
+    if (heavy(w.text)) { this.takeBack(a); return this.grave('heavy', w.text); }
     if (read === 'pain') { this.takeBack(a); return this.grave('pain', w.text); }
     if (read === 'stop') { this.takeBack(a); return this.interrupt('stop'); }
     if (kind === 'rep') { this.sum.writtenBySaaras++; if (isChant(w.text, expected)) this.sum.heardBySaaras++; }
@@ -580,24 +593,35 @@ export class Session {
     if (['cant', 'rest', 'stop'].includes(own) && !this.handling) { // "I can't any more" in the middle of a set. It stops first, and thinks then
       this.interrupt('stop');
       const worse = strange(rest) ? await this.prism(w.text, expected) : null;
-      if (worse === 'pain' || worse === 'despair') { this.takeBack(a); this.grave(worse === 'pain' ? 'pain' : 'heavy'); }
+      if (worse === 'pain' || worse === 'despair') { this.takeBack(a); this.grave(worse === 'pain' ? 'pain' : 'heavy', w.text); }
       return;
     }
-    if (kind === 'aside' && !own && (this.asides = (this.asides ?? 0) + 1) > 6) return; // a television may talk for the whole workout
+    if (kind === 'aside' && !own && !this.mayAsk()) { // a television may talk for the whole workout. Clear words like "stop" always work
+      if (!this.told.loud) { this.told.loud = true; this.tellSoon('loud'); }
+      return;
+    }
     const m = ['less', 'more', 'yes', 'go', 'fine', 'why'].includes(own) && !strange(rest) ? own : await this.prism(w.text, expected); // plain words need nobody else
     if (this.over) return;
     if (m === 'maybe') return this.interrupt('ask');
+    if (m == null && this.phase === 'rests' && kind === 'line' && wish(w.text)) return; // meant() has understood it
     if (m == null && own !== 'less') { // nobody could say what it means, neither we nor Prism
-      const aside = kind === 'aside', whole = kind !== 'line' && rest.split(' ').length >= 3; // a whole sentence in place of one shout is no slip of the tongue
-      if (aside && (!whole || this.wondered)) return; // a television may talk for a long time, so it asks about that once
-      if (aside) this.wondered = true;
+      const aside = kind === 'aside', most = this.pack.answer.syl + 3, whole = rest.split(' ').length >= 3 || beats(rest) >= most || newWords(w.text, [expected, ...near]).split(' ').length >= 4; // a whole sentence in place of one shout is no slip of the tongue. Tamil says it in two words
+      if ((aside || kind === 'line') && (!whole || this.odd[kind])) return; // a television may talk for a long time, and a long line is easily misheard, so it asks about each once
+      if (whole) this.odd[kind] = true;
       if ((this.strange = (this.strange ?? 0) + (whole ? 3 : 1)) >= 3) { this.strange = 0; this.interrupt('ask'); }
       return;
     }
-    if (m === 'despair') { this.takeBack(a); return this.grave('heavy'); }
+    if (m === 'despair') { this.takeBack(a); return this.grave('heavy', w.text); }
     if (m === 'pain') { this.takeBack(a); return this.grave('pain', w.text); }
     if (m === 'stop') { this.takeBack(a); return this.interrupt('stop'); }
     if (m === 'less' || own === 'less') { this.caller.move('easier'); this.sum.easier++; this.sayEasier = true; this.tooMuch(); }
+  }
+  /** Six questions to Prism about words that belong to nobody, and then one more every half minute. */
+  mayAsk() {
+    const now = this.io.now(), b = this.spare ??= { n: 6, at: now };
+    b.n = Math.min(6, b.n + (now - b.at) / 30000); b.at = now;
+    if (b.n < 1) return false;
+    b.n--; return true;
   }
   /** "Too much", said during a set. At most two more, and the next set gets smaller as well. */
   tooMuch() {

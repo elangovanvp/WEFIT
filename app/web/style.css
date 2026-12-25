@@ -84,7 +84,7 @@ ul.plain, ol.plain { padding-left: 1.2em; display: grid; gap: var(--s2); }
 .legs { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; } .legs span { flex: 1 0 100%; font-size: 1rem; font-weight: 700; } .legs .btn { flex: 1 1 auto; min-height: 44px; padding: 4px 10px; font-size: 1rem; }
 .week { display: flex; gap: var(--s2); } .week i { width: 20px; height: 20px; border-radius: 50%; border: 2.5px solid var(--ink); } .week i.on { background: var(--voice); }
 .links { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--s3); }
-.langs { display: flex; gap: var(--s4); } .langs label { position: relative; min-height: 44px; min-width: 44px; justify-content: center; display: inline-flex; align-items: center; cursor: pointer; border-bottom: 4px solid transparent; }
+.langs { display: flex; gap: var(--s4); align-items: center; } .langs span { opacity: .8; } .langs label { position: relative; min-height: 44px; min-width: 44px; justify-content: center; display: inline-flex; align-items: center; cursor: pointer; border-bottom: 4px solid transparent; }
 .langs label:has(:checked) { border-color: var(--you); font-weight: 600; } .langs label:has(:focus-visible) { outline: 3px solid var(--you); outline-offset: 2px; }
 .langs input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
 .home .sky :focus-visible { outline-color: var(--you); }
@@ -108,6 +108,7 @@ ul.plain, ol.plain { padding-left: 1.2em; display: grid; gap: var(--s2); }
 /* ---------- the workout ---------- */
 .stage { position: fixed; inset: 0; overflow: hidden; color: var(--ink); background: var(--call); user-select: none; -webkit-user-select: none; }
 .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.stage:is([data-side=you], [data-side=them], [data-side=miss]) canvas { z-index: 1; pointer-events: none; } .topbar, .foot, .me, .sheet { z-index: 2; } /* while two words change, the rope lies on both */
 .half { position: absolute; inset: 0; padding: 0 var(--side); }
 .up { color: var(--paper); } .down { color: var(--ink); }
 .band { position: absolute; left: var(--side); right: var(--side); top: calc(var(--edge) + var(--off)); bottom: calc(var(--foot) + var(--off)); display: flex; flex-direction: column; justify-content: center; }
@@ -170,7 +171,7 @@ ul.plain, ol.plain { padding-left: 1.2em; display: grid; gap: var(--s2); }
 
 /* ---------- after the workout ---------- */
 .after { --bar: var(--paper); background: var(--you); min-height: 100svh; }
-summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: var(--s4); } summary::after { content: '+'; font-weight: 800; font-size: 1.5rem; line-height: 1; flex: none; } [open] > summary::after { content: '\2013'; } summary::-webkit-details-marker { display: none; } summary b { display: inline !important; } details p { padding: var(--s1) 0 var(--s2); }
+summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: var(--s4); } summary::after { content: '+'; font-weight: 800; font-size: 1.5rem; line-height: 1; flex: none; } [open] > summary::after { content: '\2013'; } summary::-webkit-details-marker { display: none; } summary b { display: inline !important; } details p { padding: var(--s1) 0 var(--s2); } summary h2 { display: inline; } .fold > :not(summary) { margin-top: var(--s4); }
 .label-art { width: 100%; max-width: 27rem; height: auto; display: block; margin: 0 auto; }
 .says { display: flex; flex-wrap: wrap; gap: var(--s2); } .says .btn { display: grid; padding: var(--s2) var(--s4); text-align: left; justify-items: start; } .says small { font-size: .875rem; font-weight: 500; }
 #sayf { align-items: flex-end; flex-wrap: nowrap; } #sayf label { flex: 1; min-width: 0; }

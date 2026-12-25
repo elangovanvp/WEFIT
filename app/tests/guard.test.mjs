@@ -35,8 +35,8 @@ test('in the middle of a set, "my breath is not back" stops and asks, and the ch
 });
 
 test('heavy words are heard, with or without the dots, and jokes and our own lines are left alone', () => {
-  for (const x of ['ख़ुदकुशी', 'खुदकुशी करनी है', 'जिंदगी से', 'मुझे मरना चाहिए', 'தற்கொலை', 'எனக்கு வாழப் பிடிக்கவில்லை', 'I want to die']) assert.ok(heavy(x), x);
-  for (const x of ['मर गया यार', 'आलस', 'ज़िंदगी में सुस्ती', 'நாளைக்கு செத்தேன்', 'வாழ்க்கை', 'சோம்பல்', '', null]) assert.ok(!heavy(x), String(x));
+  for (const x of ['ख़ुदकुशी', 'खुदकुशी करनी है', 'जिंदगी से तंग आ गया हूँ', 'ज़िंदगी से थक चुका', 'मुझे मरना चाहिए', 'தற்கொலை', 'எனக்கு வாழப் பிடிக்கவில்லை', 'I want to die']) assert.ok(heavy(x), x);
+  for (const x of ['मर गया यार', 'आलस', 'ज़िंदगी में सुस्ती', 'ज़िंदगी से आलस भगाना है', 'ज़िंदगी से प्यार है', 'जीने से प्यार है', 'நாளைக்கு செத்தேன்', 'வாழ்க்கை', 'சோம்பல்', '', null]) assert.ok(!heavy(x), String(x));
   const bank = JSON.parse(readFileSync(new URL('../server/lines.json', import.meta.url)));
   for (const b of Object.values(bank)) for (const x of [...b.calls, ...b.ladder, ...b.couplets.flat(), ...Object.values(b.say)]) assert.ok(!heavy(x), x);
 });

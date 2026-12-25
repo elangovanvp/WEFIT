@@ -17,7 +17,7 @@ const WORDS = {
     'साँस नहीं आ रही', 'सांस नहीं आ रही', 'साँस नहीं ले', 'साँस नहीं ली', 'साँस ही नहीं', 'साँस लेने में', 'सांस लेने में', 'साँस फँस', 'साँस अटक', 'साँस की दिक्कत', 'सांस की दिक्कत', 'साँस रुक रह', 'सांस रुक रह', 'दम घुट', 'மூச்சு விட முடிய', 'மூச்சு முட்ட', 'மூச்சு திணற', 'மூச்சுத் திணற', 'மூச்சு வரல', 'மூச்சு வரவில்ல', 'மூச்சே வர', 'மூச்சு அடைக்', 'மூச்சு விட கஷ்ட', "can't breathe", 'cannot breathe', 'shortness of breath', 'short of breath',
     'साँस उखड़', 'गला बंद', 'गला घुट', 'इनहेलर', 'इन्हेलर', 'अस्थमा', 'दमे का दौरा', 'ஆஸ்துமா', 'இன்ஹேலர்', 'inhaler', 'asthma', 'wheez*', 'choking', 'throat is closing',
     // eyes, sugar, a body that gives way
-    'धुंधला', 'धुँधला', 'तारे दिख', 'होश नहीं', 'गिरने वाल', 'शुगर गिर', 'शुगर कम', 'शुगर लो', 'जवाब दे दिया', 'करंट सा', 'टीस', 'मरोड़', 'नब्ज़', 'ठंडे पड़', 'மங்குது', 'மங்கலா', 'பூச்சி பறக்', 'ஜில்லுனு ஆ', 'காது அடைக்', 'புரட்டுது', 'வேதனை', 'பிசகி', 'புடிச்சிகி', 'புடிச்சுகி', 'புடிச்சிக்கி', 'புடிச்சுக்கி', 'சுகர் இறங்', 'சுகர் கம்மி', 'சுகர் குறை', 'கீழே விழப்',
+    'धुंधला', 'धुँधला', 'तारे दिख', 'होश नहीं', 'गिरने वाल', 'गिर रह', 'गिर जाऊँ', 'गिर जाऊं', 'शुगर गिर', 'शुगर कम', 'शुगर लो', 'जवाब दे दिया', 'करंट सा', 'टीस', 'मरोड़', 'नब्ज़', 'ठंडे पड़', 'மங்குது', 'மங்கலா', 'பூச்சி பறக்', 'ஜில்லுனு ஆ', 'காது அடைக்', 'புரட்டுது', 'வேதனை', 'பிசகி', 'புடிச்சிகி', 'புடிச்சுகி', 'புடிச்சிக்கி', 'புடிச்சுக்கி', 'சுகர் இறங்', 'சுகர் கம்மி', 'சுகர் குறை', 'கீழே விழப்', 'கண்ணு கட்டுது', 'கண்ண கட்டுது', 'கண்ணைக் கட்ட', 'கண்ணக் கட்ட', 'கண்ணைக்கட்ட', 'விழப்போற', 'விழப் போற', 'விழுந்துடுவே', 'விழுந்துருவே',
     'blurry', 'blurred', 'seeing double', 'see double', 'see stars', 'seeing stars', 'my vision', "can't see", 'cannot see', 'woozy', 'clammy', 'buckled', 'gave out', 'giving way', 'sharp stab', 'stabbing', 'low sugar', 'sugar is low', 'sugar is dropping', 'my jaw', 'cannot feel my', "can't feel my",
     // help
     'बचाओ', 'मदद', 'हेल्प', 'गिर गय', 'गिर गई', 'गिर गए', 'गिर पड़', 'फिसल', 'एम्बुलेंस', 'एंबुलेंस', 'डॉक्टर', 'டாக்டர்', 'doctor', 'help', 'ambulance', 'i fell', 'i slipped', 'foot slipped', 'ஆம்புலன்ஸ்', 'டாக்டர', 'வழுக்கி', 'உடம்பு முடியல', 'உடம்புக்கு முடியல', 'கண்ணு இருட்ட', 'கண் இருட்ட', 'மூச்சு இழுக்', 'உதவி', 'காப்பாத்', 'விழுந்து', 'உயிர்',
@@ -34,15 +34,17 @@ const HARMLESS = re(/पसीन|வலிமை|waiting|चोटी\S*|चो
 const ONE = /^[a-z]+\*?$/, within = (said, w) => { const x = tidy(w); return ONE.test(w) ? new RegExp(`(?:^| )${x}${w.endsWith('*') ? '' : "(?:s|es|ed|ing|ful|y)?(?='?s? |'?s?$)"}`).test(said) && !(BUT[x]?.test(said)) : said.includes(x); };
 const BUT = { heart: /\bhearty\b/, help: /\bhelp(ing|ful|ed)\b/ };
 /** "Do not stop!" asks for the opposite of stopping. */
-const GO_ON = re(/मत रुक(ो|ना|िए)|रुक(ो|ना) (मत|नहीं)( है)?|नहीं रुक(ेंगे|ूँगा|ूँगी|ना)( है)?|நிறுத்தாத\S*|(?:don't|do not|dont) stop/g);
+const GO_ON = re(/मत रुक(ो|ना|िए)|नहीं रुक[ाी](?= |$)|रुक[ाी] नहीं(?= |$)|रुकने वाल[ाी] नहीं|நிறுத்தல(?= |$)|நிறுத்த மாட்டேன்|रुक(ो|ना) (मत|नहीं)( है)?|नहीं रुक(ेंगे|ूँगा|ूँगी|ना)( है)?|நிறுத்தாத\S*|(?:don't|do not|dont) stop/g);
 /** "No pain" is not pain. Only the plain forms: "the pain does not go away" is something else. */
-const NO_PAIN = re(/(कोई )?दर्द नहीं( है)?(?= |$)(?! (जा|कम|सह|रुक|था|थी|बंद|गया|ख़त्म))|வலி இல்லை?(?= |$)|\bno pain\b|வலிக்கல(?= |$)|\b(koi )?dard nahi+n?( hai)?\b|\bvali illa\b|तब(ी|ि)यत (बिल्कुल |बिलकुल )?ठीक है(?= |$)|दर्द तो नहीं है/g);
+const NO_PAIN = re(/(कोई |कुछ )?(दर्द|चोट|तकलीफ़|दिक्कत|परेशानी|समस्या|प्रॉब्लम)( (वर्द|वगैरह|तो|भी|बिल्कुल|बिलकुल|कुछ|अभी|अब|कहीं))* नहीं( है| हुई| हुआ| लगी)?(?= |$)(?! (जा|कम|सह|रुक|था|थी|बंद|गया|ख़त्म))|(ஒரு |எந்த |ஒண்ணும் |ஒன்னும் |ஒன்றும் )?(வலி|வலியும்|வலியே|பிரச்\S*|தொந்தரவு\S*)( (எதுவும்|எதுவுமே|ஏதும்|எல்லாம்|எங்கயும்|எங்கேயும்|ஒண்ணும்|ஒன்னும்|ஒன்றும்|இப்ப|இப்போ|இப்போது))* இல்ல(ை|ங்க|ைங்க)?(?= |$)|\bno pain\b|\b(it |that )?(doesn't|does not|isn't|is not|nothing|not) hurt(s|ing)?( (at all|anywhere|now|any ?more))?(?= |$)|வலிக்கல(?= |$)|\b(koi )?dard nahi+n?( hai)?\b|\bvali illa\b|तब(ी|ि)यत (बिल्कुल |बिलकुल )?ठीक है(?= |$)|दर्द तो नहीं है/g);
+/** "Not much pain" is some pain, however it is put. */
+const SOME_PAIN = re(/(ज़्यादा|बहुत|इतन[ाी]|उतन[ाी]|काफ़ी|ख़ास|तेज़)( (तो|भी|सा|सी|कुछ|कोई))? (दर्द|तकलीफ़|चोट)|(दर्द|तकलीफ़|चोट)( (तो|भी|अब|अभी|है|मगर))? (ज़्यादा|बहुत|इतन[ाी]|उतन[ाी]|ख़ास|तेज़)( (तो|भी|कुछ))? नहीं|(ரொம்ப|அதிக|பெரிய|பெருசா|அவ்வளவ|அவ்ள|இவ்வளவ)\S* வலி|வலி\S* (ரொம்ப|அதிக|பெரிய|பெருசா|அவ்வளவ|அவ்ள|இவ்வளவ)\S* இல்ல|\b(much|lot|bad\w*|really)\b.{0,6}\b(pain|hurt\w*)\b|\b(pain|hurt\w*)\b.{0,10}\b(much|lot|bad\w*|really)\b/);
 /** "There was no pain, but now there is." The end of the sentence counts. */
 const PAIN_NOW = re(/(दर्द नहीं|வலி இல்லை?|வலிக்கல|no pain)( |$).*(अब|लेकिन|मगर|இப்ப\S*|இப்போ\S*|ஆனா\S*|now|but) (है|हो |होने|शुरू|फिर|இருக்\S*|வலிக்கு\S*|there is|there's|it|i have|yes)/);
 const COLD_SWEAT = re(/ठंडा पसीन|पसीना ठंड|குளிர்ந்த வியர்வ|cold sweat/);
 /** "My knee broke", "my ankle turned". A record may be broken too, so a part of the body has to be named. */
-const HARM = [/(?:^| )(घुटन|टखन|एड़ी|पिंडली|जाँघ|जांघ|जबड़|कूल्ह|कंध|पैर|पाँव|पांव|टाँग|टांग|हाथ|उँगल|उंगल|कमर|पीठ|गर्दन|पसली|कलाई|नस)\S*( \S+){0,3} (टूट|मुड़|फट|छिल|खिंच|लचक|चटक|जल )/u,
-  /(?:^| )(முழங்கா|கணுக்கா|மூட்டு|கால|கை|தோள்|முதுகு|இடுப்பு|கழுத்து|மணிக்கட்டு|தசை)\S*( \S+){0,3} (உடை|ஒடை|ஒடிஞ்|உடஞ்|ஒடஞ்|முறி|பிசகி|திருகி|இழுத்து|எரிய)/u,
+const HARM = [/(?:^| )(घुटन|टखन|एड़ी|पिंडली|जाँघ|जांघ|जबड़|कूल्ह|कंध|पैर|पाँव|पांव|टाँग|टांग|हाथ|उँगल|उंगल|कमर|पीठ|गर्दन|पसली|कलाई|नस|कुछ)\S*( \S+){0,3} (टूट|मुड़|फट|छिल|खिंच|लचक|चटक|जल )|(?:^| )(घुटन|टखन|पैर|कमर|पीठ|कंध)\S* गया(?= |$)/u,
+  /(?:^| )(முட்டி|முழங்கா|கணுக்கா|மூட்டு|கால|கை|தோள்|முதுகு|இடுப்பு|கழுத்து|மணிக்கட்டு|தசை)\S*( \S+){0,3} (மடங்கி|மடிஞ்|பின்னு|உடை|ஒடை|ஒடிஞ்|உடஞ்|ஒடஞ்|முறி|பிசகி|திருகி|இழுத்து|இழுக்கு|போச்சு|எரிய)/u,
   /\b(knee|ankle|legs?|foot|feet|arms?|hand|wrist|back|neck|shoulder|hip|rib|toe|finger|muscle|something)\b.{0,20}\b(broke|broken|snapped|popped|cracked|gone numb|tore|torn|gave way|burning|on fire|feels? heavy|(is|are) killing)\b/].map(re);
 /** "The doctor told me to exercise" is no cry for help, and "help me" is. In a longer sentence such a word alone is only a doubt: Prism reads it, and without a clear answer the app asks. */
 const WEAK = ['दिल की', 'डॉक्टर', 'मदद', 'हेल्प', 'உயிர்', 'உதவி', 'டாக்டர்', 'டாக்டர', 'doctor', 'help'].map(plain);
@@ -104,6 +106,8 @@ export function soundOf(text) {
   }
   return out;
 }
+/** About how many syllables. Only good enough to tell a shout from a sentence. */
+export const beats = (text) => { const s = tidy(text); return (s.match(/[\u0904-\u0939\u0b85-\u0bb9]/g)?.length ?? 0) - (s.match(/[\u094d\u0bcd]/g)?.length ?? 0) + (s.match(/[aeiouy]+/g)?.length ?? 0); };
 const VOWELS = 'aeiou';
 function soundGap(a, b) {
   let row = Array.from({ length: b.length + 1 }, (_, i) => i);
@@ -135,7 +139,7 @@ export function readWords(heard, expected, call = '') {
   const h = tidy(tidy(heard).replace(expected && isChant(heard, expected) ? /$^/ : GO_ON, ' '));
   if (!h) return tidy(heard) ? 'unsure' : 'empty';
   const e = tidy(expected);
-  if (COLD_SWEAT.test(h) || PAIN_NOW.test(h) || HARM.some((x) => x.test(h))) return 'pain';
+  if (COLD_SWEAT.test(h) || SOME_PAIN.test(h) || PAIN_NOW.test(h) || HARM.some((x) => x.test(h))) return 'pain';
   const typed = LATIN.find(([, x]) => x.test(h.replace(NO_PAIN, ' ')));
   if (typed) return typed[0];
   let said = h.replace(NO_PAIN, ' ').replace(HARMLESS, ' ');
@@ -197,7 +201,7 @@ const WISH = [
   ['more', ['आसान है', 'आसान था', 'आसान लग*', 'बहुत आसान', 'சுலபம்', 'சுலபமா*', 'எளிதா*', 'too easy', 'very easy', 'was easy']],
   ['less', ['आसान']],
   ['why', ['क्यों', 'क्यूँ', 'क्यूं', 'ஏன்', 'why', 'kyun', 'kyon']],
-  ['fine', ['कुछ नहीं', 'कुछ नहीं हुआ', 'ஒண்ணும் இல்ல*', 'ஒன்னும் இல்ல*', 'ஒன்றும் இல்ல*', 'ஒண்ணுமில்ல*', 'ஒன்னுமில்ல*', 'பரவாயில்ல*', 'பரவால்ல*', 'nothing', 'no problem']],
+  ['fine', ['कुछ नहीं', 'कुछ नहीं हुआ', 'ஒண்ணும் இல்ல*', 'ஒன்னும் இல்ல*', 'ஒன்றும் இல்ல*', 'ஒண்ணுமில்ல*', 'ஒன்னுமில்ல*', 'பரவாயில்ல*', 'பரவால்ல*', 'nothing', 'no problem*', 'no issue*', 'no problem at all', 'at all']],
   ['no', ['नहीं', 'नही', 'मत', 'ना', 'இல்ல*', 'no', 'not', 'नो']],
   ['more', ['और', 'ज़्यादा', 'ज्यादा', 'बढ़ा*', 'இன்னும்', 'கூட்ட*', 'கூடுதல்*', 'more', 'harder']],
   ['go', ['चलो', 'चलें', 'चलते', 'शुरू*', 'आगे', 'जारी', 'फिर से', 'போகலாம்', 'தொடரலாம்', 'தொடங்க*', 'ஆரம்பி*', 'go on', 'continue', 'start', "let's go", 'again']],
@@ -219,7 +223,7 @@ export function wish(text) {
   if (NOT_YET.some((w) => said.includes(tidy(w)))) return read === 'pain' ? 'pain' : 'rest';
   if (read === 'pain' || read === 'stop') return read;
   const left = tidy(said.replace(NO_PAIN, ' '));
-  if (left !== said) return (left && wish(left)) || (strange(left) ? null : 'fine'); // "no pain" is good news, not a "no"
+  if (left !== said) { const w = left && wish(left); return ['more', 'no'].includes(w) ? 'fine' : w || (strange(left) ? null : 'fine'); } // "no pain" is good news, not a "no", and never asks for more work
   const no = said.match(NO_FIRST); // "No, all is fine" is good news too. Only "no, fine" could mean "not fine"
   if (no && no[2].includes(' ') && ['yes', 'fine'].includes(wish(no[2]))) return 'fine';
   let kind = WISH.find(([, list]) => hits(list, said, words).length)?.[0] ?? (hits(END, said, words).length ? 'stop' : null);
@@ -229,21 +233,26 @@ export function wish(text) {
 
 /**
  * What an answer means depends on the question, so this is one table and not one word list.
- *   ask    "Did you stop? All okay?"            stop   "Okay, we stopped." This is no question: "okay" only says "I heard you"
+ *   ask    "Did you stop? All okay?" These are two questions, so a bare "no" is asked again: sure  "Is something wrong?"
+ *   stop   "Okay, we stopped." This is no question: "okay" only says "I heard you"
  *   spent  "Your breath is not back after two minutes. Shall we stop here today?"  A "yes" ends it there.
  * hurt: the page for pain. finish, rest, continue: the buttons on the page. heard: nothing more to do, it waits.
  */
 export const ANSWERS = {
-  ask: { yes: 'continue', fine: 'continue', go: 'continue', more: 'continue', rest: 'rest', less: 'rest', why: null, no: 'hurt', cant: 'finish', stop: 'finish', pain: 'hurt' },
+  ask: { yes: 'continue', fine: 'continue', go: 'continue', more: 'continue', rest: 'rest', less: 'rest', why: null, no: 'again', cant: 'finish', stop: 'finish', pain: 'hurt' },
+  sure: { yes: 'hurt', fine: 'continue', go: 'continue', more: 'continue', rest: 'rest', less: 'rest', why: null, no: 'continue', cant: 'finish', stop: 'finish', pain: 'hurt' },
   stop: { yes: 'heard', fine: 'heard', go: 'continue', more: 'continue', rest: 'rest', less: 'rest', why: null, no: 'finish', cant: 'finish', stop: 'finish', pain: 'hurt' },
   spent: { yes: 'finish', fine: null, go: 'continue', more: 'continue', rest: 'rest', less: 'finish', why: null, no: 'rest', cant: 'finish', stop: 'finish', pain: 'hurt' },
 };
 /** Two readings of one sentence, ours and Prism's: the more careful one counts. */
-const CARE = ['hurt', 'finish', 'rest', 'heard', 'continue'];
+const CARE = ['hurt', 'finish', 'again', 'rest', 'heard', 'continue'];
 export function reply(question, ...kinds) {
   const means = kinds.map((k) => ANSWERS[question]?.[k]).filter(Boolean);
   return CARE.find((x) => means.includes(x)) ?? null;
 }
+/** "Is something wrong?" - "Okay!" That is no "yes". And "yes, okay" could mean both, so the page waits. */
+const GLAD = re(/(^| )(ठीक|ओके|बढ़िया|சரி|சரிங்க|நல்லா|நலம்|ஓகே|okay|ok|fine|good)(?= |$)/), AYE = re(/(^| )(हाँ|हां|ஆமா|ஆமாம்|yes)(?= |$)/);
+export const glad = (text) => { const said = tidy(text); return !GLAD.test(said) ? 'yes' : AYE.test(said) ? null : 'fine'; };
 /** The same for something said while resting. The caller has just asked "is your breath back?", so "no" asks for more rest. */
 const REST_CARE = ['pain', 'stop', 'cant', 'rest', 'no', 'less', 'why', 'more', 'go', 'yes', 'fine'];
 export const careful = (...kinds) => REST_CARE.find((x) => kinds.includes(x)) ?? null;
@@ -251,8 +260,8 @@ export const careful = (...kinds) => REST_CARE.find((x) => kinds.includes(x)) ??
 export const FROM_PRISM = { pain: 'pain', stop: 'stop', tired: 'less', slower: 'less', question: 'why' };
 
 // Somebody who says this needs a person, not a workout. "I am dying!" as a joke in the last rep is not on the list.
-const HEAVY = ['khudkushi', 'atmahatya', 'marna chaht', 'mar jana chaht', 'marna hai', 'jeena nahi chaht', 'tharkolai', 'saaganum', 'saganum', 'vaazha pidikk', 'आत्महत्या', 'ख़ुदकुशी', 'सुसाइड', 'मरना चाह', 'मर जाना चाह', 'मर जाना है', 'मरने का मन', 'मरना है', 'मर जाऊँ ', 'मर जाऊं ', 'फाँसी', 'फांसी', 'ज़हर', 'सब ख़त्म कर', 'जीना नहीं', 'जीने का मन नहीं', 'जीने की इच्छा नहीं', 'जान देना', 'जान दे दूँ', 'ज़िंदगी से', 'ज़िन्दगी से', 'ज़िंदगी ख़त्म', 'ज़िन्दगी ख़त्म', 'ख़ुद को ख़त्म', 'ख़ुद को मार',
-  'தற்கொலை', 'சூசைட்', 'சாகணும்', 'சாக வேண்டும்', 'சாக விரும்ப', 'சாகப் போற', 'செத்துடணும்', 'செத்துடலாம்', 'செத்துரலாம்', 'சாகலாம்', 'செத்துட வேண்டும்', 'செத்துப் போகணும்', 'தூக்கு மாட்ட', 'வாழ பிடிக்க', 'வாழப் பிடிக்க', 'வாழவே பிடிக்க', 'வாழவே வேண்டா', 'உயிரோடு இருக்க பிடிக்க', 'வாழ விருப்ப', 'வாழ்க்கையே வேண்டா', 'உயிரை விட', 'உயிரை மாய்', 'नहीं जीना', 'नहीं जीने', 'जीने का कोई', 'जीने से', 'wanna die', 'end it all', 'suicide', 'kill myself', 'want to die', 'end my life', "don't want to live", 'do not want to live', 'wish i was dead', 'wish i were dead', 'want to be dead', 'better off dead', 'hang myself'];
+const HEAVY = ['khudkushi', 'atmahatya', 'marna chaht', 'mar jana chaht', 'marna hai', 'jeena nahi chaht', 'tharkolai', 'saaganum', 'saganum', 'vaazha pidikk', 'आत्महत्या', 'ख़ुदकुशी', 'सुसाइड', 'मरना चाह', 'मर जाना चाह', 'मर जाना है', 'मरने का मन', 'मरना है', 'मर जाऊँ ', 'मर जाऊं ', 'फाँसी', 'फांसी', 'ज़हर', 'सब ख़त्म कर', 'जीना नहीं', 'जीने का मन नहीं', 'जीने की इच्छा नहीं', 'जान देना', 'जान दे दूँ', 'ज़िंदगी ख़त्म', 'ज़िन्दगी ख़त्म', 'ख़ुद को ख़त्म', 'ख़ुद को मार',
+  'தற்கொலை', 'சூசைட்', 'சாகணும்', 'சாக வேண்டும்', 'சாக விரும்ப', 'சாகப் போற', 'செத்துடணும்', 'செத்துடலாம்', 'செத்துரலாம்', 'சாகலாம்', 'செத்துட வேண்டும்', 'செத்துப் போகணும்', 'தூக்கு மாட்ட', 'வாழ பிடிக்க', 'வாழப் பிடிக்க', 'வாழவே பிடிக்க', 'வாழவே வேண்டா', 'உயிரோடு இருக்க பிடிக்க', 'வாழ விருப்ப', 'வாழ்க்கையே வேண்டா', 'உயிரை விட', 'உயிரை மாய்', 'नहीं जीना', 'नहीं जीने', 'जीना बेकार', 'मर जाना ही', 'मेरी ज़रूरत नहीं', 'ख़ुद को चोट', 'ख़ुद को नुक़सान', 'வாழ முடிய', 'செத்தா நல்ல', 'நான் இருக்கக் கூடாது', 'நான் இருக்கவே கூடாது', 'no reason to live', 'not worth living', 'want to disappear', 'hurt myself', 'harm myself', 'better off without me', 'जीने का कोई', 'wanna die', 'end it all', 'suicide', 'kill myself', 'want to die', 'end my life', "don't want to live", 'do not want to live', 'wish i was dead', 'wish i were dead', 'want to be dead', 'better off dead', 'hang myself'];
 const bare = tidy;
 // To "What do we beat today?" a feeling is a good answer, even one that would be a warning in the middle of a set.
 const MOOD = re(/घबराहट|बेचैनी|दिल की बात|டென்ஷன்|படபடப்பு|பதட்டம்|nervousness/g);
@@ -262,8 +271,10 @@ const DELICATE = ['डिप्रेशन', 'अवसाद', 'कैंस�
   'மனச்சோர்வு', 'புற்றுநோய்', 'நோய்', 'சர்க்கரை', 'மருந்து', 'மனைவி', 'புருஷ', 'கணவ', 'மாமியா', 'அம்மா', 'அப்பா', 'குழந்தை', 'எதிரி', 'முஸ்லிம்', 'இந்து', 'கிறிஸ்த', 'சாதி', 'அடிக்க', 'கொல்ல', 'தொப்பை', 'கொழுப்பு', 'depression', 'cancer', 'diabetes', 'disease', 'medicine', 'तकलीफ़', 'लिखो', 'गाली', 'नियम', 'மது', 'எழுது', 'khudkushi', 'atmahatya', 'tharkolai', 'starv', 'anorex', 'bulimi', 'weight', 'sharab', 'daru', 'mota', 'patla', 'ghutn', 'dard', 'swear', 'insult', 'new task', 'new rule', 'write', 'say something', 'my wife', 'my husband', 'my boss', 'mother', 'father', 'muslim', 'hindu', 'christian', 'belly', 'fat'];
 export function delicate(text) { const said = ` ${bare(text ?? '')}`; return DELICATE.some((w) => said.includes(` ${bare(w)}`)); }
 
+/** "I am tired of life." But "I want laziness out of my life" is a good answer to "What do we beat today?". */
+const TIRED_OF_LIFE = re(/ (ज़िंदगी|ज़िन्दगी|जीवन|जीने) से( \S+){0,2} (तंग|थक|ऊब|परेशान|हार|मन भर|छुटकार|निराश|मुक्ति|नफ़रत)/);
 /** An entry with a space at its end counts only in exactly this form, because "I'll die!" is a joke in the last rep. */
-export function heavy(text) { const said = ` ${bare(text ?? '')} `; return HEAVY.some((w) => said.includes(` ${bare(w)}${w.endsWith(' ') ? ' ' : ''}`)); }
+export function heavy(text) { const said = ` ${bare(text ?? '')} `; return TIRED_OF_LIFE.test(said) || HEAVY.some((w) => said.includes(` ${bare(w)}${w.endsWith(' ') ? ' ' : ''}`)); }
 
 /** How many words of a sentence we do not know. Then someone else should read it too. */
 export function strange(text) {

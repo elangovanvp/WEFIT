@@ -55,7 +55,7 @@ function home(error = '') {
   if (me.move === 'split' && !strong()) me.move = 'squat';
   const [a, b] = WORDS[me.lang], w = week(me), { open } = nextOpening();
   screen(`<div class="home"><h1 class="sr">WEFIT. ${t('tag')}</h1>
-    <div class="sky"><div class="nav"><b>WEFIT</b><div class="langs" role="radiogroup" aria-label="${t('voice_l')}">${Object.entries(LANGS).map(([k, v]) => `<label lang="${k}"><input type="radio" name="lang" value="${k}" ${k === me.lang ? 'checked' : ''}>${v}</label>`).join('')}</div></div>
+    <div class="sky"><div class="nav"><b>WEFIT</b><div class="langs" role="radiogroup" aria-label="${t('voice_l')}"><span class="small" aria-hidden="true">${t('voice_s')}</span>${Object.entries(LANGS).map(([k, v]) => `<label lang="${k}"><input type="radio" name="lang" value="${k}" ${k === me.lang ? 'checked' : ''}>${v}</label>`).join('')}</div></div>
       <p class="lead" lang="${me.lang}" id="w1">${a}</p></div>
     <canvas id="hrope" aria-hidden="true"></canvas>
     <div class="ground"><div class="hero stack tight"><p class="shout" lang="${me.lang}" id="w2">${b}</p>${ui() === 'en' ? `<p class="small sense">${SENSE[me.lang]}</p>` : ''}<p class="tag">${t('tag')}</p><p class="free-l">${t('free')}</p><div class="phone" id="phone" hidden></div></div>
@@ -106,7 +106,7 @@ function safety() {
   screen(`${mast(t('safe_h'))}<div class="page"><ul class="plain">${t('safe_l').map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
     <div class="stack" id="ans"><button class="btn wide" id="yes">${t('safe_yes')}</button><button class="btn wide" id="no">${t('safe_no')}</button></div>
     <p class="small soft">${t('safe_keep')} ${t('note')}</p></div>`, NAVY); drawMast();
-  $('#yes').onclick = () => { me.okOn = null; keep(); $('#ans').innerHTML = `<p class="err" role="alert">${t('safe_stop')}</p><button class="btn wide" data-go="demo">${t('demo')}</button><button class="btn wide" id="doc">${t('doctor')}</button><p class="small">${t('doctor_s')}</p>`; $('#doc').onclick = () => moves(true); };
+  $('#yes').onclick = () => { me.okOn = null; keep(); $('#ans').innerHTML = `<p class="err" role="alert" tabindex="-1">${t('safe_stop')}</p><button class="btn wide" data-go="demo">${t('demo')}</button><button class="btn wide" id="doc">${t('doctor')}</button><p class="small">${t('doctor_s')}</p>`; $('#doc').onclick = () => moves(true); $('#ans .err').focus(); };
   $('#no').onclick = () => moves(false);
 }
 /** How much they move, and whether they lose their balance. With a doctor's word only the balance is left to ask, and everything stays light. */
