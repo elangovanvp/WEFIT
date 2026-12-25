@@ -151,8 +151,8 @@ export class SilenceGuard {
 // "हाँफ" (panting) is not "हाँ" (yes) and "कमर" (lower back) is not "कम" (less). A star allows any ending.
 // The first list that fits wins, so the order is the rule: "not easy" comes before "easy", "too much" before "more".
 const WISH = [
-  ['rest', ['आराम', 'साँस*', 'सांस*', 'हाँफ*', 'हांफ*', 'अभी नहीं', 'रुक*', 'समय', 'टाइम', 'मिनट', 'ஓய்வு*', 'மூச்சு*', 'நேரம்', 'நிமிட*', 'rest', 'breath*', 'not yet', 'minute*', 'panting', 'more time']],
-  ['cant', ['नहीं होगा', 'नहीं होता', 'नहीं हो रह*', 'नहीं हो पा*', 'नहीं कर पा*', 'नहीं कर सक*', 'और नहीं', 'अब नहीं', 'रहने दो', 'छोड़ो', 'नहीं चाहिए', 'முடியல*', 'முடியாது', 'முடியவில்ல*', 'வேண்டா*', "can't", 'cannot', 'no more', 'enough', "don't want"]],
+  ['rest', ['आराम', 'पानी*', 'प्यास*', 'தண்ணி*', 'தண்ணீர்*', 'தாகம்*', 'water', 'thirsty', 'साँस*', 'सांस*', 'हाँफ*', 'हांफ*', 'अभी नहीं', 'रुक*', 'समय', 'टाइम', 'मिनट', 'ஓய்வு*', 'மூச்சு*', 'நேரம்', 'நிமிட*', 'rest', 'breath*', 'not yet', 'minute*', 'panting', 'more time']],
+  ['cant', ['नहीं होगा', 'अजीब*', 'ஏதோ மாதிரி*', 'ஒரு மாதிரி*', 'ஒருமாதிரி*', 'feel strange', 'feel odd', 'feel weird', 'feels odd', 'feel funny', 'नहीं होता', 'नहीं हो रह*', 'नहीं हो पा*', 'नहीं कर पा*', 'नहीं कर सक*', 'और नहीं', 'अब नहीं', 'रहने दो', 'छोड़ो', 'नहीं चाहिए', 'முடியல*', 'முடியாது', 'முடியவில்ல*', 'வேண்டா*', "can't", 'cannot', 'no more', 'enough', "don't want"]],
   ['less', ['आसान नहीं', 'आसान कर*', 'कम', 'थक*', 'धीरे', 'मुश्किल', 'भारी', 'ज़्यादा है', 'ज्यादा है', 'ज़्यादा हो*', 'ज्यादा हो*', 'ज़्यादा था', 'ज्यादा था', 'ज़्यादा लग*', 'बहुत ज़्यादा', 'बहुत ज्यादा', 'குறை*', 'கஷ்ட*', 'மெதுவா*', 'சோர்*', 'அதிகம்', 'அதிகமா*', 'not easy', 'less', 'easier', 'tired', 'slower', 'too much', 'too hard', 'was hard']],
   ['more', ['आसान है', 'आसान था', 'आसान लग*', 'बहुत आसान', 'சுலபம்', 'சுலபமா*', 'எளிதா*', 'too easy', 'very easy', 'was easy']],
   ['less', ['आसान']],
@@ -164,17 +164,19 @@ const WISH = [
 ];
 const END = ['ख़त्म', 'खत्म', 'बस', 'முடி', 'முடிக்க*', 'முடித்து*', 'முடிச்சு*', 'finish', 'end', 'done', 'quit']; // the words on the "finish" button, said aloud
 // Small words that change nothing. Anything else in a sentence is a word we did not understand.
-const SMALL = 'मैं मुझे मेरा मेरी मेरे हम है हैं हूँ हूं हो था थी जी अब अभी सब थोड़ा थोड़ी थोड़े सा सी एक दो करो करें कर करते दे दो दीजिए चाहिए रहा रही गया गई बहुत यह ये वो तो भी यार भाई मुझसे लिए लगा लगी लग बिलकुल बिल्कुल फिर से आगे अच्छा नाम ऐसा नंबर set सेट என் எனக்கு நான் இது அது கொஞ்சம் ரொம்ப வேணும் வேண்டும் கொடு கொடுங்க ஒரு இப்போ இப்போது இருக்கேன் இருக்கிறேன் இருக்கு எல்லாம் தான் வாங்க பண்ணு செய் i am im i\'m it is a an the me my let us let\'s go give please bit little now so that was this all'.split(' ').map(tidy);
+const SMALL = 'मैं मुझे मेरा मेरी मेरे हम है हैं हूँ हूं हो था थी जी अब अभी सब थोड़ा थोड़ी थोड़े सा सी एक दो करो करें कर करते दे दो दीजिए चाहिए रहा रही गया गई बहुत यह ये वो तो भी यार भाई मुझसे लिए लगा लगी लग बिलकुल बिल्कुल फिर से आगे अच्छा पी लूँ लूं लेता लेती पीना ज़रा नाम ऐसा नंबर set सेट என் எனக்கு நான் இது அது கொஞ்சம் ரொம்ப வேணும் வேண்டும் கொடு கொடுங்க ஒரு இப்போ இப்போது இருக்கேன் இருக்கிறேன் இருக்கு இருந்தது இருந்துச்சு இனி இனிமேல் குடிக்கிறேன் குடிக்கணும் குடிக்க குடிச்சுக்கிறேன் எல்லாம் தான் வாங்க பண்ணு செய் i am im i\'m it is a an the me my let us let\'s go give please bit little now so that was this all'.split(' ').map(tidy);
 const hits = (list, said, words) => list.filter((x) => { const w = tidy(x); return x.endsWith('*') ? (w.includes(' ') ? ` ${said}`.includes(` ${w}`) : words.some((y) => y.startsWith(w))) : w.includes(' ') ? ` ${said} `.includes(` ${w} `) : words.includes(w); });
 
 /**
- * 'pain', 'stop', 'cant', 'rest', 'less', 'why', 'no', 'more', 'go', 'yes' or null. The careful meaning always wins.
+ * 'pain', 'stop', 'cant', 'rest', 'less', 'why', 'no', 'more', 'go', 'yes', 'fine' ("no pain") or null. The careful meaning always wins.
  * "More" and "yes" lead to more work, so they count only when we understood the whole sentence.
  */
 export function wish(text) {
   const said = tidy(text), words = said.split(' ').filter(Boolean), read = readWords(text, '');
   if (NOT_YET.some((w) => said.includes(tidy(w)))) return read === 'pain' ? 'pain' : 'rest';
   if (read === 'pain' || read === 'stop') return read;
+  const left = tidy(said.replace(NO_PAIN, ' '));
+  if (left !== said) return (left && wish(left)) || (strange(left) ? null : 'fine'); // "no pain" is good news, not a "no"
   const kind = WISH.find(([, list]) => hits(list, said, words).length)?.[0] ?? (hits(END, said, words).length ? 'stop' : null);
   return ['more', 'go', 'yes'].includes(kind) && strange(text) ? null : kind;
 }
@@ -186,9 +188,9 @@ export function wish(text) {
  * hurt: the page for pain. finish, rest, continue: the buttons on the page. heard: nothing more to do, it waits.
  */
 export const ANSWERS = {
-  ask: { yes: 'continue', go: 'continue', more: 'continue', rest: 'rest', less: 'rest', why: null, no: 'hurt', cant: 'finish', stop: 'finish', pain: 'hurt' },
-  stop: { yes: 'heard', go: 'continue', more: 'continue', rest: 'rest', less: 'rest', why: null, no: 'finish', cant: 'finish', stop: 'finish', pain: 'hurt' },
-  spent: { yes: 'finish', go: 'continue', more: 'continue', rest: 'rest', less: 'finish', why: null, no: 'rest', cant: 'finish', stop: 'finish', pain: 'hurt' },
+  ask: { yes: 'continue', fine: 'continue', go: 'continue', more: 'continue', rest: 'rest', less: 'rest', why: null, no: 'hurt', cant: 'finish', stop: 'finish', pain: 'hurt' },
+  stop: { yes: 'heard', fine: 'heard', go: 'continue', more: 'continue', rest: 'rest', less: 'rest', why: null, no: 'finish', cant: 'finish', stop: 'finish', pain: 'hurt' },
+  spent: { yes: 'finish', fine: null, go: 'continue', more: 'continue', rest: 'rest', less: 'finish', why: null, no: 'rest', cant: 'finish', stop: 'finish', pain: 'hurt' },
 };
 /** Two readings of one sentence, ours and Prism's: the more careful one counts. */
 const CARE = ['hurt', 'finish', 'rest', 'heard', 'continue'];
@@ -197,7 +199,7 @@ export function reply(question, ...kinds) {
   return CARE.find((x) => means.includes(x)) ?? null;
 }
 /** The same for something said while resting. The caller has just asked "is your breath back?", so "no" asks for more rest. */
-const REST_CARE = ['pain', 'stop', 'cant', 'rest', 'no', 'less', 'why', 'more', 'go', 'yes'];
+const REST_CARE = ['pain', 'stop', 'cant', 'rest', 'no', 'less', 'why', 'more', 'go', 'yes', 'fine'];
 export const careful = (...kinds) => REST_CARE.find((x) => kinds.includes(x)) ?? null;
 /** Words Prism may answer with, as our own kinds. */
 export const FROM_PRISM = { pain: 'pain', stop: 'stop', tired: 'less', slower: 'less', question: 'why' };
@@ -219,6 +221,6 @@ export function heavy(text) { const said = ` ${bare(text ?? '')} `; return HEAVY
 
 /** How many words of a sentence we do not know. Then someone else should read it too. */
 export function strange(text) {
-  const said = tidy(text), all = [...WISH.flatMap(([, list]) => list), ...END];
+  const said = tidy(NOT_YET.map(tidy).reduce((s, w) => s.replace(new RegExp(`${w}[^ ]*`), ' '), tidy(text).replace(NO_PAIN, ' '))), all = [...WISH.flatMap(([, list]) => list), ...END];
   return said.split(' ').filter((w) => w && !SMALL.includes(w) && !hits(all, w, [w]).length && !hits(all.filter((x) => x.includes(' ')), said, [w]).some((x) => tidy(x).split(' ').includes(w))).length;
 }

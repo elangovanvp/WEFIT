@@ -24,7 +24,7 @@ h1, h2, h3 { line-height: 1.2; text-wrap: balance; }
 h1 { font-size: clamp(1.625rem, 8vw, 2rem); } h2 { font-size: 1.375rem; } h3 { font-size: 1.0625rem; }
 h1:focus, h2:focus { outline: none; }
 :lang(hi), :lang(ta) { line-height: 1.45; }
-h1:lang(ta) { font-size: clamp(1.3125rem, 6.2vw, 1.75rem); }
+h1:lang(ta) { font-size: min(clamp(1.3125rem, 6.2vw, 1.75rem), 8vw); } h2:lang(ta) { font-size: min(1.375rem, 7.6vw); }
 h1:lang(hi), h1:lang(ta), h2:lang(hi), h2:lang(ta) { line-height: 1.35; }
 .small { font-size: .9375rem; } .soft { color: var(--soft); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -57,7 +57,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--ink); }
 .page { max-width: 36rem; margin: 0 auto; padding: max(var(--s4), env(safe-area-inset-top)) var(--side) max(var(--s7), env(safe-area-inset-bottom)); display: grid; gap: var(--s6); }
 .page > * { min-width: 0; }
 .mast { background: var(--call); color: var(--paper); padding: max(var(--s2), env(safe-area-inset-top)) 0 0; } .mast > div { max-width: 36rem; margin: 0 auto; padding: 0 var(--side); }
-.mast h1 { font-size: clamp(2.25rem, 11vw, 4rem); font-stretch: 82%; line-height: 1.12; padding: var(--s1) 0 var(--s5); text-wrap: balance; overflow-wrap: break-word; } .mast h1:lang(hi) { line-height: 1.3; } .mast h1:lang(ta) { font-size: clamp(1.75rem, 7.6vw, 3rem); line-height: 1.35; } .mast .link { color: inherit; min-height: 48px; } .mast :focus-visible { outline-color: var(--paper); }
+.mast h1 { font-size: clamp(2.25rem, 11vw, 4rem); font-stretch: 82%; line-height: 1.12; padding: var(--s1) 0 var(--s5); text-wrap: balance; overflow-wrap: break-word; } .mast h1:lang(hi) { line-height: 1.3; } .mast h1:lang(ta) { font-size: min(clamp(1.75rem, 7.6vw, 3rem), 9.5vw); line-height: 1.35; } .mast .link { color: inherit; min-height: 48px; } .mast :focus-visible { outline-color: var(--paper); }
 .mast canvas { display: block; width: 100%; height: 60px; margin-bottom: -30px; position: relative; } .mast + .page { padding-top: var(--s7); }
 .nav { display: flex; justify-content: space-between; align-items: center; min-height: 48px; }
 ul.plain, ol.plain { padding-left: 1.2em; display: grid; gap: var(--s2); }
@@ -159,6 +159,9 @@ ul.plain, ol.plain { padding-left: 1.2em; display: grid; gap: var(--s2); }
 .after { --bar: var(--paper); background: var(--you); min-height: 100svh; }
 summary { cursor: pointer; min-height: 32px; } summary b { display: inline !important; } details p { padding: var(--s1) 0 var(--s2); }
 .label-art { width: 100%; max-width: 27rem; height: auto; display: block; margin: 0 auto; }
+.says { display: flex; flex-wrap: wrap; gap: var(--s2); } .says .btn { display: grid; padding: var(--s2) var(--s4); text-align: left; justify-items: start; } .says small { font-size: .875rem; font-weight: 500; }
+#sayf { align-items: flex-end; flex-wrap: nowrap; } #sayf label { flex: 1; min-width: 0; }
+.means { display: grid; border-top: 2.5px solid var(--ink); margin: var(--s2) 0; } .means div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 0 var(--s4); padding: var(--s3) 0; border-bottom: 1.5px solid var(--ink); } .means dd { margin: 0; font-weight: 700; }
 .log { list-style: none; padding: 0; display: grid; gap: var(--s4); } .log b { display: block; } .log summary { min-height: 44px; display: flex; align-items: center; gap: var(--s2); }
 .chart { width: 100%; height: auto; display: block; overflow: visible; } .chart text { font: 500 13px var(--font); fill: var(--ink); }
 .labels { display: grid; gap: var(--s6); }

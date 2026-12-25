@@ -32,7 +32,7 @@ export function summary(s, { demo, pack, twin, past, active, id }) {
     <section class="stack tight"><h2>${count(s)}</h2><p>${s.reps ? t(s.quiet ? 'by_body' : s.voiceOnly || !s.twoWitnesses ? 'by_voice' : 'by_both') : ''} ${missed.map(([why, k]) => t('missed', { n: k, why: t(`missed_w.${why}`) })).join(' ')}${s.writtenBySaaras ? ` ${t('saaras_n', { a: s.heardBySaaras, b: s.writtenBySaaras, w: `<span lang="${pack.lang}">${pack.answer.text}</span>` })}` : ''}</p>${s.ownMade ? `<p>${t('own_n', { w: `<span lang="${pack.lang}">${esc(s.topic)}</span>`, n: s.ownMade, k: s.ownSaid ?? 0 })}</p>` : ''}</section>
     ${s.ledger.length > 1 ? `<section class="stack"><h2>${t('log_h')}</h2><ol class="log">${s.ledger.filter((e) => e.kind !== 'pace' || e.why === 'asked').map((e) => entry(e, s)).join('')}</ol></section>` : ''}
     ${twin.guesses.length ? `<section class="stack tight">${demo ? `<p><b>${t('demo_day')}</b></p>` : ''}${reportCard(twin.guesses)}</section>` : ''}
-    ${demo ? '<section class="stack tight" id="three" hidden></section>' : ''}
+    ${demo ? '<section class="stack tight" id="three" hidden></section><section class="stack" id="saywhat"></section>' : ''}
     <section class="stack">${demo ? `<p>${t('demo_done')}</p><button class="btn go" data-go="start">${t('try_real')}</button><button class="btn wide" data-go="home">${t('home')}</button>`
       : `${pain ? '' : `<p>${n < 3 && s.reps ? `${t('sore')} ` : ''}${t('again', { day: day(next) })}</p><button class="btn wide" id="cal">${t('remind', { day: day(next) })}</button>`}<button class="btn go" data-go="home">${t('home')}</button>`}</section>
     <p class="small">${t('note')}</p></div></div>`, { color: INK.you });
@@ -40,6 +40,7 @@ export function summary(s, { demo, pack, twin, past, active, id }) {
     const el = $('#three'), rows = Object.entries(BODIES).map(([k, cost]) => [t(`body.${k}`), future(cost)]).sort((a, b) => b[1].at(-1) - a[1].at(-1));
     if (el) { el.innerHTML = `<h3>${t('three_h')}</h3>${threeLines(rows)}<p class="small">${t('three_p')}</p>`; el.hidden = false; }
   }).catch(() => {});
+  if (demo) import('./say.js').then(({ sayPanel }) => { const el = $('#saywhat'); if (el) sayPanel(el, pack); }).catch(() => {});
   if ($('#cal')) $('#cal').onclick = () => download(new Blob([ics(next, Math.max(3, Math.ceil((s.seconds ?? 300) / 60)))], { type: 'text/calendar' }), 'wefit.ics');
   if ($('#art')) verse(s, { pack, n, rec });
 }

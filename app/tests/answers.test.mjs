@@ -43,6 +43,8 @@ test('words after the chant are not swallowed by it', () => {
 });
 test('"no pain" is not pain', () => {
   for (const s of ['दर्द नहीं है', 'வலி இல்லை', 'no pain']) assert.notEqual(readWords(s, ''), 'pain', s);
+  for (const s of ['दर्द नहीं है', 'मुझे कोई दर्द नहीं है', 'வலி இல்லை', 'no pain']) { assert.equal(wish(s), 'fine', s); assert.equal(reply('ask', wish(s)), 'continue', s); assert.equal(reply('spent', wish(s)), null, s); }
+  assert.equal(wish('दर्द नहीं है, और आराम चाहिए'), 'rest'); assert.equal(wish('हाँ ठीक है, दर्द नहीं है'), 'yes'); assert.equal(wish('दर्द नहीं है पर सब घूम रहा'), null);
   for (const s of ['दर्द नहीं जा रहा', 'सीने में दर्द नहीं है']) assert.equal(readWords(s, ''), 'pain', s);
 });
 test('someone who does not want to live is heard, and a joke about dying is not', () => {

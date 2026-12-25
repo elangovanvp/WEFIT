@@ -107,10 +107,18 @@ async function record(name) {
   } catch { say(t('mic_no')); } finally { if ($('#rec')) $('#rec').disabled = false; stream?.getTracks().forEach((x) => x.stop()); ctx.close().catch(() => {}); }
 }
 
+/** Everything you can say, tried out without a workout. */
+export async function say() {
+  page(t('say_link'), '<section class="stack" id="saywhat"></section>');
+  const [{ sayPanel }, pack] = await Promise.all([import('./say.js'), getPack(me.lang)]), el = $('#saywhat');
+  if (el) sayPanel(el, pack);
+}
+
 export function settings() {
   const pick = (name, list, now) => `<div class="pick">${list.map(([k, v]) => `<label ${name === 'ui' ? `lang="${k}"` : ''}><input type="radio" name="${name}" value="${k}" ${String(k) === String(now) ? 'checked' : ''}>${v}</label>`).join('')}</div>`;
   page(t('settings'), `<fieldset><legend>${t('screen')}</legend>${pick('ui', Object.entries(UI), ui())}</fieldset>
     <label class="check"><input type="checkbox" id="asks" ${me.ask !== false ? 'checked' : ''}><span><b>${t('ask_h')}</b><br>${t('ask_s')}</span></label>
+    <button class="btn wide" data-go="say">${t('say_link')}</button>
     <fieldset><legend>${t('goal')}</legend>${pick('goal', [2, 3, 4, 5].map((n) => [n, n]), me.goal)}</fieldset>
     <section class="stack"><h2>${t('priv_h')}</h2><ul class="plain">${t('priv').map((x) => `<li>${esc(x)}</li>`).join('')}</ul></section>
     <section class="stack"><h2>${t('copy_h')}</h2><p>${t('copy_s')}</p><div class="row"><button class="btn" id="copy">${t('copy_save')}</button><button class="btn" id="back">${t('copy_back')}</button><input type="file" id="file" accept=".json,application/json" hidden></div><p id="msg" role="status"></p></section>

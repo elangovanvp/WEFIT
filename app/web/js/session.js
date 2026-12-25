@@ -457,6 +457,7 @@ export class Session {
 
   // ---------- Khamoshi Guard ----------
   async handle(kind) {
+    if (GRAVE.includes(this.pending)) { kind = this.pending; this.pending = null; } // something worse was understood in the same moment
     this.handling = kind; this.halted = true;
     this.halfSet = this.phase === 'work' && this.rep > 0;
     this.sum.stops = [...(this.sum.stops || []), kind];
@@ -500,7 +501,9 @@ export class Session {
     if (this.over || !text) return;
     this.io.show({ saaras: text });
     if (heavy(text)) return this.grave('heavy');
-    const own = wish(text), sure = own === 'pain' || own === 'stop' || (own && !strange(text));
+    const own = wish(text), chant = [this.pack.answer.text, this.pack.refrain.text];
+    if (!own && chant.some((l) => isChant(text, l)) && !leftOver(text, chant)) return; // the chant, just for fun
+    const sure = own === 'pain' || own === 'stop' || (own && !strange(text));
     const also = sure ? null : await this.prism(text, ''); // words we do not know: Prism reads them too, and the careful meaning wins
     if (this.over) return;
     if (also === 'despair') return this.grave('heavy');
@@ -551,9 +554,14 @@ export class Session {
     if (read === 'chant') this.strange = 0;
     if (read !== 'unsure' || (this.phase === 'rests' && kind === 'line' && isChant(w.text, expected))) return;
     const rest = leftOver(w.text, [expected, ...near]) || (isChant(w.text, expected) ? '' : w.text), own = rest && this.phase !== 'rests' ? wish(rest) : null;
-    if ((own === 'cant' || own === 'rest') && !this.handling) return this.interrupt('stop'); // "I can't any more" in the middle of a set
+    if ((own === 'cant' || own === 'rest') && !this.handling) { // "I can't any more" in the middle of a set. It stops first, and thinks then
+      this.interrupt('stop');
+      const worse = strange(rest) ? await this.prism(w.text, expected) : null;
+      if (worse === 'pain' || worse === 'despair') { this.takeBack(a); this.grave(worse === 'pain' ? 'pain' : 'heavy'); }
+      return;
+    }
     if (kind === 'aside' && !own && (this.asides = (this.asides ?? 0) + 1) > 6) return; // a television may talk for the whole workout
-    const m = own === 'less' && !strange(rest) ? own : await this.prism(w.text, expected);
+    const m = ['less', 'more', 'yes', 'go', 'fine', 'why'].includes(own) && !strange(rest) ? own : await this.prism(w.text, expected); // plain words need nobody else
     if (this.over) return;
     if (m === undefined && own !== 'less') { // other words again and again, and nobody to ask what they mean
       if (kind !== 'aside' && (this.strange = (this.strange ?? 0) + 1) >= 3) { this.strange = 0; this.interrupt('ask'); }

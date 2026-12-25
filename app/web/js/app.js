@@ -37,7 +37,7 @@ const page = (name) => async () => {
   const my = turn;
   try { const p = await import('./pages.js'); if (my !== turn) return; const end = p[name](); tidy = typeof end === 'function' ? end : null; } catch (e) { console.error(e); if (my === turn) go('home', { error: t('pack_no'), back: true }); }
 };
-const routes = { home, start: () => begin({}), demo: () => begin({ demo: true }), rope: page('rope'), breath: page('breath'), crew: page('crew'), settings: page('settings') };
+const routes = { home, start: () => begin({}), demo: () => begin({ demo: true }), rope: page('rope'), breath: page('breath'), crew: page('crew'), say: page('say'), settings: page('settings') };
 /** Opens a screen. The phone's own back button works too, and it never throws a workout away. */
 export function go(name, { back = false, error = '' } = {}) {
   tidy?.(); tidy = null; app.onchange = null; turn++;
@@ -143,6 +143,6 @@ async function begin({ demo = false }) {
 
 const left = draft.take(); // a workout that was cut off: the page was closed or the phone died
 if (left?.rec && !me.sessions.some((x) => x.id === left.rec.id)) { me.sessions.push(left.rec); Object.assign(me, { twin: left.twin, usual: left.usual }); keep(); }
-go(['rope', 'breath', 'crew', 'settings'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home', { back: true });
+go(['rope', 'breath', 'crew', 'say', 'settings'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home', { back: true });
 if ('serviceWorker' in navigator && !url.has('act')) navigator.serviceWorker.register('sw.js').catch(() => {});
 setTimeout(() => { import('./workout.js').catch(() => {}); import('./pages.js').catch(() => {}); }, 1200); // ready before the first tap, without slowing the home page
