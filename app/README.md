@@ -27,7 +27,7 @@ Someone who works out alone at home, thinks in Hindi or Tamil, and quits because
 
 At the end you get a **matchbox label**: one knot and one sun ray for each counted rep, a loose strand where voice or body was missing, and two lines of verse about today.
 
-Before each new move there is one short page: a moving figure, three safety tips and the start button. There is also a **quiet mode**. It counts movement alone and never opens the microphone.
+Before the first workout there are health questions. Someone who sometimes loses their balance starts sitting down. Before each new move there is one short page: a moving figure, three safety tips and the start button. There is also a **quiet mode**. It counts movement alone and never opens the microphone.
 
 **Try any sentence without moving.** At the end of the demo, and in Settings under "What can I say?", you can tap or type a sentence and see what a workout would do with it: during a set, while resting, and after each of the two questions it asks. It is the same code, not a copy of the answers.
 
@@ -148,7 +148,7 @@ Saaras ───── server/main.py ─ guard.js   what did you say? ───
 - For your two lines of verse, the server gets the move, which workout it is, whether it got hard, what you wanted to beat and the longest line you answered, and sends them to Sarvam 105B. No name and no numbers of reps or breath.
 - What you want to beat today goes to Sarvam to write your lines. The server forgets the lines as soon as your phone has their sound, or after ten minutes. You can switch the question off in Settings.
 - Words that the phone cannot sort go to Sarvam Prism, as text.
-- If you said "no" to all health questions, your phone remembers the date. If you asked for a gentle start, it remembers that too. Neither is sent.
+- If you said "no" to all health questions, your phone remembers the date. It also remembers whether you asked for a gentle start, and whether you sometimes lose your balance. None of this is sent.
 - Crew clips leave the phone only if you send one yourself.
 - It never scores how loud you are. A soft voice works.
 

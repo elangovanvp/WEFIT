@@ -100,8 +100,11 @@ function safety() {
   $('#yes').onclick = () => { me.okOn = null; keep(); $('#ans').innerHTML = `<p class="err" role="alert">${t('safe_stop')}</p><button class="btn wide" data-go="demo">${t('demo')}</button><button class="btn wide" id="doc">${t('doctor')}</button><p class="small">${t('doctor_s')}</p>`; $('#doc').onclick = () => { Object.assign(me, { okOn: dayOf(), okAt: Date.now(), gentle: true, active: 'low' }); if (me.move === 'squat') me.move = 'chair'; keep(); begin({}); }; };
   $('#no').onclick = () => {
     screen(`${mast(t('act_h'))}<div class="page"><p>${t('act_s')}</p>
+      <label class="check"><input type="checkbox" id="sway" ${me.sway ? 'checked' : ''}><span>${t('sway')}</span></label>
       <div class="stack">${['low', 'some', 'high'].map((k) => `<button class="btn wide" data-act="${k}">${t(`act.${k}`)}</button>`).join('')}</div><p>${t('mic_why')}</p></div>`, NAVY); drawMast();
-    for (const x of app.querySelectorAll('[data-act]')) x.onclick = () => { Object.assign(me, { okOn: dayOf(), okAt: Date.now(), gentle: false, active: x.dataset.act }); if (me.active === 'low' && me.move === 'squat' && !me.sessions.length) me.move = 'chair'; keep(); begin({}); };
+    for (const x of app.querySelectorAll('[data-act]')) x.onclick = () => { Object.assign(me, { okOn: dayOf(), okAt: Date.now(), gentle: false, active: x.dataset.act }); if (me.active === 'low' && me.move === 'squat' && !me.sessions.length) me.move = 'chair';
+      const sway = $('#sway').checked; if (sway && !me.sway) Object.assign(me, { move: 'seated', taught: [] }); // sitting comes first, and every other move is explained again
+      me.sway = sway; keep(); begin({}); };
   };
 }
 
@@ -109,7 +112,8 @@ function safety() {
 function teach() {
   screen(`${mast(t('teach_h'))}<div class="page">
     <div class="teach"><span class="fig" id="show"></span><ol class="plain">${t(`teach.${me.move}${me.move === 'seated' && !canFeel() ? '_v' : ''}`).map((x) => `<li>${esc(x)}</li>`).join('')}</ol></div>
-    ${me.active === 'low' && me.move === 'chair' && !me.sessions.length ? `<p class="small">${t('teach_low')}</p>` : ''}
+    ${me.sway ? `<p class="lead">${t(me.move === 'seated' ? 'sway_sit' : 'sway_up')}</p>` : ''}
+    ${me.active === 'low' && me.move === 'chair' && !me.sway && !me.sessions.length ? `<p class="small">${t('teach_low')}</p>` : ''}
     <div class="stack"><button class="btn go" id="ready">${t('teach_go')}</button>${me.quiet || !canFeel() ? '' : `<button class="btn wide" id="hush">${t('no_mic')}</button><p class="small">${t('no_mic_s')}</p>`}</div></div>`, NAVY); drawMast();
   const f = new Figure($('#show'), me.move), on = (quiet) => { me.taught = [...me.taught, me.move]; me.quiet = quiet; keep(); begin({}); };
   f.play(calm()); tidy = () => f.stop();
