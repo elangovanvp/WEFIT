@@ -46,11 +46,12 @@ export async function planPanel(el, { days, first, cue, kept = {}, size, minutes
   el.innerHTML = `<h2>${t('plan_h')}</h2>
     <p id="pl-d">${t('plan_day')}</p><div class="says" role="group" aria-labelledby="pl-d">${days.map((n) => pick('day', date(n), show(date(n)))).join('')}</div>
     <p id="pl-c">${t('plan_cue')}</p><div class="says" role="group" aria-labelledby="pl-c">${Object.keys(CUES).map((k) => pick('cue', k, cap(t(`moment.${k}`)), kept[k]?.[1] ? t('plan_kept', { a: kept[k][0], b: kept[k][1] }) : '')).join('')}</div>
-    <p class="lead" id="planned" role="status"></p><button class="btn wide" id="cal"></button><p class="small">${t('plan_p')}</p>`;
+    <p class="lead" id="planned" role="status"></p><p class="small" id="plwhy"></p><button class="btn wide" id="cal"></button><p class="small">${t('plan_p')}</p>`;
   const paint = () => {
     for (const b of el.querySelectorAll('[data-day], [data-cue]')) b.setAttribute('aria-pressed', b.dataset.day === plan.day || b.dataset.cue === plan.cue);
     const s = size(plan.day), at = timeOf(plan, ended);
     $('#planned').textContent = t('plan_ok', { day: show(plan.day), cue: t(`moment.${plan.cue}`), ...s });
+    $('#plwhy').textContent = t(`open.${s.why}`);
     $('#cal').textContent = t('remind', { day: show(plan.day), time: at.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) });
     save(plan);
   };

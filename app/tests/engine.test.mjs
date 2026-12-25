@@ -104,6 +104,8 @@ test('standing still, or shaking the phone, is not a rep', () => {
 });
 
 test('Do Gawah: a rep needs voice and movement together', () => {
+  assert.equal(judgeRep({ voiceAt: 1000, riseAt: 2050, hasMotion: true }).counted, true);
+  for (const gap of [1200, 2000, 3000]) assert.equal(judgeRep({ voiceAt: 1000 + gap, riseAt: 1000, hasMotion: true }).why, 'apart', `${gap} ms apart`);
   const j = (o) => judgeRep({ hasMotion: true, voiceAt: null, riseAt: null, ...o });
   assert.equal(j({ voiceAt: 1000, riseAt: 900 }).counted, true);
   assert.deepEqual(j({ voiceAt: 1000 }), { counted: false, why: 'no-move' });

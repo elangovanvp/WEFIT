@@ -199,7 +199,7 @@ export class Stage {
     this.$('#me').hidden = !on; this.$('.stage').classList.toggle('with-me', on);
     const warm = phase.startsWith('warm');
     if (warm !== !!this.marching) { // marching on the spot feels like nothing to the sensor, so here it always shows the way
-      this.marching = warm; cancelAnimationFrame(this.raf); if (this.move !== 'seated') this.figure = new Figure(this.$('#me'), warm ? 'march' : this.move); this.pose(0);
+      this.marching = warm; cancelAnimationFrame(this.raf); if (this.move !== 'seated' && !this.session()?.sit) this.figure = new Figure(this.$('#me'), warm ? 'march' : this.move); this.pose(0);
       const step = (now) => { this.pose((1 - Math.cos(now / 175)) / 2); this.raf = requestAnimationFrame(step); };
       if (warm) this.calm ? this.pose(0.8) : (this.raf = requestAnimationFrame(step));
     }
@@ -254,10 +254,10 @@ export class Stage {
     if (p.share == null) { this.$('#marks').hidden = true; this.rope.breath(null); } else this.rope.breath({ now: p.share, over: true });
     const words = v ? t(v.hit ? 'r_in' : v.side === 'over' ? 'r_over' : 'r_under', { a: pct(v.lo), b: pct(v.hi) }) : '';
     this.$('.topbar').hidden = true;
-    this.free(this.up, p.share == null ? '' : `<p class="big">${t(`band.${p.band}`)}</p><p class="lead">${t('of_rest', { p: `<span class="num">${pct(p.share)}</span>` })}</p>`);
-    const f = this.free(this.down, `<p class="next huge"><span>${t(p.last ? 'next_time' : 'next')}</span> ${this.change(c)}</p>${words ? `<p class="lead">${words}</p>` : ''}${this.because(c, p.band)}`);
+    this.free(this.up, p.share == null ? (this.quiet ? '' : `<p class="lead">${t('w.unheard')}</p>`) : `<p class="big">${t(`band.${p.band}`)}</p><p class="lead">${t('of_rest', { p: `<span class="num">${pct(p.share)}</span>` })}</p>`);
+    const f = this.free(this.down, `<p class="next huge"><span>${t(p.last ? (this.quiet ? 'next_time' : 'allows') : 'next')}</span> ${this.change(c)}</p>${words ? `<p class="lead">${words}</p>` : ''}${this.because(c, p.band)}`);
     for (const x of [...f.querySelectorAll('.extra')].reverse()) if (f.scrollHeight > f.clientHeight + 2) x.remove(); // on a small screen the number and the guess come first
-    this.announce(`${p.share == null ? '' : `${t(`band.${p.band}`)}, ${t('of_rest', { p: pct(p.share) })}`}. ${words} ${t(p.last ? 'next_time' : 'next')}: ${c.to}`);
+    this.announce(`${p.share == null ? '' : `${t(`band.${p.band}`)}, ${t('of_rest', { p: pct(p.share) })}`}. ${words} ${t(p.last ? (this.quiet ? 'next_time' : 'allows') : 'next')}: ${c.to}`);
   }
   /** One line when the number would surprise you: the simple rule disagrees, or an easy set changes nothing. */
   because(c, band) {
@@ -279,7 +279,7 @@ export class Stage {
         const g = twin.guess({ ms: Math.max(0, now() - (se.lastRep ?? now())) });
         const until = se.restUntil > from ? se.restUntil : null, left = until && Math.ceil((until - now()) / 5000) * 5; // a whole line follows, so this is honest: about
         this.text('#back', !until ? '' : left > 0 ? t('rest_left', { s: left }) : t('rest_line'));
-        this.text('#est', p.broke ? '' : t('rest_back', { n: Math.round(Math.min(1, g.share) * 100) })); // your broken line knows better than the guess
+        this.text('#est', p.broke || se.blind ? '' : t('rest_back', { n: Math.round(Math.min(1, g.share) * 100) })); // your broken line knows better than the guess
         this.rope.scene({ sag: 0.015 + 0.09 * Math.max(0, 1 - g.share) });
       } else { this.text('#back', `${Math.max(0, Math.round((now() - from) / 1000))}\u00A0s`); }
     };
@@ -290,7 +290,7 @@ export class Stage {
     const c = this.session()?.choice, quiet = this.quiet;
     if (this.state.phase !== 'rest') return;
     this.free(this.down, `${c ? `<p class="next"><span>${t('next')}</span> ${this.change(c)}</p>
-      <div class="row"><button class="btn" id="why">${t('ask_why', { n: c.to })}</button><button class="btn" id="less" ${c.feel === 'less' ? 'aria-pressed="true"' : ''}>${t('less')}</button><button class="btn" id="more" ${c.feel === 'more' ? 'aria-pressed="true"' : ''}>${t('more')}</button>${quiet ? '' : `<button class="btn" id="longer">${t('longer')}</button>`}</div>` : ''}
+      <div class="row"><button class="btn" id="why">${t('ask_why', { n: c.to })}</button><button class="btn" id="less" ${c.feel === 'less' ? 'aria-pressed="true"' : ''}>${t('less')}</button><button class="btn" id="more" ${c.feel === 'more' ? 'aria-pressed="true"' : ''}>${t('more')}</button><button class="btn" id="longer">${t('longer')}</button></div>` : ''}
       <p class="lead" id="ask" hidden></p><p class="rule">${t(quiet ? 'rest_quiet' : broke ? 'rest_broke' : 'rest_rule')}</p>${quiet ? `<button class="btn fill" id="go">${t('ready')}</button>` : ''}`);
     this.asks(this.asked ?? '');
     if (this.$('#longer')) this.$('#longer').onclick = () => { this.session()?.moreRest?.(); this.$('#longer').disabled = true; this.announce(t('longer_ok')); };
@@ -312,7 +312,7 @@ export class Stage {
   why() {
     const e = this.session()?.explain();
     if (!e) return;
-    const s = this.session(), b = s.sum.breaths.at(-1);
+    const s = this.session(), b = s.sum.breaths.find((x) => x.set === e.set);
     s.read(true); // the rest waits while you read
     const side = e.to < e.rule ? 'hard' : 'good'; // fewer than the rule: because more could get too hard. More: because fewer would be too easy
     const all = reasons(e, b), key = (e.quiet ? all : [all[0], e.today && b ? all[3] : all[b ? 2 : 0], e.flip && all[(b ? 3 : 1) + (e.today ? 1 : 0)]]).filter(Boolean), short = [...new Set(key)], more = all.filter((x) => !short.includes(x));
@@ -332,17 +332,18 @@ export class Stage {
   // ---------- are you okay? ----------
   /** Red for pain and for silence. A tap on Stop and heavy words get the calm colour. */
   alarm(kind) { this.scene('alert', kind === 'heavy' || kind === 'stop' ? { top: INK.rest, low: INK.rest } : {}); }
-  choose(kind, ms, wait) {
+  choose(kind, ms, wait, words = null) {
     return new Promise((done) => {
       const pain = kind === 'pain', spent = kind === 'spent', grave = kind === 'heavy';
       this.alarm(kind);
       const head = t(grave ? 'cue.heavy' : pain ? 'cue.pain' : spent ? 'cue.spent' : kind === 'stop' ? 'paused' : 'cue.ask');
       const f = this.free(this.down, `<h2 class="big" tabindex="-1">${head}</h2><p>${pain ? t('pain_p') : grave ? t('heavy_p') : spent ? t('spent_p') : this.session()?.io.canHear?.() ? t('say_too') : t('tap_too')}</p>
-        <div class="stack">${pain ? `<a class="btn fill" href="tel:112">${t('call_112')}</a>` : grave ? `<a class="btn fill" href="tel:14416">${t('call_14416')}</a>` : `${spent ? '' : `<button class="btn fill" id="ok">${t('im_ok')}</button><button class="btn" id="hold">${t('rest_first')}</button>`}`}<button class="btn${spent ? ' fill' : ''}" id="end">${t('finish')}</button>${pain || grave ? '' : `${spent ? `<button class="btn" id="ok">${t('im_ok')}</button>` : ''}<button class="btn" id="hurts">${t('hurts')}</button>`}</div>${ms ? `<p class="small">${t('auto')}</p>` : ''}`);
+        <div class="stack">${pain ? `<a class="btn fill" href="tel:112">${t('call_112')}</a>` : grave ? `<a class="btn fill" href="tel:14416">${t('call_14416')}</a>` : `${spent ? '' : `<button class="btn fill" id="ok">${t('im_ok')}</button><button class="btn" id="hold">${t('rest_first')}</button>`}`}<button class="btn${spent ? ' fill' : ''}" id="end">${t('finish')}</button>${pain || grave ? '' : `${spent ? `<button class="btn" id="ok">${t('im_ok')}</button>` : ''}<button class="btn" id="hurts">${t('hurts')}</button>`}</div>${ms ? `<p class="small">${t('auto')}</p>` : ''}${words ? `<p class="small">${t('heard_as', { x: esc(words.slice(0, 80)) })}</p><button class="btn" id="wrong">${t('misheard')}</button>` : ''}`);
       this.text('#alarm', `${head}. ${pain ? t('pain_p') : grave ? t('heavy_p') : ''}`);
       if (this.$('#ok')) this.$('#ok').onclick = () => done('continue');
       if (this.$('#hold')) this.$('#hold').onclick = () => done('rest');
       if (this.$('#hurts')) this.$('#hurts').onclick = () => done('hurt');
+      if (this.$('#wrong')) this.$('#wrong').onclick = () => done('misheard');
       this.$('#end').onclick = () => done('finish');
       f.querySelector('h2').focus();
       if (ms) wait(ms).then(() => done(null));

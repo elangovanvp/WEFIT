@@ -6,7 +6,7 @@ import { INK } from './rope.js';
 import { drawLabel } from './label.js';
 import { reasons } from './stage.js';
 import { reportCard } from './charts.js';
-import { opening } from './why.js';
+import { opening, seeDoctor } from './why.js';
 import { bestCue, planPanel, settle } from './plan.js';
 import { keep, me } from './app.js';
 
@@ -29,7 +29,7 @@ export function summary(s, { demo, pack, twin, past, active, id }) {
   }
   screen(`<div class="after"><div class="page">
     <h1>${t(`ended.${s.ended}`)}</h1>
-    ${pain ? `<p>${t('pain_p')}</p><a class="btn fill" href="tel:112">${t('call_112')}</a>` : ''}
+    ${pain ? `<p>${t('pain_p')}</p><a class="btn fill" href="tel:112">${t('call_112')}</a>` : ''}${!demo && seeDoctor(me.sessions) ? `<p class="lead">${t(`open.${seeDoctor(me.sessions)}`)}</p>` : ''}
     ${s.reps && !pain ? `<section class="stack"><canvas class="label-art" id="art" role="img"></canvas><p class="small" id="by" role="status">${t('writing')}</p>
       <div class="row"><button class="btn fill" id="share">${t('share')}</button><button class="btn" id="save">${t('save_img')}</button></div></section>` : ''}
     <section class="stack tight"><h2>${count(s)}</h2><p>${s.reps ? t(s.quiet ? 'by_body' : s.voiceOnly || !s.twoWitnesses ? 'by_voice' : 'by_both') : ''} ${missed.map(([why, k]) => t('missed', { n: k, why: t(`missed_w.${why}`) })).join(' ')}${s.writtenBySaaras ? ` ${t('saaras_n', { a: s.heardBySaaras, b: s.writtenBySaaras, w: `<span lang="${pack.lang}">${pack.answer.text}</span>` })}` : ''}</p>${s.ownMade ? `<p>${t('own_n', { w: `<span lang="${pack.lang}">${esc(s.topic)}</span>`, n: s.ownMade, k: s.ownSaid ?? 0 })}</p>` : ''}${!demo && !pain && n < 3 && s.reps ? `<p>${t('sore')}</p>` : ''}</section>
@@ -48,7 +48,7 @@ export function summary(s, { demo, pack, twin, past, active, id }) {
   if (demo) import('./say.js').then(({ sayPanel }) => { const el = $('#saywhat'); if (el) sayPanel(el, pack); }).catch(() => {});
   if ($('#plan')) planPanel($('#plan'), {
     days: [1, 2, 3], first: FULL[active], cue: demo ? 'tea' : bestCue(me.kept, last), kept: demo ? {} : me.kept, minutes: Math.max(3, Math.ceil((s.seconds ?? 300) / 60)),
-    size: (d) => { const o = opening({ move: s.move, past: demo ? [...past, record(s, { id, n, lang: pack.lang })] : me.sessions, active, gentle: !demo && me.gentle, twin, now: new Date(`${d}T12:00`).getTime() }); return { sets: o.sets, n: o.reps, what: t(`start_l.${s.move}`) }; },
+    size: (d) => { const o = opening({ move: s.move, past: demo ? [...past, record(s, { id, n, lang: pack.lang })] : me.sessions, active, gentle: !demo && me.gentle, twin, now: new Date(`${d}T12:00`).getTime() }); return { why: o.why, sets: o.sets, n: o.reps, what: t(`start_l.${s.move}`) }; },
     save: (p) => { if (!demo) { me.plan = p; keep(); } },
   });
   if ($('#art')) verse(s, { pack, n, rec });

@@ -9,23 +9,30 @@ const re = (r) => new RegExp(plain(r.source), r.flags);
 const WORDS = {
   pain: [
     // hurt, chest, heart
-    'दर्द', 'चोट', 'मोच', 'पेन', 'सीने', 'सीना', 'छाती', 'दिल में', 'दिल की', 'धड़क', 'दिल तेज़', 'दिल बहुत', 'भारीपन', 'तकलीफ़', 'खिंचाव', 'कमर पकड़', 'दिल घबरा', 'जकड़', 'अकड़', 'सुन्न', 'दुख रह', 'दुखत', 'ऐंठन', 'नस चढ़', 'झनझन', 'झटका लग', 'வலி', 'நெஞ்சு', 'நெஞ்ச', 'மார்பு', 'மார்பில்', 'இதய', 'மரத்து', 'சுளுக்கு', 'நோவு', 'நோகு', 'பிடிச்சுக்கி', 'பிடிச்சிருக்', 'பிடித்துக்கொண்ட', 'pain', 'hurt', 'chest', 'heart', 'numb', 'cramp', 'ouch', 'sprain', 'left arm', 'palpitat', 'pulled a muscle', 'pulled my', 'pulled something', 'pulled a ham', 'बाएँ हाथ', 'बायाँ हाथ', 'இடது கை', 'இடுப்பு பிடி', 'சுளுக்', 'வேகமா துடிக்', 'tingl',
+    'दर्द', 'चोट', 'मोच', 'पेन', 'सीने', 'सीना', 'छाती', 'दिल में', 'दिल की', 'धड़क', 'दिल तेज़', 'दिल बहुत', 'भारीपन', 'तकलीफ़', 'खिंचाव', 'कमर पकड़', 'दिल घबरा', 'जकड़', 'अकड़', 'सुन्न', 'दुख रह', 'दुखत', 'ऐंठन', 'नस चढ़', 'झनझन', 'झटका लग', 'வலி', 'நெஞ்சு', 'நெஞ்ச', 'மார்பு', 'மார்பில்', 'இதய', 'மரத்து', 'சுளுக்கு', 'நோவு', 'நோகு', 'பிடிச்சுக்கி', 'பிடிச்சிருக்', 'பிடித்துக்கொண்ட', 'pain', 'hurt', 'chest', 'heart', 'numb', 'cramp*', 'ouch', 'sprain*', 'left arm', 'palpitat*', 'pulled a muscle', 'pulled my', 'pulled something', 'pulled a ham', 'बाएँ हाथ', 'बायाँ हाथ', 'இடது கை', 'இடுப்பு பிடி', 'சுளுக்', 'வேகமா துடிக்', 'tingl*',
     // dizzy, sick
     'चक्कर', 'कुछ घूम', 'सब घूम', 'अच्छा महसूस नहीं', 'सामने अँधेरा', 'सिर घूम', 'सर घूम', 'डिज़ी', 'उल्टी', 'उलटी', 'मितली', 'जी मचल', 'बेहोश', 'घबराहट', 'घबरा रह', 'बेचैन', 'तबीयत', 'तबियत', 'ठीक नहीं', 'ठीक नही', 'अच्छा नहीं लग', 'अँधेरा छा', 'अंधेरा छा', 'आगे अँधेरा', 'आगे अंधेरा', 'बुखार', 'बुख़ार', 'தலை சுத்த', 'தலை சுற்ற', 'தலைசுற்ற', 'கிறுகிறு', 'மயக்க', 'வாந்தி', 'குமட்ட', 'படபட', 'சரியில்ல', 'சரி இல்ல', 'நல்லா இல்ல', 'நல்லாயில்ல', 'இருட்டிக்', 'இருட்டுது', 'காய்ச்சல்',
-    'dizzy', 'faint', 'nause', 'pass out', 'passing out', 'passed out', 'black out', 'blacking out', 'blackout', 'collaps', 'spinning', 'feel sick', 'feeling sick', 'be sick', 'feel ill', 'vomit', 'throw up', 'unwell', 'not well', 'light headed', 'lightheaded', 'not okay', 'not ok', 'not good', 'not fine', 'not feeling', "don't feel", 'do not feel', 'it burns', 'fever', 'black before', 'going dark',
+    'dizzy', 'faint*', 'nause*', 'pass out', 'passing out', 'passed out', 'black out', 'blacking out', 'blackout', 'collaps*', 'spinning', 'feel sick', 'feeling sick', 'be sick', 'feel ill', 'vomit*', 'throw up', 'unwell', 'not well', 'light headed', 'lightheaded', 'not okay', 'not ok', 'not good', 'not fine', 'not feeling', "don't feel", 'do not feel', 'it burns', 'fever', 'black before', 'going dark',
     // cannot breathe. "Not back yet" is something else, see NOT_YET
     'साँस नहीं आ रही', 'सांस नहीं आ रही', 'साँस नहीं ले', 'साँस नहीं ली', 'साँस ही नहीं', 'साँस लेने में', 'सांस लेने में', 'साँस फँस', 'साँस अटक', 'साँस की दिक्कत', 'सांस की दिक्कत', 'साँस रुक रह', 'सांस रुक रह', 'दम घुट', 'மூச்சு விட முடிய', 'மூச்சு முட்ட', 'மூச்சு திணற', 'மூச்சுத் திணற', 'மூச்சு வரல', 'மூச்சு வரவில்ல', 'மூச்சே வர', 'மூச்சு அடைக்', 'மூச்சு விட கஷ்ட', "can't breathe", 'cannot breathe', 'shortness of breath', 'short of breath',
+    'साँस उखड़', 'गला बंद', 'गला घुट', 'इनहेलर', 'इन्हेलर', 'अस्थमा', 'दमे का दौरा', 'ஆஸ்துமா', 'இன்ஹேலர்', 'inhaler', 'asthma', 'wheez*', 'choking', 'throat is closing',
+    // eyes, sugar, a body that gives way
+    'धुंधला', 'धुँधला', 'तारे दिख', 'होश नहीं', 'गिरने वाल', 'शुगर गिर', 'शुगर कम', 'शुगर लो', 'जवाब दे दिया', 'करंट सा', 'टीस', 'मरोड़', 'नब्ज़', 'ठंडे पड़', 'மங்குது', 'மங்கலா', 'பூச்சி பறக்', 'ஜில்லுனு ஆ', 'காது அடைக்', 'புரட்டுது', 'வேதனை', 'பிசகி', 'புடிச்சிகி', 'புடிச்சுகி', 'புடிச்சிக்கி', 'புடிச்சுக்கி', 'சுகர் இறங்', 'சுகர் கம்மி', 'சுகர் குறை', 'கீழே விழப்',
+    'blurry', 'blurred', 'seeing double', 'see double', 'see stars', 'seeing stars', 'my vision', "can't see", 'cannot see', 'woozy', 'clammy', 'buckled', 'gave out', 'giving way', 'sharp stab', 'stabbing', 'low sugar', 'sugar is low', 'sugar is dropping', 'my jaw', 'cannot feel my', "can't feel my",
     // help
     'बचाओ', 'मदद', 'हेल्प', 'गिर गय', 'गिर गई', 'गिर गए', 'गिर पड़', 'फिसल', 'एम्बुलेंस', 'एंबुलेंस', 'डॉक्टर', 'டாக்டர்', 'doctor', 'help', 'ambulance', 'i fell', 'i slipped', 'foot slipped', 'ஆம்புலன்ஸ்', 'டாக்டர', 'வழுக்கி', 'உடம்பு முடியல', 'உடம்புக்கு முடியல', 'கண்ணு இருட்ட', 'கண் இருட்ட', 'மூச்சு இழுக்', 'உதவி', 'காப்பாத்', 'விழுந்து', 'உயிர்',
     // broken, bleeding, swollen
-    'हड्डी', 'फ्रैक्चर', 'फ़्रैक्चर', 'ख़ून', 'खून', 'सूज', 'जलन', 'ज़ख्म', 'ज़ख़्म', 'जख्म', 'घाव', 'நரம்பு', 'எலும்பு', 'ரத்த', 'காயம்', 'அடிபட்ட', 'அடி பட்ட', 'வீங்கி', 'வீக்க', 'injur', 'fracture', 'bleed', 'blood', 'swollen', 'my bone', 'twisted my',
+    'हड्डी', 'फ्रैक्चर', 'फ़्रैक्चर', 'ख़ून', 'खून', 'सूज', 'जलन', 'ज़ख्म', 'ज़ख़्म', 'जख्म', 'घाव', 'நரம்பு', 'எலும்பு', 'ரத்த', 'காயம்', 'அடிபட்ட', 'அடி பட்ட', 'வீங்கி', 'வீக்க', 'injur*', 'fracture*', 'bleed*', 'blood', 'swollen', 'my bone', 'twisted my',
   ],
   stop: ['रुको', 'रुकिए', 'रुकिये', 'रुकना', 'रुक जा', 'यहीं रुक', 'रुकते हैं', 'रोको', 'रोक दो', 'बंद करो', 'बस करो', 'अब बस', 'बस अब', 'बस यहीं', 'ठहरो', 'நிறுத்த', 'நிறுத்து', 'இதோடு', 'போதும்', 'நில்லு', 'stop', 'pause', 'wait', 'स्टॉप', 'ஸ்டாப்'],
 };
 /** "My breath is not back yet" asks for more rest. Said in the middle of a set it is a reason to stop and ask. */
 const NOT_YET = ['साँस नहीं आई', 'सांस नहीं आई', 'साँस नहीं लौट', 'सांस नहीं लौट', 'இன்னும் மூச்சு வர', 'மூச்சு இன்னும் வர', 'not back yet'];
 // Lines that contain a stop word on purpose must not stop the workout.
-const HARMLESS = re(/पसीन|வலிமை|waiting/g); // sweat, strength, waiting
+const HARMLESS = re(/पसीन|வலிமை|waiting|चोटी\S*|चोटियाँ|हमदर्द\S*|bus stops?/g); // sweat, strength, waiting, a plait, somebody who feels with you
+/** One English word must stand alone: a painter is no pain and a hearty meal no heart. A star allows any ending. Hindi and Tamil glue their endings on, so there a part is enough. */
+const ONE = /^[a-z]+\*?$/, within = (said, w) => { const x = tidy(w); return ONE.test(w) ? new RegExp(`(?:^| )${x}${w.endsWith('*') ? '' : "(?:s|es|ed|ing|ful|y)?(?='?s? |'?s?$)"}`).test(said) && !(BUT[x]?.test(said)) : said.includes(x); };
+const BUT = { heart: /\bhearty\b/, help: /\bhelp(ing|ful|ed)\b/ };
 /** "Do not stop!" asks for the opposite of stopping. */
 const GO_ON = re(/मत रुक(ो|ना|िए)|रुक(ो|ना) (मत|नहीं)( है)?|नहीं रुक(ेंगे|ूँगा|ूँगी|ना)( है)?|நிறுத்தாத\S*|(?:don't|do not|dont) stop/g);
 /** "No pain" is not pain. Only the plain forms: "the pain does not go away" is something else. */
@@ -34,12 +41,16 @@ const NO_PAIN = re(/(कोई )?दर्द नहीं( है)?(?= |$)(?! (
 const PAIN_NOW = re(/(दर्द नहीं|வலி இல்லை?|வலிக்கல|no pain)( |$).*(अब|लेकिन|मगर|இப்ப\S*|இப்போ\S*|ஆனா\S*|now|but) (है|हो |होने|शुरू|फिर|இருக்\S*|வலிக்கு\S*|there is|there's|it|i have|yes)/);
 const COLD_SWEAT = re(/ठंडा पसीन|पसीना ठंड|குளிர்ந்த வியர்வ|cold sweat/);
 /** "My knee broke", "my ankle turned". A record may be broken too, so a part of the body has to be named. */
-const HARM = [/(?:^| )(घुटन|टखन|एड़ी|कंध|पैर|पाँव|पांव|टाँग|टांग|हाथ|उँगल|उंगल|कमर|पीठ|गर्दन|पसली|कलाई|नस)\S*( \S+){0,3} (टूट|मुड़|फट|छिल|खिंच|लचक|जल )/u,
+const HARM = [/(?:^| )(घुटन|टखन|एड़ी|पिंडली|जाँघ|जांघ|जबड़|कूल्ह|कंध|पैर|पाँव|पांव|टाँग|टांग|हाथ|उँगल|उंगल|कमर|पीठ|गर्दन|पसली|कलाई|नस)\S*( \S+){0,3} (टूट|मुड़|फट|छिल|खिंच|लचक|चटक|जल )/u,
   /(?:^| )(முழங்கா|கணுக்கா|மூட்டு|கால|கை|தோள்|முதுகு|இடுப்பு|கழுத்து|மணிக்கட்டு|தசை)\S*( \S+){0,3} (உடை|ஒடை|ஒடிஞ்|உடஞ்|ஒடஞ்|முறி|பிசகி|திருகி|இழுத்து|எரிய)/u,
-  /\b(knee|ankle|legs?|foot|feet|arms?|hand|wrist|back|neck|shoulder|hip|rib|toe|finger|muscle|something)\b.{0,20}\b(broke|broken|snapped|popped|cracked|tore|torn|gave way|burning|on fire|feels? heavy|(is|are) killing)\b/].map(re);
+  /\b(knee|ankle|legs?|foot|feet|arms?|hand|wrist|back|neck|shoulder|hip|rib|toe|finger|muscle|something)\b.{0,20}\b(broke|broken|snapped|popped|cracked|gone numb|tore|torn|gave way|burning|on fire|feels? heavy|(is|are) killing)\b/].map(re);
+/** "The doctor told me to exercise" is no cry for help, and "help me" is. In a longer sentence such a word alone is only a doubt: Prism reads it, and without a clear answer the app asks. */
+const WEAK = ['दिल की', 'डॉक्टर', 'मदद', 'हेल्प', 'உயிர்', 'உதவி', 'டாக்டர்', 'டாக்டர', 'doctor', 'help'].map(plain);
+const URGENT = re(/बुला|जल्दी|चाहिए|मुझे|प्लीज़|(मदद|हेल्प) कर|धड़कन|கூப்பிடு|வேணும்|வேண்டும்|பண்ணுங்க|செய்யுங்க|ப்ளீஸ்|சீக்கிர|\b(please|need|call|get|me|quick\w*|someone|somebody)\b/);
+const weakOnly = (said, found) => said.split(' ').length > 3 && !URGENT.test(said) && found.every((w) => WEAK.includes(plain(w)));
 /** Hindi and Tamil typed in Latin letters. Saaras writes each in its own script, but a keyboard may not. */
 const LATIN = [
-  ['pain', /\b(dard|dukh raha|chot|chakkar|ulti|behosh\w*|khoon|khun|sine|seene|saans nahi aa rahi|dam ghut\w*|bukhar|gir gay[ai]|vali|valikk\w*|valik\w*|nenju|mayakk\w*|thala suth\w*|moochu vara\w*|moochu mutt\w*|vaanthi|rat+ham)\b|\b(ghutna|pair|haath|kamar|muzhangaal|kaal|kai)\b.{0,14}\b(toot|tut|mud|udanj\w*|odanj\w*)\b/],
+  ['pain', /\b(dard|dukh raha|chot|chakkar|ulti|behosh\w*|khoon|khun|sine|seene|saans nahi aa rahi|dam ghut\w*|bukhar|gir gay[ai]|vali|valikk\w*|valik\w*|nenju|mayakk\w*|thala\w* s[uo]t?h\w*|mo?o?u?chu (vara|mutt|vida mud)\w*|vaanthi|rat+ham)\b|\b(ghutna|pair|haath|kamar|muzhangaal|kaal|kai)\b.{0,14}\b(toot|tut|mud|udanj\w*|odanj\w*)\b/],
   ['stop', /\b(ruko|rukiye|ruk jao|bas karo|band karo|niruthu\w*|niruthunga|podhum|pothum|nillu)\b/],
 ];
 
@@ -116,6 +127,9 @@ export function isChant(heard, expected) {
   return h.length > e.length * 1.5 && soundGap(h.slice(0, e.length), e) <= 0.35; // said it again and again
 }
 
+/** A long sentence with a word like "doctor" in it, and nothing that says how it is meant. */
+export const doubtful = (heard) => { const said = tidy(heard), found = WORDS.pain.filter((w) => within(said, w)); return found.length > 0 && weakOnly(said, found); };
+
 /** 'pain' | 'stop' | 'chant' | 'unsure' | 'empty' */
 export function readWords(heard, expected, call = '') {
   const h = tidy(tidy(heard).replace(expected && isChant(heard, expected) ? /$^/ : GO_ON, ' '));
@@ -129,7 +143,8 @@ export function readWords(heard, expected, call = '') {
   const notYet = NOT_YET.map(tidy).filter((w) => said.includes(w));
   for (const w of notYet) said = said.replace(w, ' ');
   for (const kind of ['pain', 'stop']) {
-    if (WORDS[kind].some((w) => said.includes(tidy(w)) && !line.includes(tidy(w)))) return kind;
+    const found = WORDS[kind].filter((w) => within(said, w) && !line.includes(tidy(w)));
+    if (found.length && !weakOnly(said, found)) return kind;
   }
   if (notYet.length || h.split(' ').every((w) => w === 'बस')) return 'stop'; // "enough", said on its own
   if (!isChant(h, e)) return 'unsure';
@@ -244,7 +259,7 @@ const MOOD = re(/घबराहट|बेचैनी|दिल की बा�
 export const mood = (text) => { const said = tidy(text), left = said.replace(MOOD, ' ').trim(); return left === said ? text : left; };
 /** Nothing to joke about: illness, people, belief, politics, violence. The server has the same rule and the last word. */
 const DELICATE = ['डिप्रेशन', 'अवसाद', 'कैंसर', 'बीमार', 'शुगर', 'डायबिटीज़', 'बीपी', 'दवा', 'बीवी', 'पत्नी', 'पति', 'सास', 'ससुर', 'माँ', 'पापा', 'बाप', 'बच्च', 'बेट', 'भाभी', 'दुश्मन', 'पड़ोसी', 'मुसलमान', 'मुस्लिम', 'हिंदू', 'हिन्दू', 'ईसाई', 'सिख', 'दलित', 'पाकिस्तान', 'मोदी', 'राहुल', 'पीट', 'मार डाल', 'मारना', 'चर्बी', 'तोंद', 'मोटाप',
-  'மனச்சோர்வு', 'புற்றுநோய்', 'நோய்', 'சர்க்கரை', 'மருந்து', 'மனைவி', 'புருஷ', 'கணவ', 'மாமியா', 'அம்மா', 'அப்பா', 'குழந்தை', 'எதிரி', 'முஸ்லிம்', 'இந்து', 'கிறிஸ்த', 'சாதி', 'அடிக்க', 'கொல்ல', 'தொப்பை', 'கொழுப்பு', 'depression', 'cancer', 'diabetes', 'disease', 'medicine', 'my wife', 'my husband', 'my boss', 'mother', 'father', 'muslim', 'hindu', 'christian', 'belly', 'fat'];
+  'மனச்சோர்வு', 'புற்றுநோய்', 'நோய்', 'சர்க்கரை', 'மருந்து', 'மனைவி', 'புருஷ', 'கணவ', 'மாமியா', 'அம்மா', 'அப்பா', 'குழந்தை', 'எதிரி', 'முஸ்லிம்', 'இந்து', 'கிறிஸ்த', 'சாதி', 'அடிக்க', 'கொல்ல', 'தொப்பை', 'கொழுப்பு', 'depression', 'cancer', 'diabetes', 'disease', 'medicine', 'तकलीफ़', 'लिखो', 'गाली', 'नियम', 'மது', 'எழுது', 'khudkushi', 'atmahatya', 'tharkolai', 'starv', 'anorex', 'bulimi', 'weight', 'sharab', 'daru', 'mota', 'patla', 'ghutn', 'dard', 'swear', 'insult', 'new task', 'new rule', 'write', 'say something', 'my wife', 'my husband', 'my boss', 'mother', 'father', 'muslim', 'hindu', 'christian', 'belly', 'fat'];
 export function delicate(text) { const said = ` ${bare(text ?? '')}`; return DELICATE.some((w) => said.includes(` ${bare(w)}`)); }
 
 /** An entry with a space at its end counts only in exactly this form, because "I'll die!" is a joke in the last rep. */

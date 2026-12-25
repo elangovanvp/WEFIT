@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MODEL, TRUST, Twin, Usual, ZONE } from '../web/js/twin.js';
-import { LIMITS, byRule, decide, flip, opening } from '../web/js/why.js';
+import { LIMITS, byRule, decide, easeOff, flip, opening } from '../web/js/why.js';
 
 let seed = 11;
 const rand = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
@@ -197,7 +197,9 @@ test('until it has earned trust it adds one rep at most, and it may always take 
   const p = { reps: 8, share: 0.7, plan: 12 };
   assert.deepEqual([decide({ ...p, trusted: false }).to, decide({ ...p, trusted: false }).by], [9, 'earn']);
   assert.deepEqual([decide({ ...p, trusted: true }).to, decide({ ...p, trusted: true }).by], [10, 'step']);
-  assert.deepEqual([decide({ ...p, plan: 5, trusted: false }).to, decide({ ...p, plan: 5, trusted: false }).by], [5, 'twin']);
+  const mid = { reps: 8, share: 0.55, plan: 5, trusted: false };
+  assert.deepEqual([decide(mid).to, decide(mid).by], [5, 'twin']);
+  assert.equal(decide({ ...mid, share: 0.9 }).to, 8, 'but not after a set that was clearly easy');
 });
 test('it picks the number with the best chance of a good set, and never one with a big risk', () => {
   const t = new Twin();
@@ -207,4 +209,24 @@ test('it picks the number with the best chance of a good set, and never one with
   assert.ok(all.every(([, o]) => o.good <= p.good + 1e-9), JSON.stringify(all));
   assert.ok(p.reps === 4 || p.hard <= ZONE.risk);
   assert.ok(t.plan({ ...how, target: 0.55 }).reps <= p.reps, 'the first days aim for an easier set');
+});
+
+test('the promise about risk is kept: never a number with more than a quarter chance of too hard, while a smaller one is safer', () => {
+  assert.ok(ZONE.risk <= 0.25);
+  for (const cost of [0.04, 0.07, 0.11]) { const t = new Twin(); live(t, { cost, back: 90, sessions: 4 }); t.begin({}); t.did(6); t.rested(30000); const p = t.plan(); assert.ok(p.reps === LIMITS.min || t.guess({ reps: p.reps, ms: 7000 }).hard <= 0.27, `${cost}: ${p.reps}`); }
+});
+
+test('after a long break old knowledge counts less, and a new move starts with what is known about your recovery', () => {
+  const t = new Twin(); live(t, { cost: 0.13, back: 200, sessions: 6 });
+  const mid = (days) => { t.begin({ days }); return t.facts().perRep; }, soon = mid(1), late = mid(300);
+  assert.ok(late.mid < soon.mid && late.hi - late.lo > soon.hi - soon.lo, JSON.stringify([soon, late]));
+  const fresh = new Twin(); fresh.begin({ move: 'chair' }); t.begin({ move: 'chair' });
+  assert.ok(t.facts().halfBack.mid > fresh.facts().halfBack.mid * 1.1, `${t.facts().halfBack.mid} ${fresh.facts().halfBack.mid}`);
+});
+
+test('gentle people never get more than 8, and two minutes without breath always mean fewer', () => {
+  const past = Array.from({ length: 12 }, (_, i) => ({ day: new Date(Date.now() - (26 - 2 * i) * 864e5).toISOString().slice(0, 10), move: 'chair', reps: 30, tries: 30, start: 14, next: 14, ended: 'done' }));
+  assert.ok(opening({ move: 'chair', past, gentle: true }).reps <= 8);
+  assert.ok(opening({ move: 'chair', past }).reps > 8);
+  for (let n = LIMITS.min + 2; n <= 15; n++) assert.ok(easeOff(n) < n && easeOff(n) >= LIMITS.min);
 });

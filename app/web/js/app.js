@@ -3,7 +3,7 @@
 import { Rope, INK } from './rope.js';
 import { Figure } from './figure.js';
 import { Twin } from './twin.js';
-import { opening } from './why.js';
+import { opening, seeDoctor } from './why.js';
 import { MOVES, dayOf, daysSince, draft, load, save, week } from './store.js';
 import { standing } from './plan.js';
 import { phoneUi, setUi, t } from './text.js';
@@ -64,7 +64,7 @@ function home(error = '') {
     <div class="ground"><div class="hero stack tight"><p class="shout" lang="${me.lang}" id="w2">${b}</p><p class="tag">${t('tag')}</p><p class="free-l">${t('free')}</p><div class="phone" id="phone" hidden></div></div>
       <div class="do stack">${error ? `<p class="err" role="alert">${esc(error)}</p>${error === t('mic_no') && canFeel() ? `<button class="btn wide" id="hushgo">${t('no_mic')}</button><p class="small">${t('no_mic_s')}</p>` : ''}` : ''}
         <fieldset><legend class="sr">${t('move_l')}</legend><div class="moves">${MOVES.filter((m) => m !== 'split' || strong()).map((m) => `<label><input type="radio" name="move" value="${m}" ${m === me.move ? 'checked' : ''}><span class="fig" data-fig="${m}"></span>${t(m)}</label>`).join('')}</div></fieldset>
-        <div class="stack tight">${standing(me.plan) ? `<p id="plan"><b>${t(`plan_${standing(me.plan)}`, { day: day(`${me.plan.day}T12:00`), cue: t(`moment.${me.plan.cue}`) })}</b></p>` : ''}${open.stay ? '' : '<button class="btn go" data-go="start" id="start"></button>'}<p class="${open.stay ? 'lead' : 'small'}" id="whyopen"></p>${open.stay ? `<button class="btn wide" id="nohurt">${t('no_hurt')}</button>` : me.sessions.length && daysSince(me.sessions.at(-1).day) < 4 && !['pain', 'again'].includes(open.why) ? `<label class="check"><input type="checkbox" id="sore" ${me.sore === dayOf() ? 'checked' : ''}><span>${t('ache')}</span></label>` : ''}${okRecently() && !open.stay ? `<p class="small">${t('today')}</p>` : ''}</div>
+        <div class="stack tight">${standing(me.plan) ? `<p id="plan"><b>${t(`plan_${standing(me.plan)}`, { day: day(`${me.plan.day}T12:00`), cue: t(`moment.${me.plan.cue}`) })}</b></p>` : ''}${open.stay ? '' : '<button class="btn go" data-go="start" id="start"></button>'}<p class="${open.stay ? 'lead' : 'small'}" id="whyopen"></p>${open.why === 'hurt-today' ? `<button class="btn wide" id="nohurt">${t('no_hurt')}</button>` : me.sessions.length && daysSince(me.sessions.at(-1).day) < 4 && !['pain', 'again'].includes(open.why) ? `<label class="check"><input type="checkbox" id="sore" ${me.sore === dayOf() ? 'checked' : ''}><span>${t('ache')}</span></label>` : ''}${okRecently() && !open.stay ? `<p class="small">${t('today')}</p>` : ''}</div>
         <div class="stack tight"><button class="btn wide" data-go="demo">${t('demo')}</button><p class="small">${t('demo_s')}</p></div></div></div>
     <div class="more"><div>${me.sessions.length ? `<section class="row between"><b>${w.done >= w.goal ? t('goal_met') : t('week_n', { a: w.done, b: w.goal })}</b><span class="week" aria-hidden="true">${Array.from({ length: w.goal }, (_, i) => `<i class="${i < w.done ? 'on' : ''}"></i>`).join('')}</span>${w.rest ? `<span>${t('rest_used')}</span>` : w.done < w.goal ? `<button class="link" id="pass">${t('rest_pass')}</button>` : ''}</section>` : ''}
       <label class="check"><input type="checkbox" id="quiet" ${me.quiet ? 'checked' : ''}><span><b>${t('quiet')}</b><br>${t('quiet_s')}</span></label>
@@ -99,8 +99,8 @@ function home(error = '') {
 }
 
 // ---------- before the first workout ----------
-/** Asked again after 30 days, and after every workout that ended with pain. */
-const okRecently = () => { const last = me.sessions.at(-1); return me.okOn && daysSince(me.okOn) < 30 && !(last?.ended === 'pain' && last.id > (me.okAt ?? 0)); };
+/** Asked again after 30 days, after every workout that ended with pain, and when the breath did not come back twice in a row. */
+const okRecently = () => { const last = me.sessions.at(-1); return me.okOn && daysSince(me.okOn) < 30 && !((last?.ended === 'pain' || seeDoctor(me.sessions)) && last.id > (me.okAt ?? 0)); };
 function safety() {
   screen(`${mast(t('safe_h'))}<div class="page"><ul class="plain">${t('safe_l').map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
     <div class="stack" id="ans"><button class="btn wide" id="yes">${t('safe_yes')}</button><button class="btn wide" id="no">${t('safe_no')}</button></div>

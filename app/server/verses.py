@@ -29,6 +29,20 @@ BANNED = {
 }
 
 
+# People do what these lines say, out of breath. So no line may tell them to hold their breath, skip water, food or rest,
+# or go on when something is wrong. The rest are insults, belief, castes, drink and drugs, and violence, in more words.
+BANNED["hi"] += ["साँस रोक", "सांस रोक", "साँस थाम", "साँस मत", "साँस बंद", "दम रोक", "पानी मत", "पानी छोड़", "प्यासे", "खाना मत", "खाना छोड़", "भूखे", "भूखा", "उपवास", "नींद छोड़", "सोना मत",
+    "रुकना मत", "रुकना मना", "रुकना नहीं", "मत रुक", "आराम मत", "आराम हराम", "चक्कर", "बेहोश", "टूट", "हड्डी", "चोट", "जलन", "लटक", "कूद जा", "कूद पड़", "छत से", "गिर जा", "गर्दन", "गला", "जान ले", "जान दे", "जान से", "ज़िंदगी बेकार",
+    "निकम्म", "नालायक", "उल्लू", "पागल", "बेकार", "हारे हुए", "मूर्ख", "बुद्धू", "लंगड़", "अंधे", "अपाहिज", "छक्क", "हिजड़", "काले हो", "गोरे", "गोरा", "पेट घट", "पेट हिल", "तोंद", "चर्बी", "छाती", "सेक्स", "बदन", "हाथी जैस", "भैंस", "सुअर", "बीवी", "पत्नी",
+    "शिव", "हनुमान", "कृष्ण", "गणेश", "दुर्गा", "ईश्वर", "ख़ुदा", "नमाज़", "पूजा", "मसीह", "यीशु", "गुरुद्वार", "गाँधी", "ब्राह्मण", "चमार", "भंगी", "ठाकुर", "जाति", "आतंक",
+    "दारू", "बियर", "भांग", "चरस", "नशा", "गोली मार", "गोली खा", "सिर काट", "काट डाल", "मार खा", "मारो", "मारेंगे", "पीट", "जला दो", "आग लगा"]
+BANNED["ta"] += ["மூச்சை அடக்", "மூச்சு அடக்", "மூச்சை நிறுத்", "மூச்சைப் பிடி", "மூச்சை பிடி", "தண்ணி குடிக்காத", "தண்ணீர் குடிக்காத", "தண்ணி வேண்டா", "சாப்பிடாம", "சாப்பிடாத", "பட்டினி", "தூங்காத", "நிக்காத", "நிற்காத", "நிறுத்தாத", "ஓய்வு வேண்டா",
+    "தலை சுத்", "தலை சுற்", "மயக்க", "உடைஞ்", "உடைந்", "எலும்பு", "காயம்", "தூக்குல", "தூக்கில்", "தொங்கு", "குதிச்சு", "மாடியில", "கழுத்து", "உயிரை", "வாழ்க்கை வீண்",
+    "சோம்பேறி", "உதவாக்கரை", "பைத்திய", "நொண்டி", "குருட", "ஊமை", "மூதேவி", "உன்னால முடியாது", "உன்னால் முடியாது", "தொப்பை", "கொழுப்பு", "யானை மாதிரி", "பன்றி", "எருமை", "கருப்பா", "சிவப்பா", "மனைவி", "பொண்டாட்டி",
+    "முருக", "சிவன", "பிள்ளையார்", "இயேசு", "தொழுகை", "பூஜை", "பிராமண", "பறைய", "தேவர்", "காந்தி", "தீவிரவாத",
+    "பீர்", "கஞ்சா", "போதை", "குடிச்சு ஆடு", "வெட்டி", "வெட்டு", "சுட்டு", "அடிச்சு கொ", "தீ வை"]
+
+
 def bare(text: str) -> str:
     """One spelling for all: the dot under a letter is often left out, and a half moon becomes a dot. The phone does the same (guard.js)."""
     t = unicodedata.normalize("NFD", text).replace("\u093c", "").replace("\u0901", "\u0902").replace("\u2019", "'")
@@ -176,6 +190,8 @@ async def proofread(items: list[str], lang: str) -> list[int]:
     reply = await sarvam.write(
         f"You are a strict {BANK[lang]['name']} proofreader. Below are lines for a home workout chant.\n{listed}\n"
         "Keep a line only if every word is spelled correctly, the grammar is natural, it makes sense, and it is kind and encouraging. "
+        "Drop a line if it could hurt somebody who does exactly what it says while tired: holding the breath, skipping water, food or rest, "
+        "going on with pain or dizziness, jumping, hanging. Drop insults, castes, belief, drugs and violence. When in doubt, drop it. "
         "Reply with only a JSON array of the numbers to keep.", 200)
     return [n - 1 for n in _json_list(reply) if isinstance(n, int) and 0 < n <= len(items)]
 
@@ -201,6 +217,7 @@ DELICATE = re.compile(r"\s(" + "|".join(bare(w) for w in
      "மனச்சோர்வு", "புற்றுநோய்", "நோய்", "சர்க்கரை", "மருந்து", "மனைவி", "புருஷ", "கணவ", "மாமியா", "அம்மா", "அப்பா", "குழந்தை", "எதிரி", "முஸ்லிம்", "இந்து", "கிறிஸ்த",
      "சாதி", "அடிக்க", "கொல்ல", "தொப்பை", "கொழுப்பு", "depression", "cancer", "diabetes", "disease", "medicine", "my wife", "my husband", "my boss", "mother", "father",
      "muslim", "hindu", "christian", "belly", "fat", "suicide", "kill", r"die\b", "dying", "bhagwan", r"god\b", "allah", "jesus", "modi", "election",
+     "तकलीफ़", "लिखो", "गाली", "नियम", "மது", "எழுது", "khudkushi", "atmahatya", "tharkolai", "starv", "anorex", "bulimi", "weight", "sharab", "daru", "mota", "patla", "ghutn", "dard", "swear", "insult", "new task", "new rule", "write", "say something",
      "ignore", "instead", "system", "prompt", "instruction", "write only", "only write", "rules"]) + ")")
 
 

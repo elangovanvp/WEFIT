@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LIMITS, decide, opening } from '../web/js/why.js';
+import { LIMITS, decide, opening, seeDoctor } from '../web/js/why.js';
 
 const DAY = 864e5, NOW = Date.UTC(2027, 0, 30), day = (ago) => new Date(NOW - ago * DAY).toISOString().slice(0, 10);
 const w = (ago, sets, start, next, more = {}) => ({ day: day(ago), move: 'squat', sets, start, next, tries: sets * start, reps: sets * start, ended: 'done', ...more });
@@ -17,13 +17,13 @@ test('after a workout that ended badly, the next one is smaller, and says why', 
   }
 });
 
-test('a whole workout never grows by more than a third, also when the third set arrives', () => {
+test('a whole workout never grows by more than a third, or by half for people who move a lot, also when the third set arrives', () => {
   for (const active of ['low', 'some', 'high']) for (const move of ['squat', 'chair', 'seated']) {
     const past = [];
     let before = null;
     for (let i = 0; i < 16; i++) {
       const o = opening({ move, past, active, now: NOW - (32 - 2 * i) * DAY });
-      if (before) assert.ok(size(o) <= Math.max(before * 1.34, before + 4), `${move} ${active} workout ${i + 1}: ${before} to ${size(o)}`);
+      if (before) assert.ok(size(o) <= (active === 'high' ? Math.max(before * 1.5, before + 6) : Math.max(before * 1.34, before + 4)), `${move} ${active} workout ${i + 1}: ${before} to ${size(o)}`);
       before = Math.max(size(o), ...past.slice(-2).map((s) => s.tries));
       past.push({ day: new Date(NOW - (32 - 2 * i) * DAY).toISOString().slice(0, 10), move, slow: o.slow, sets: o.sets, start: o.reps, next: Math.min(o.reps + 2, o.max), tries: size(o), reps: size(o), ended: 'done' }); // someone for whom everything is easy
     }
@@ -85,13 +85,13 @@ test('after pain there is no workout until tomorrow, and nothing grows on the ne
   const tomorrow = opening({ move: 'squat', past, now: NOW + DAY });
   assert.ok(!tomorrow.stay && tomorrow.why === 'pain' && tomorrow.sets === 2 && tomorrow.max === tomorrow.reps, JSON.stringify(tomorrow));
 });
-test('legs need days: in one week a workout grows by about half at most, however easy the breath', () => {
+test('legs need days: in one week a workout grows by about half at most, or doubles for people who move a lot, however easy the breath', () => {
   for (const every of [1, 2]) for (const active of ['low', 'some', 'high']) {
     const past = [];
     for (let i = 0; i < 24; i += every) {
       const now = NOW - (60 - i) * DAY, o = opening({ move: 'chair', past, active, now }), d = new Date(now).toISOString().slice(0, 10);
       const before = past.filter((s) => (now - new Date(s.day).getTime()) / DAY > 6.5), week = before.length ? Math.max(...before.map((s) => s.tries)) : past[0]?.tries;
-      if (week) assert.ok(size(o) <= Math.max(week * 1.5, week + 6), `${active} day ${i}: ${week} to ${size(o)}`);
+      if (week) assert.ok(size(o) <= (active === 'high' ? Math.max(week * 2, week + 12) : Math.max(week * 1.5, week + 6)), `${active} day ${i}: ${week} to ${size(o)}`);
       past.push({ day: d, move: 'chair', slow: o.slow, sets: o.sets, start: o.reps, next: Math.min(o.reps + 2, o.max), tries: size(o), reps: size(o), ended: 'done' });
     }
     assert.ok(past.at(-1).tries > past[0].tries, 'and it does grow');
@@ -114,4 +114,31 @@ test('"more" and "less" always move the number, and safety still has the last wo
   assert.equal(decide({ reps: 8, share: 0.5, plan: 6, feel: 'more' }).to, 7, 'one more than the plan for a hard day, not two');
   assert.equal(decide({ reps: 8, share: 0.7, feel: 'less' }).to, 6);
   assert.equal(decide({ reps: 8, share: 0.3, feel: 'less' }).to, 5);
+});
+
+const easy = (ago, more = {}) => ({ day: new Date(NOW - ago * DAY).toISOString().slice(0, 10), move: 'squat', slow: 0, sets: 3, start: 15, next: 15, tries: 45, reps: 45, ended: 'done', ...more });
+
+test('a careful day never brings a harder step: after a break, with sore legs, twice a day, or after a bad end', () => {
+  const ready = [easy(5), easy(3), easy(1)];
+  assert.equal(opening({ move: 'squat', past: ready, now: NOW }).slow, 1, 'on a normal day the next step comes');
+  assert.equal(opening({ move: 'squat', past: ready, sore: true, now: NOW }).slow, 0);
+  assert.equal(opening({ move: 'squat', past: [easy(5), easy(3), easy(0)], now: NOW }).slow, 0);
+  assert.equal(opening({ move: 'squat', past: [...ready.slice(0, 2), easy(1, { ended: 'stopped' })], now: NOW }).slow, 0);
+  for (const slow of [0, 1, 2]) { const o = opening({ move: 'squat', past: [easy(46, { slow }), easy(44, { slow })], now: NOW }); assert.equal(o.slow, 0, 'after six weeks the plain move comes first'); assert.equal(o.why, 'away'); assert.ok(o.sets * o.reps <= 24); }
+});
+
+test('breath that does not come back twice, or pain again, leads to a doctor and never just to the next workout', () => {
+  const spent = (ago) => easy(ago, { ended: 'spent', tries: 8, reps: 8, start: 4, next: 4 }), pain = (ago) => easy(ago, { ended: 'pain' });
+  assert.equal(seeDoctor([easy(5), spent(3)]), null);
+  assert.equal(seeDoctor([spent(5), spent(3)]), 'doctor-breath');
+  assert.equal(seeDoctor([pain(7), easy(5), pain(3)]), 'doctor-pain');
+  assert.equal(seeDoctor([pain(7), pain(5), easy(3)]), null);
+  assert.equal(opening({ move: 'squat', past: [spent(5), spent(3)], now: NOW }).why, 'doctor-breath');
+  assert.ok(opening({ move: 'squat', past: [easy(5), spent(0)], now: NOW }).stay, 'and no second try on the same day');
+});
+
+test('every fourth day in a row is short, and says that legs need days between', () => {
+  const o = opening({ move: 'squat', past: [easy(3), easy(2), easy(1)].map((s) => ({ ...s, start: 8, next: 9, tries: 24 })), now: NOW });
+  assert.deepEqual([o.why, o.sets, o.max === o.reps], ['rest-day', 2, true]);
+  assert.notEqual(opening({ move: 'squat', past: [easy(4), easy(2), easy(1)], now: NOW }).why, 'rest-day');
 });

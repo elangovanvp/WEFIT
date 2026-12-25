@@ -102,11 +102,90 @@ test('pain always ends the workout, even if someone taps continue', async () => 
   assert.equal(s.reps, s.tries - 1, 'the cry of pain itself is not a rep');
 });
 
-test('unclear words go to Prism, and only a confident answer acts', async () => {
+test('unclear words go to Prism. Only a clear answer decides, and a doubt about danger leads to a question', async () => {
   const odd = ({ kind, n }) => (kind === 'rep' && n === 13 ? { text: 'मम्मी आ रहा हूँ' } : {});
   assert.equal((await go(phone(odd, { meaning: { meaning: 'stop', confidence: 0.9 } }))).ended, 'stopped');
-  assert.equal((await go(phone(odd, { meaning: { meaning: 'stop', confidence: 0.3 } }))).ended, 'done');
   assert.equal((await go(phone(odd, { meaning: { meaning: 'other', confidence: 0.9 } }))).ended, 'done');
+  for (const meaning of [{ meaning: 'pain', confidence: 0.2 }, { meaning: 'despair', confidence: 0.4 }, { meaning: 'stop', confidence: 0.3 }, { meaning: 'other', confidence: 0.4 }, undefined]) {
+    const io = phone(odd, { meaning, choice: 'continue' }), s = await go(io);
+    assert.ok(io.log.includes('choose:ask'), `${meaning?.meaning} ${meaning?.confidence}: it asks`);
+    assert.equal(s.ended, 'done', 'and goes on when all is well');
+  }
+});
+
+test('between two answers it asks about words nobody understands once, and about a possible danger every time', async () => {
+  const run = async (meaning) => {
+    const io = phone(({ n }) => { if ([9, 12, 15].includes(n)) io.talk?.('कुछ तो अजब सी बात हुई'); return {}; }, { meaning, choice: 'continue' });
+    await go(io);
+    return io.log.filter((x) => x === 'choose:ask').length;
+  };
+  assert.equal(await run({ meaning: 'other', confidence: 0.9 }), 0);
+  assert.equal(await run(undefined), 1, 'a television may talk for a long time');
+  assert.equal(await run({ meaning: 'pain', confidence: 0.3 }), 3);
+});
+
+test('a wrong "pain" has a way back, but only by a tap, and only when words did it', async () => {
+  const cry = ({ kind, n }) => (kind === 'rep' && n === 13 ? { text: 'घुटने में दर्द है' } : {});
+  const io = phone(cry, { choice: 'misheard' }), s = await go(io);
+  assert.equal(s.ended, 'done');
+  assert.deepEqual(s.stops, ['misheard']);
+  const by = phone(() => ({}), { choice: (k) => (k === 'pain' ? 'misheard' : 'hurt') }), run = new Session({ io: by, pack, hasMotion: true });
+  setTimeout(() => run.interrupt('stop'), 5);
+  assert.equal((await run.run()).ended, 'pain', 'you said it with a button, so nothing was misheard');
+});
+
+test('pain found by Prism while another question is open ends the workout, too', async () => {
+  const io = phone(() => ({})), run = new Session({ io, pack, hasMotion: true });
+  io.choose = async (kind) => { io.log.push('choose:' + kind); if (kind === 'ask') run.interrupt('pain'); await new Promise((r) => setTimeout(r, 5)); return 'continue'; };
+  setTimeout(() => run.interrupt('ask'), 5);
+  assert.equal((await run.run()).ended, 'pain');
+});
+
+test('pain said while another question is open ends the workout', async () => {
+  const io = phone(() => ({})), run = new Session({ io, pack, hasMotion: true });
+  io.choose = async (kind) => { io.log.push('choose:' + kind); io.talk?.('सीने में दर्द है'); await new Promise((r) => setTimeout(r, 5)); return 'continue'; };
+  setTimeout(() => run.interrupt('ask'), 5);
+  assert.equal((await run.run()).ended, 'pain');
+});
+
+test('"too much" in the middle of a set: two more at most', async () => {
+  const io = phone(({ kind, n }) => (kind === 'rep' && n === 8 ? { text: 'बहुत ज़्यादा है' } : {})), s = await go(io);
+  const set = s.marks.findIndex((m) => m.length), first = s.marks[set];
+  assert.equal(s.easier >= 1, true);
+  assert.ok(first.length < s.start, `${first.length} of ${s.start}`);
+});
+
+test('almost no breath left is a hard set, not a missing one', async () => {
+  const run = async (ms, words) => { const io = phone(({ kind, n }) => (kind === 'breath' && n > 2 ? { ms, words } : {})); const s = await go(io, { twin: new Twin() }); return { s, io }; };
+  for (const ms of [900, 1100]) {
+    const { s } = await run(ms);
+    assert.ok(s.breaths.length >= 2 && s.breaths.every((b) => b.band === 'hard'), JSON.stringify(s.breaths));
+    assert.ok(s.marks[1].length < s.marks[0].length && s.marks[1].length <= Math.round(s.marks[0].length * 0.7), s.marks.map((m) => m.length).join());
+    assert.equal(s.ledger.filter((e) => e.kind === 'set' && e.guess != null).length, 0, 'a cough teaches the twin nothing');
+  }
+});
+
+test('a breath that was not heard keeps the number, says so, and leaves the buttons on the rest page', async () => {
+  let k = 0;
+  const io = phone(({ kind }) => (kind === 'breath' && ++k === 2 ? { heard: false } : {})), run = new Session({ io, pack, hasMotion: true, twin: new Twin() });
+  const s = await run.run(), e = s.ledger.find((x) => x.kind === 'set');
+  assert.deepEqual([e.by, e.to === e.from, e.band], ['unheard', true, null]);
+  assert.equal(s.marks[1].length, s.marks[0].length);
+});
+
+test('quiet mode: "30 seconds more" makes the rest longer, however early you tap', async () => {
+  const io = phone(() => ({ heard: false })), run = new Session({ io, pack, hasMotion: true, quiet: true });
+  let asked = false; const show = io.show; io.show = (p) => { show(p); if (p.phase === 'rest' && !asked) { asked = true; run.moreRest(); } };
+  const wait = io.wait; io.wait = async (ms) => { await wait(Math.min(ms, 5000)); };
+  const s = await run.run();
+  assert.ok(s.rests[0] >= 74 && s.rests[1] < 52, s.rests.join());
+});
+
+test('in quiet mode the ear never opens, also not between two answers', async () => {
+  const io = phone(() => ({ heard: false }));
+  let opened = 0; io.overhear = (fn, over) => { if (fn && over) opened++; };
+  assert.equal((await go(io, { quiet: true })).ended, 'done');
+  assert.equal(opened, 0);
 });
 
 test('without internet the whole workout still runs on the phone alone', async () => {

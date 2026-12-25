@@ -67,7 +67,7 @@ export async function workout({ ctx, motionAsk, demo, quiet }) {
       if (p.phase === 'result' && !demo) draft.put({ rec: { ...record(session.sum, { id, n: sessions.length + 1, lang: me.lang }), ended: 'stopped', next: session.target, facts: twin.facts() }, twin, usual });
     };
     if (!quiet) ear = new Ear(me.lang, { onStatus: (s) => show({ ear: s }) });
-    coach = new Coach({ ctx, player, ear, pack, show, choose: (kind, ms) => stage.choose(kind, ms, (x) => coach.wait(x)), crew, sim: person });
+    coach = new Coach({ ctx, player, ear, pack, show, choose: (kind, ms, words) => stage.choose(kind, ms, (x) => coach.wait(x), words), crew, sim: person });
     if (!demo) { onMotion = (e) => coach.onMotion(e); addEventListener('devicemotion', onMotion); }
     await coach.openMic(source);
     if (closed) return;
@@ -98,7 +98,7 @@ export async function workout({ ctx, motionAsk, demo, quiet }) {
     ctx.onstatechange = () => { if (!closed) stage.paused(ctx.state === 'running' ? null : () => ctx.resume()); };
     if (room.tooNoisy) { show({ phase: 'intro', say: t('noisy') }); await coach.say('noisy'); }
     session = new Session({
-      io: coach, pack, move, hasMotion, quiet, twin, day, ask: me.ask !== false, opening: open, demo: demo && !url.get('full'),
+      io: coach, pack, move, hasMotion, quiet, twin, day, ask: me.ask !== false, sit: !!me.sway, opening: open, demo: demo && !url.get('full'),
       usual: demo && !url.get('full') ? { ms: restMs, syl: null } : null, // a real person is measured every day
       learnRest: demo ? null : (ms) => usual.add(ms, days || 1),
     });
