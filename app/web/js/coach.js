@@ -169,8 +169,9 @@ export class Coach {
   now() { return this.ctx.currentTime * 1000; }
   wait(ms) { return ms <= 0 ? Promise.resolve() : new Promise((done) => this.timers.push({ at: this.now() + ms, done })); }
 
-  async speak(url, text, syl) {
-    const clip = url ? await this.player.load(url) : null;
+  /** A clip that is ready now. The beat never waits for the network: after a moment the drum takes over. */
+  ready(url) { return url ? Promise.race([this.player.load(url), new Promise((no) => setTimeout(no, 700, null))]) : null; }
+  async speak(clip, syl) {
     if (!clip) { // no voice clip: keep the rhythm with the drum, and the words stay on screen
       this.player.drum('dha');
       this.busyUntil = this.now() + 500;
@@ -182,18 +183,17 @@ export class Coach {
     await this.wait(end - this.now());
   }
   has(key) { return this.player.loaded.has(this.pack.say[key]?.url); }
-  say(key) { const s = this.pack.say[key]; return this.speak(s.url, s.text, s.text.length / 2.2); }
+  async say(key) { const s = this.pack.say[key]; return this.speak(await this.ready(s.url), s.text.length / 2.2); }
   async call(line, speed) {
-    const url = line.clips[speed] ?? line.clips.normal;
-    const clip = await this.player.load(url);
+    const clip = await this.ready(line.clips[speed] ?? line.clips.normal);
     this.player.beat(clip ? clip.ms / 1000 : 1);
     this.sim?.onCall(this.now(), clip ? clip.ms : 1000);
-    await this.speak(url, line.text, line.syl);
+    await this.speak(clip, line.syl);
   }
   async playLine(line) {
-    const clip = await this.player.load(line.clips.normal);
+    const clip = await this.ready(line.clips.normal);
     if (clip) line.ms = clip.ms;
-    await this.speak(line.clips.normal, line.text, line.syl);
+    await this.speak(clip, line.syl);
   }
   hit(counted) { this.busyUntil = this.now() + 450; if (counted) { this.player.drum('dha', undefined, 0.9); navigator.vibrate?.(30); } else this.player.drum('ti', undefined, 0.35); }
   hush() {

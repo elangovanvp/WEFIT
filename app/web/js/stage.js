@@ -254,7 +254,7 @@ export class Stage {
     return new Promise((done) => {
       const pain = kind === 'pain', spent = kind === 'spent';
       this.scene('alert');
-      const head = t(pain ? 'cue.pain' : spent ? 'cue.spent' : 'cue.ask');
+      const head = t(pain ? 'cue.pain' : spent ? 'cue.spent' : kind === 'stop' ? 'paused' : 'cue.ask');
       const f = this.free(this.down, `<h2 class="big" tabindex="-1">${head}</h2><p>${pain ? t('pain_p') : spent ? t('spent_p') : t('say_too')}</p>
         <div class="stack">${pain ? `<a class="btn fill" href="tel:112">${t('call_112')}</a>` : `<button class="btn fill" id="ok">${t('im_ok')}</button>`}<button class="btn" id="end">${t('finish')}</button></div>${ms ? `<p class="small">${t('auto')}</p>` : ''}`);
       this.text('#alarm', `${head}. ${pain ? t('pain_p') : ''}`);
@@ -263,6 +263,12 @@ export class Stage {
       f.querySelector('h2').focus();
       if (ms) wait(ms).then(() => done(null));
     });
+  }
+  /** The phone took the sound away, for a call perhaps. Everything waits until a tap brings it back. */
+  paused(resume) {
+    if (!resume) return this.sheet(null);
+    this.sheet(`<h2 tabindex="-1">${t('paused')}</h2><p>${t('paused_p')}</p><button class="btn fill" id="shut">${t('resume')}</button>`);
+    this.$('#shut').onclick = resume;
   }
   close() { this.gone = true; clearInterval(this.clock); this.watch.disconnect(); this.rope.close(); this.root.style.removeProperty('--wide'); }
 }

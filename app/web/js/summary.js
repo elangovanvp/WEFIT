@@ -11,20 +11,22 @@ import { keep, me } from './app.js';
 const FULL = { some: 2, low: 2, high: 1 };
 export const day = (d, opts = { weekday: 'long' }) => new Date(d).toLocaleDateString({ en: 'en-IN', hi: 'hi-IN', ta: 'ta-IN' }[ui()], opts);
 
-export function summary(s, { demo, pack, twin, past, active }) {
+/** What is kept of one workout, on this phone only. */
+export function record(s, { id, n, lang }) {
+  const { move, reps, sets, ended, breaths, longest, marks, next, facts, quiet } = s;
+  return { id, day: dayOf(), n, move, reps, sets, ended, lang, breaths, longest, marks: marks.filter((m) => m.length), next, facts, quiet, verse: null };
+}
+
+export function summary(s, { demo, pack, twin, past, active, id }) {
   const n = past.length + 1, pain = s.ended === 'pain', missed = Object.entries(s.missedWhy), next = new Date(Date.now() + FULL[active] * 864e5);
   let rec = null;
-  if (!demo && s.tries) { // kept on this phone only
-    const { move, reps, sets, ended, breaths, longest, marks, next: to, facts, quiet } = s;
-    rec = { day: dayOf(), n, move, reps, sets, ended, lang: pack.lang, breaths, longest, marks: marks.filter((m) => m.length), next: to, facts, quiet, verse: null };
-    me.sessions.push(rec); keep();
-  }
+  if (!demo && s.tries) { rec = record(s, { id, n, lang: pack.lang }); me.sessions.push(rec); keep(); }
   screen(`<div class="after"><div class="page">
     <h1>${t(`ended.${s.ended}`)}</h1>
     ${pain ? `<p>${t('pain_p')}</p><a class="btn fill" href="tel:112">${t('call_112')}</a>` : ''}
     ${s.reps && !pain ? `<section class="stack"><canvas class="label-art" id="art" role="img"></canvas><p class="small" id="by" role="status">${t('writing')}</p>
       <div class="row"><button class="btn fill" id="share">${t('share')}</button><button class="btn" id="save">${t('save_img')}</button></div></section>` : ''}
-    <section class="stack tight"><h2>${t('n_reps', { n: s.reps })}</h2><p>${s.reps ? t(s.quiet ? 'by_body' : s.voiceOnly || !s.twoWitnesses ? 'by_voice' : 'by_both') : ''} ${missed.map(([why, k]) => t('missed', { n: k, why: t(`missed_w.${why}`) })).join(' ')}</p></section>
+    <section class="stack tight"><h2>${t('n_reps', { n: s.reps })}</h2><p>${s.reps ? t(s.quiet ? 'by_body' : s.voiceOnly || !s.twoWitnesses ? 'by_voice' : 'by_both') : ''} ${missed.map(([why, k]) => t('missed', { n: k, why: t(`missed_w.${why}`) })).join(' ')}${s.writtenBySaaras ? ` ${t('saaras_n', { a: s.heardBySaaras, b: s.writtenBySaaras, w: `<span lang="${pack.lang}">${pack.answer.text}</span>` })}` : ''}</p></section>
     ${s.ledger.length > 1 ? `<section class="stack"><h2>${t('log_h')}</h2><ol class="log">${s.ledger.filter((e) => e.kind !== 'pace' || e.why === 'asked').map((e) => entry(e, s)).join('')}</ol></section>` : ''}
     ${twin.guesses.length ? `<section class="stack tight">${demo ? `<p class="small"><b>${t('demo_tag')}</b></p>` : ''}${reportCard(twin.guesses)}</section>` : ''}
     <section class="stack">${demo ? `<p>${t('demo_done')}</p><button class="btn go" data-go="start">${t('try_real')}</button><button class="btn wide" data-go="home">${t('home')}</button>`

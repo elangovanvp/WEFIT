@@ -236,3 +236,22 @@ test('a resting breath that is far too short is tried once more', async () => {
   assert.equal(io.log.filter((x) => x === 'say:rest_breath').length, 2);
   assert.equal(s.breaths[0].restMs, 9000);
 });
+
+test('strange answers with nobody to explain them lead to a question, not to more reps', async () => {
+  const io = phone(({ kind, n }) => (kind === 'rep' && n > 8 ? { text: 'मम्मी आ रहा हूँ' } : {}), { choice: null });
+  const s = await go(io);
+  assert.ok(io.log.includes('choose:ask'));
+  assert.equal(s.ended, 'no-reply');
+});
+
+test('without Saaras, two long answers in a row are a reason to ask, once in each set', async () => {
+  const io = phone(({ kind, n }) => (kind === 'rep' && n > 8 ? { offline: true, ms: 1600 } : { offline: true }), { choice: 'continue', deaf: true });
+  const s = await go(io);
+  assert.equal(io.log.filter((x) => x === 'choose:ask').length, s.sets);
+  assert.equal(s.ended, 'done');
+});
+
+test('what Saaras wrote down and what it recognised are counted apart', async () => {
+  const s = await go(phone(({ kind, n }) => (kind === 'rep' && n === 13 ? { text: 'मम्मी आ रहा हूँ' } : {}), { meaning: { meaning: 'other', confidence: 0.9 } }));
+  assert.equal(s.writtenBySaaras, s.heardBySaaras + 1);
+});

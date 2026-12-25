@@ -8,6 +8,7 @@ export class Ear {
   }
   set(status) { if (status !== this.status) { this.status = status; this.onStatus(status); } }
   connect() {
+    if (this.closed) return;
     const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/listen?lang=${this.lang}`);
     ws.binaryType = 'arraybuffer';
     this.ws = ws;
@@ -19,7 +20,7 @@ export class Ear {
     };
     ws.onclose = () => {
       this.set('offline'); this.giveUp();
-      if (!this.closed && this.tries++ < 6) setTimeout(() => this.connect(), 1000 * this.tries);
+      if (!this.closed) setTimeout(() => this.closed || this.connect(), Math.min(20000, 1000 * 2 ** this.tries++)); // keeps trying, slower each time
     };
   }
   /** Starts one spoken turn. Returns a promise of {text, words, waitMs}, or null if it never comes. */

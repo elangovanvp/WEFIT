@@ -42,7 +42,7 @@ export class Session {
     this.used = new Map(); this.rest = usual; this.known = !!usual; this.told = {}; this.halted = false;
     this.ledger = new Ledger();
     this.sum = {
-      move, reps: 0, voiceOnly: 0, tries: 0, heardBySaaras: 0, missedWhy: {}, breaths: [], rests: [], marks: [],
+      move, reps: 0, voiceOnly: 0, tries: 0, heardBySaaras: 0, writtenBySaaras: 0, missedWhy: {}, breaths: [], rests: [], marks: [],
       longest: null, easier: 0, harder: 0, sets: 0, ended: 'done', twoWitnesses: this.hasMotion && !this.quiet, quiet: this.quiet, ledger: this.ledger.list,
     };
     if (opening) this.ledger.add('open', { to: this.target, sets: this.plan.sets, why: opening.why });
@@ -172,7 +172,7 @@ export class Session {
     const from = this.io.now();
     await this.do(this.io.call(line, this.caller.speed));
     this.io.show({ phase: 'answer', say: this.pack.answer.text });
-    const a = await this.listen({ kind: 'rep', line: this.pack.answer, from, body: this.quiet });
+    const a = await this.listen({ kind: 'rep', line: this.pack.answer, from, body: this.quiet }, line.text);
     const j = judgeRep({ voiceAt: a.voiceAt, riseAt: a.riseAt, hasMotion: this.hasMotion, quiet: this.quiet });
     this.rep++; this.sum.tries++;
     if (this.hasMotion ? a.riseAt != null : a.heard) { this.twin?.did(1); this.lastRep = this.io.now(); }
@@ -187,6 +187,10 @@ export class Session {
     const g = this.guard.answer({ heard: a.heard, moved: a.riseAt != null });
     if (g === 'ask') throw new Interrupt('ask');
     if (g === 'nudge' && !this.quiet && this.rep - (this.told.nudge ?? -9) >= 4) { this.told.nudge = this.rep; await this.tell('nudge'); }
+    // Without Saaras no words are understood, so answers much longer than the chant are a reason to ask,
+    // once in every set: pain can start later, too.
+    this.long = this.io.canHear?.() === false && a.ms > 1000 ? (this.long ?? 0) + 1 : 0;
+    if (this.long >= 2 && !this.told.long) { this.told.long = true; throw new Interrupt('ask'); }
     // A phone on the table cannot feel a squat, so say so instead of silently counting nothing.
     this.flat = j.why === 'no-move' || (this.quiet && !j.counted) ? (this.flat ?? 0) + 1 : 0;
     if (this.flat === 2) await this.tell('hold');
@@ -395,13 +399,15 @@ export class Session {
   /** Runs when Saaras has written down an answer. It can be seconds late, so it never blocks. */
   async onWords(w, expected, kind, a = {}) {
     if (this.over || !w) return;
-    const read = readWords(w.text, expected);
+    const read = readWords(w.text, expected, a.call);
     this.io.show({ saaras: w.text, saarasMs: w.waitMs });
     if (read === 'pain' || read === 'stop') { this.takeBack(a); return this.interrupt(read); }
-    if (read === 'chant') { if (kind === 'rep') this.sum.heardBySaaras++; return; }
+    if (kind === 'rep') this.sum.writtenBySaaras++;
+    if (read === 'chant') { this.strange = 0; if (kind === 'rep') this.sum.heardBySaaras++; return; }
     if (read !== 'unsure') return;
     const m = await this.io.meaning(w.text, expected).catch(() => null);
-    if (!m || m.confidence < 0.6 || this.over) return;
+    if (!m) { this.strange = (this.strange ?? 0) + 1; if (this.strange >= 3) { this.strange = 0; this.interrupt('ask'); } return; } // other words again and again, and nobody to ask what they mean
+    if (m.confidence < 0.6 || this.over) return;
     this.io.show({ prism: m.meaning });
     if (m.meaning === 'pain' || m.meaning === 'stop') { this.takeBack(a); this.interrupt(m.meaning); }
     else if (m.meaning === 'slower' || m.meaning === 'tired') { this.caller.move('easier'); this.sum.easier++; this.sayEasier = true; }
@@ -414,8 +420,9 @@ export class Session {
   }
 
   // ---------- helpers ----------
-  async listen(opts) {
+  async listen(opts, call = '') {
     const a = await this.do(this.io.listen({ ...opts, lag: this.lag }));
+    a.call = call;
     a.delayMs = a.heard ? Math.max(0, a.delayMs - this.lag) : null;
     a.words?.then((w) => this.onWords(w, opts.line.text, opts.kind, a));
     return a;

@@ -1,6 +1,14 @@
 // Keeps the app and the caller's voice clips on the phone, so a weak network cannot break the beat.
-const SHELL = 'wefit-shell-1', CLIPS = 'wefit-clips-1';
-self.addEventListener('install', () => self.skipWaiting());
+const SHELL = 'wefit-shell-2', CLIPS = 'wefit-clips-1', PATIENCE = 2500;
+const FILES = ['./', 'style.css', 'manifest.webmanifest', 'icon.svg', 'api/pack/hi', 'api/pack/ta',
+  ...['app', 'charts', 'coach', 'crew', 'ear', 'engine', 'figure', 'guard', 'label', 'mic-worklet', 'motion', 'pages', 'player', 'rope', 'session', 'sim', 'stage', 'store', 'summary', 'text', 'twin', 'ui', 'voice', 'why'].map((f) => `js/${f}.js`),
+  ...['latn', 'deva', 'taml'].flatMap((s) => [500, 800].map((w) => `fonts/anek-${s}-${w}.woff2`))];
+
+self.addEventListener('install', (e) => e.waitUntil((async () => {
+  const c = await caches.open(SHELL);
+  await Promise.allSettled(FILES.map((f) => c.add(new Request(f, { cache: 'no-cache' }))));
+  await self.skipWaiting();
+})()));
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k !== SHELL && k !== CLIPS) await caches.delete(k);
   await self.clients.claim();
@@ -8,22 +16,21 @@ self.addEventListener('activate', (e) => e.waitUntil((async () => {
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/ws/')) return;
-  if (u.pathname.startsWith('/clips/')) { // clips never change, so the saved copy is always right
-    e.respondWith((async () => {
-      const c = await caches.open(CLIPS), hit = await c.match(u.pathname);
-      if (hit) return hit;
-      const r = await fetch(e.request);
-      if (r.ok) c.put(u.pathname, r.clone());
-      return r;
-    })());
-  } else if (!u.pathname.startsWith('/api/') || u.pathname.startsWith('/api/pack/')) { // newest first, saved copy if offline
-    e.respondWith((async () => {
-      const c = await caches.open(SHELL);
-      try {
-        const r = await fetch(e.request);
-        if (r.ok) c.put(u.pathname, r.clone());
-        return r;
-      } catch { return (await c.match(u.pathname)) || Response.error(); }
-    })());
-  }
+  if (u.pathname.startsWith('/clips/')) e.respondWith(savedFirst(e.request, u.pathname)); // clips never change
+  else if (!u.pathname.startsWith('/api/') || u.pathname.startsWith('/api/pack/')) e.respondWith(newestFirst(e, u.pathname));
 });
+async function savedFirst(request, key) {
+  const c = await caches.open(CLIPS), hit = await c.match(key);
+  if (hit) return hit;
+  const r = await fetch(request);
+  if (r.ok) c.put(key, r.clone());
+  return r;
+}
+/** The newest file if it comes soon, else the saved one. A network that hangs must not hold the app. */
+async function newestFirst(e, key) {
+  const c = await caches.open(SHELL);
+  const fresh = fetch(e.request).then((r) => { if (r.ok) e.waitUntil(c.put(key, r.clone())); return r; });
+  const saved = c.match(key);
+  const quick = await Promise.race([fresh.catch(() => null), new Promise((ok) => setTimeout(ok, PATIENCE, null))]);
+  return quick ?? (await saved) ?? fresh;
+}

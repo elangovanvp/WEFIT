@@ -2,7 +2,8 @@
 // mean something. Plain code decides first. Prism is asked only when code is not sure.
 
 const WORDS = {
-  pain: ['दर्द', 'चक्कर', 'चोट', 'मोच', 'घबराहट', 'साँस नहीं', 'सांस नहीं', 'सीने', 'உயிர்', 'வலி', 'தலை சுத்த', 'மயக்க', 'நெஞ்சு', 'pain', 'hurt', 'dizzy', 'chest', 'faint', "can't breathe", 'पेन', 'डिज़ी'],
+  pain: ['दर्द', 'चक्कर', 'चोट', 'मोच', 'घबराहट', 'साँस नहीं', 'सांस नहीं', 'सीने', 'உயிர்', 'வலி', 'தலை சுத்த', 'மயக்க', 'நெஞ்சு', 'pain', 'hurt', 'dizzy', 'chest', 'faint', "can't breathe", 'पेन', 'डिज़ी',
+    'बचाओ', 'मदद', 'गिर गय', 'बेहोश', 'help', 'உதவி', 'காப்பாத்', 'விழுந்து'],
   stop: ['रुको', 'रुक जा', 'रोको', 'बंद करो', 'बस करो', 'ठहरो', 'நிறுத்து', 'போதும்', 'நில்லு', 'stop', 'pause', 'wait', 'स्टॉप', 'ஸ்டாப்'],
 };
 // Lines that contain a stop word on purpose must not stop the workout.
@@ -83,11 +84,11 @@ export function isChant(heard, expected) {
 }
 
 /** 'pain' | 'stop' | 'chant' | 'unsure' | 'empty' */
-export function readWords(heard, expected) {
+export function readWords(heard, expected, call = '') {
   const h = tidy(heard);
   if (!h) return 'empty';
   const e = tidy(expected);
-  const said = h.replace(HARMLESS, ' '), line = e.replace(HARMLESS, ' ');
+  const said = h.replace(HARMLESS, ' '), line = `${e} ${tidy(call)}`.replace(HARMLESS, ' '); // the call itself may hold such a word
   for (const kind of ['pain', 'stop']) {
     if (WORDS[kind].some((w) => said.includes(tidy(w)) && !line.includes(tidy(w)))) return kind;
   }

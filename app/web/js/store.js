@@ -7,8 +7,24 @@ export function load() {
 }
 /** Whole days since the last workout. */
 export const daysSince = (day, now = Date.now()) => (day ? Math.max(0, Math.round((new Date(dayOf(new Date(now))).getTime() - new Date(day).getTime()) / 864e5)) : 0);
-export function save(data) { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* private mode */ } }
-export function wipe() { try { localStorage.removeItem(KEY); } catch { /* private mode */ } return clips.clear(); }
+/** Another open tab may have saved a workout meanwhile, so workouts are joined by their id and never overwritten. */
+export function save(data) {
+  try {
+    const old = JSON.parse(localStorage.getItem(KEY) || '{}'), there = old.sessions ?? [], mine = new Set(data.sessions.map((s) => s.id));
+    const lost = there.filter((s) => s.id && !mine.has(s.id));
+    data.sessions = [...data.sessions, ...lost].sort((a, b) => (a.id ?? 0) - (b.id ?? 0)); // "last time" is the last one
+    if ((old.twin?.guesses?.length ?? 0) > (data.twin?.guesses?.length ?? 0) && lost.length) Object.assign(data, { twin: old.twin, usual: old.usual });
+    localStorage.setItem(KEY, JSON.stringify(data));
+  } catch { /* private mode */ }
+}
+/** The workout that is running now, saved after every set. If the page dies, it is found again next time. */
+export const draft = {
+  put(s) { try { localStorage.setItem(`${KEY}.draft`, JSON.stringify({ at: Date.now(), ...s })); } catch { /* private mode */ } },
+  drop() { try { localStorage.removeItem(`${KEY}.draft`); } catch { /* private mode */ } },
+  /** Left alone while it is fresh, because it may belong to a workout that is still running in another tab. */
+  take() { try { const s = JSON.parse(localStorage.getItem(`${KEY}.draft`)); if (!s || Date.now() - s.at < 180000) return null; this.drop(); return s; } catch { return null; } },
+};
+export function wipe() { try { localStorage.removeItem(KEY); localStorage.removeItem(`${KEY}.draft`); } catch { /* private mode */ } return clips.clear(); }
 
 export const dayOf = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export function mondayOf(d = new Date()) {

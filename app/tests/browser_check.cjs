@@ -1,0 +1,82 @@
+// Runs whole workouts in a hidden browser against the real server. Needs Playwright (npm i playwright).
+//
+//   node tests/browser_check.cjs http://localhost:8321 [folder for pictures] [names...]
+//
+// "demo" checks use the app's own demo. "real" checks take the path of a real user: a robot answers
+// through the microphone and moves through the phone's motion sensor, and the app cannot tell.
+const { chromium } = require('playwright');
+const fs = require('fs');
+
+const [, , BASE = 'http://localhost:8321', OUT = '', ...ONLY] = process.argv;
+const PHONE = { width: 390, height: 844 };
+
+/** Lives in the page. It hears nothing special: it only reads the phase that a person would see. */
+function robot(plan) {
+  if (sessionStorage.robotOff) return;
+  let ctx, out, y = 0, v = 0, move = null, tries = 0;
+  const clip = {}, load = async (u) => (clip[u] ??= await ctx.decodeAudioData(await (await fetch(u)).arrayBuffer()));
+  const start = () => { ctx ??= new AudioContext(); out ??= ctx.createMediaStreamDestination(); ctx.resume(); return out.stream; };
+  navigator.mediaDevices.getUserMedia = async () => { window.askedMic = true; return start(); };
+  const say = async (u, times = 1, wait = 0.35) => { start(); const b = await load(u); let at = ctx.currentTime + wait; for (let i = 0; i < times; i++) { const s = ctx.createBufferSource(); s.buffer = b; s.connect(out); s.start(at); at += b.duration - 0.25; } };
+  let ready = 0, riseAt = 0; // a body finishes going down before it can rise
+  const go = (depth, ms, wait) => { const at = Math.max(performance.now() + wait, ready); ready = at + ms + 120; if (depth === 0) riseAt = at; setTimeout(() => { move = { from: y, to: depth, t0: performance.now(), ms }; }, at - performance.now()); };
+  setInterval(() => { // position first, then the push a real sensor would feel
+    const t = performance.now(); let a = 0;
+    if (move) { const w = move.ms / 1000, p = (t - move.t0) / move.ms; if (p >= 1) { y = move.to; move = null; } else a = ((move.to - move.from) * Math.PI ** 2 * Math.cos(Math.PI * p)) / (2 * w * w); }
+    const n = () => (Math.random() - 0.5) * 0.2;
+    if (!plan.noMotion) dispatchEvent(new DeviceMotionEvent('devicemotion', { accelerationIncludingGravity: { x: n(), y: (9.81 + a) * 0.95 + n(), z: (9.81 + a) * 0.31 + n() }, interval: 16 }));
+  }, 16);
+  let pack, last = '';
+  setInterval(async () => {
+    const w = window.wefit, ph = w?.state.phase, key = ph + w?.state.rep + w?.state.say;
+    if (!ph || key === last) return;
+    last = key;
+    pack ??= await (await fetch(`/api/pack/${plan.lang}`)).json();
+    if (ph === 'call') { tries++; if (tries !== plan.lazy) go(-0.38, plan.down ?? 900, 250); }
+    if (ph === 'answer') { if (tries !== plan.lazy) go(0, plan.up ?? 850, 300); if (!plan.quiet && tries !== plan.mute) say(pack.answer.clips.normal, 1, Math.max(0.35, (riseAt - performance.now()) / 1000 + 0.05)); } // people shout as they rise
+    if (['try', 'warm-answer'].includes(ph) && !plan.quiet) say(pack.answer.clips.normal);
+    if (ph === 'breathing') say(pack.refrain.clips.normal, w.state.set ? (plan.breath ?? 4) : 6);
+    if (ph === 'repeat') { const l = [...pack.ladder].find((x) => x.text === w.state.say); if (l) say(l.clips.normal); }
+  }, 60);
+}
+
+const past = (more) => ({ okOn: new Date().toISOString().slice(0, 10), ui: 'en', sessions: [{ id: 1, day: new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10), n: 1, move: 'squat', reps: 8, sets: 2, next: 4, ended: 'done', breaths: [], marks: [] }], ...more });
+const CHECKS = {
+  'demo-hi': { query: 'lang=hi&ui=en', click: 'demo', want: (s) => s.ended === 'done' && s.reps === s.tries - 1 && s.missedWhy['no-move'] === 1 && s.breaths.length === 2 },
+  'demo-ta': { query: 'lang=ta&ui=ta&move=chair', click: 'demo', want: (s) => s.ended === 'done' && s.reps === s.tries - 1 },
+  'real-hi': { robot: { lang: 'hi', lazy: 2, mute: 3 }, store: past({ lang: 'hi' }), query: 'lang=hi', click: 'start', want: (s) => s.ended === 'done' && s.missedWhy['no-move'] === 1 && s.missedWhy['no-voice'] === 1 && s.reps === s.tries - 2 },
+  'real-slow-ta': { robot: { lang: 'ta', down: 2300, up: 1800 }, store: past({ lang: 'ta' }), query: 'lang=ta', click: 'start', want: (s) => s.ended === 'done' && s.reps >= s.tries - 1 },
+  'quiet-hi': { robot: { lang: 'hi', quiet: true }, store: past({ lang: 'hi', quiet: true }), query: 'lang=hi', click: 'start', want: (s, page) => s.ended === 'done' && s.reps >= s.tries - 1 && !page.askedMic && !s.breaths.length },
+  'voice-only-hi': { robot: { lang: 'hi', noMotion: true }, store: past({ lang: 'hi' }), query: 'lang=hi', click: 'start', want: (s) => s.ended === 'done' && s.reps === s.tries && s.voiceOnly === s.reps },
+};
+
+async function check(browser, name, c) {
+  const context = await browser.newContext({ viewport: PHONE }), page = await context.newPage(), errors = [], from = Date.now();
+  page.on('pageerror', (e) => errors.push(e.message));
+  if (c.robot) await page.addInitScript(robot, c.robot);
+  if (c.store) await page.addInitScript((s) => { if (!localStorage['wefit.v1']) localStorage['wefit.v1'] = JSON.stringify(s); }, c.store);
+  await page.goto(`${BASE}/?${c.query}&nofresh=1`);
+  await page.click(`[data-go=${c.click}]`);
+  const seen = [];
+  let s = null;
+  while (Date.now() - from < 200000 && !s) {
+    const now = await page.evaluate(() => (window.wefitSummary ? { end: window.wefitSummary, page: { askedMic: !!window.askedMic } } : { phase: window.wefit?.state.phase, why: window.wefit?.state.why }));
+    if (now.end) { s = now; break; }
+    if (now.phase && now.phase !== seen.at(-1)) { seen.push(now.phase); if (OUT && seen.filter((x) => x === now.phase).length === 1) await page.screenshot({ path: `${OUT}/${name}-${String(seen.length).padStart(2, '0')}-${now.phase}.png` }).catch(() => {}); }
+    await page.waitForTimeout(150);
+  }
+  if (OUT && s) { await page.waitForTimeout(1500); await page.screenshot({ path: `${OUT}/${name}-end.png`, fullPage: true }); }
+  const ok = !!s && c.want(s.end, s.page) && !errors.length;
+  console.log(`${ok ? 'ok    ' : 'NOT OK'} ${name}  ${((Date.now() - from) / 1000).toFixed(0)} s  ${s ? JSON.stringify({ reps: s.end.reps, tries: s.end.tries, missed: s.end.missedWhy, ended: s.end.ended, shares: s.end.breaths.map((b) => +b.share.toFixed(2)), rests: s.end.rests, marks: s.end.marks.map((m) => m.join(' ')), next: s.end.next }) : `stuck after ${seen.slice(-4).join(' > ')}`}${errors.length ? ` ERRORS ${errors.join('; ')}` : ''}`);
+  await context.close();
+  return ok;
+}
+
+(async () => {
+  if (OUT) fs.mkdirSync(OUT, { recursive: true });
+  const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+  const names = ONLY.length ? ONLY : Object.keys(CHECKS), results = [];
+  for (let i = 0; i < names.length; i += 3) results.push(...await Promise.all(names.slice(i, i + 3).map((n) => check(browser, n, CHECKS[n])))); // three at a time, so the timing stays honest
+  await browser.close();
+  process.exitCode = results.every(Boolean) ? 0 : 1;
+})();
