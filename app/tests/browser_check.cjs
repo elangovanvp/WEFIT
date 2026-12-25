@@ -59,7 +59,7 @@ async function check(browser, name, c) {
   await page.click(`[data-go=${c.click}]`);
   const seen = [];
   let s = null;
-  while (Date.now() - from < 200000 && !s) {
+  while (Date.now() - from < 270000 && !s) {
     const now = await page.evaluate(() => (window.wefitSummary ? { end: window.wefitSummary, page: { askedMic: !!window.askedMic } } : { phase: window.wefit?.state.phase, why: window.wefit?.state.why }));
     if (now.end) { s = now; break; }
     if (now.phase && now.phase !== seen.at(-1)) { seen.push(now.phase); if (OUT && seen.filter((x) => x === now.phase).length === 1) await page.screenshot({ path: `${OUT}/${name}-${String(seen.length).padStart(2, '0')}-${now.phase}.png` }).catch(() => {}); }

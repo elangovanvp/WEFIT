@@ -71,6 +71,7 @@ Open <http://localhost:8321> and tap **Watch the demo**. It needs no microphone:
 npm test                                                  # rules, twin, movement and whole workouts (Node 22 or newer)
 python -m unittest tests.test_server                      # server, with a fake Saaras: no key or internet needed
 node tests/browser_check.cjs http://localhost:8321        # whole workouts in a hidden browser (needs Playwright)
+node tests/recovery_check.cjs http://localhost:8321       # a phone call, a missing file, no network, a dead page
 ```
 
 ### What we know, and how
