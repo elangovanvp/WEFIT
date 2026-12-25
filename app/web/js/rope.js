@@ -147,7 +147,8 @@ export class Rope {
     g.fillStyle = css(this.top); g.fillRect(0, 0, W, H);
     this.field();
     if (!this.hidden) { if (this.mode === 'breath') this.drawBreath(); else this.drawSet(); }
-    this.onLine?.(this.line.x * H, this.D);
+    const y = this.line.x * H, set = this.mode !== 'breath' && !this.hidden, G = this.gap.x, up = 1.5 * this.lift; // the edges of the strands, see strands()
+    this.onLine?.(y - (set ? this.D * (0.42 + 0.78 * G + Math.max(0, up - 1.56 * G)) : 0), y + (set ? this.D * (0.42 + 0.78 * G + Math.max(0, -up)) : 0));
   }
   field() {
     const { g, W, H } = this, step = W / this.n;

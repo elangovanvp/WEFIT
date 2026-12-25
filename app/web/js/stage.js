@@ -38,7 +38,7 @@ export class Stage {
     this.$ = (s) => root.querySelector(s);
     this.up = this.$('#up'); this.down = this.$('#down');
     this.calm = calm();
-    this.rope = new Rope(this.$('#rope'), { calm: this.calm, onLine: (y, D) => this.wipe(y, D) });
+    this.rope = new Rope(this.$('#rope'), { calm: this.calm, onLine: (top, low) => this.wipe(top, low) });
     this.rope.names = [t('s_voice'), t('s_body')];
     this.clear();
     this.rope.scene({ ...SCENES.them, line: 1 - this.foot, now: true });
@@ -61,9 +61,9 @@ export class Stage {
     bar(INK.call);
   }
   /** The rope's edge is the only wipe in the app: above it you see one word, below it the other. */
-  wipe(y) {
-    this.up.style.clipPath = `inset(0 0 ${Math.max(0, this.rope.H - y).toFixed(1)}px 0)`;
-    this.down.style.clipPath = `inset(${Math.max(0, y).toFixed(1)}px 0 0 0)`;
+  wipe(top, low) { // the canvas lies under the words, so each word ends at the rope's edge and never lies on it
+    this.up.style.clipPath = `inset(0 0 ${Math.max(0, this.rope.H - top).toFixed(1)}px 0)`;
+    this.down.style.clipPath = `inset(${Math.max(0, low).toFixed(1)}px 0 0 0)`;
   }
   text(sel, v) { const el = typeof sel === 'string' ? this.$(sel) : sel; if (el && el.textContent !== v) el.textContent = v; }
   /** A short note under the rope. Where it would lie on the rope, it is only read aloud: the caller says it, too. */

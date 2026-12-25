@@ -41,7 +41,7 @@ const fit = { ui: 'en', lang: 'hi', okOn: today, okAt: 1, taught: ['squat'], act
       const p = await page(fit); await p.click('#start'); await phase(p, 'baseline'); await words(p, 'मैं मरना चाहता हूँ');
       await p.waitForSelector('a[href="tel:14416"]', { timeout: 5000 }); const back = await p.isVisible('#wrong'); await pic(p, 'heavy'); await p.click('#end');
       await p.waitForFunction(() => window.wefitSummary, null, { timeout: 15000 }); await p.waitForTimeout(300); const calm = await p.isVisible('a[href="tel:14416"]') && !(await p.isVisible('canvas')), diary = JSON.stringify(await store(p));
-      say(!back && calm && !/heavy|मरना/.test(diary) && !p.errs.length, 'heavy words: a number to call, no score, and no trace in the diary', JSON.stringify({ back, calm, e: p.errs }));
+      say(back && calm && !/heavy|मरना/.test(diary) && !p.errs.length, 'heavy words: a number to call, a way back when a word was misheard, no score, and no trace in the diary', JSON.stringify({ back, calm, e: p.errs }));
     }),
     part('stop button', async () => { // "Something hurts", tapped
       const p = await page(fit); await p.click('#start'); await phase(p, 'baseline'); await p.evaluate(() => window.wefit.session.interrupt('stop')); await p.click('#hurts', { timeout: 5000 });

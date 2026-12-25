@@ -1,0 +1,10 @@
+# Legs, pain, breaks, and what comes after 15 easy reps
+
+The rules around the breath twin. All of them are in `web/js/why.js`, and `tests/opening.test.mjs` checks them. The limits are our own careful rules, not taken from a study.
+
+- **Legs need longer than breath.** Breath comes back in minutes, legs need days. So a workout grows by at most about half in a week (or six reps, if that is more), however easy your breath was. For people who say they move a lot it may double. In the first weeks this limit often decides, and "Why?" says so. 
+- **So it asks your muscles.** Before the next workout one tap says how they felt after the last one: fresh, a bit stiff or sore. Fresh twice, and the plan may grow faster (half or six). A bit stiff, and today is not bigger than last time. Sore, and it is a short, light day. In our test one made-up breath with four kinds of muscles got four different plans. These limits are our own careful rule, not taken from a study.
+- **After pain there is no workout until tomorrow.** Then the health questions come again, and the next one is small, with no set that grows. If a word was misheard, the red page shows what it heard, and one tap takes you back to your set. A bare "no" to "Did you stop? All okay?" is asked once more: "Is something wrong?" And "not much pain" counts as pain. After no breath or no answer the next one starts lower too. If your breath did not come back, or something hurt, twice within eight workouts, it tells you to see a doctor and asks the health questions again. Good days in between do not cancel that. If you stopped early, nothing is added. After three weeks away it starts lower and grows from there, not from your old best. None of these days ever brings a harder step, and neither does every fourth day in a row.
+- **After 15 easy reps it goes slower, not longer.** The same move, fewer times, with a stop at the bottom. Later the stop gets longer, and then there is a fourth set. People who move a lot, or for whom 15 squats got easy, also get **split squats**: one foot in front, a wall near by, and the other foot after each set.
+
+[Back to the README](../README.md)

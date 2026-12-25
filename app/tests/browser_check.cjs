@@ -50,6 +50,13 @@ const CHECKS = {
   'voice-only-hi': { robot: { lang: 'hi', noMotion: true }, store: past({ lang: 'hi' }), query: 'lang=hi', click: 'start', want: (s) => s.ended === 'done' && s.reps === s.tries && s.voiceOnly === s.reps },
 };
 
+/** How much of a word's box is really dark on the screen. A word can stand in the page and still be hidden under something. */
+async function darkShare(page, sel) {
+  const clip = await page.locator(sel).boundingBox(); if (!clip) return 0;
+  const png = (await page.screenshot({ clip })).toString('base64');
+  return page.evaluate(async (png) => { const i = await createImageBitmap(new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))], { type: 'image/png' })), g = new OffscreenCanvas(i.width, i.height).getContext('2d'); g.drawImage(i, 0, 0); const d = g.getImageData(0, 0, i.width, i.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] + d[k + 1] + d[k + 2] < 240) n++; return n / (d.length / 4); }, png);
+}
+
 async function check(browser, name, c) {
   const context = await browser.newContext({ viewport: PHONE }), page = await context.newPage(), errors = [], from = Date.now();
   page.on('pageerror', (e) => errors.push(e.message));
@@ -59,11 +66,12 @@ async function check(browser, name, c) {
   await page.goto(`${BASE}/?${c.query}&nofresh=1`);
   await page.click(`[data-go=${c.click}]`);
   const seen = [];
-  let s = null;
+  let s = null, dark = null;
   while (Date.now() - from < 270000 && !s) {
     const now = await page.evaluate(() => (window.wefitSummary ? { end: window.wefitSummary, page: { askedMic: !!window.askedMic } } : { phase: window.wefit?.state.phase, why: window.wefit?.state.why }));
     if (now.end) { s = now; break; }
     if (now.phase && now.phase !== seen.at(-1)) { seen.push(now.phase); if (OUT && seen.filter((x) => x === now.phase).length === 1) await page.screenshot({ path: `${OUT}/${name}-${String(seen.length).padStart(2, '0')}-${now.phase}.png` }).catch(() => {}); }
+    if (now.phase === 'answer' && dark === null && c.click === 'demo') { await page.waitForTimeout(350); dark = await darkShare(page, '#down .band .word'); if (dark < 0.08) errors.push(`the word to shout cannot be seen (${(dark * 100).toFixed(1)}% dark)`); }
     await page.waitForTimeout(150);
   }
   if (OUT && s) { await page.waitForTimeout(1500); await page.screenshot({ path: `${OUT}/${name}-end.png`, fullPage: true }); }
