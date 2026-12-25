@@ -60,6 +60,8 @@ It is not a heart rate and not a medical measure.
 
 **Why we send Saaras no hints.** Saaras can be told which words to expect. When we did that, it reported the expected line for plain panting, and even for silence. Without the hint it returned nothing, which is correct. So the app compares by sound instead: Saaras often writes the shout "हईशा" as "हे शाह!".
 
+**What it costs.** Only voice is sent, never silence. In a test workout of 7 minutes (3 sets, 32 counted reps, a made-up body) the phone sent 164 seconds of sound. At the list price of ₹0.49 a minute that is about **₹1.34**. The saved caller voice costs nothing again. One day is limited to 90 minutes of sound for all visitors together, about ₹44. Change it with `WEFIT_MAX_LISTEN_SECONDS`.
+
 ## Run it
 
 You need Python 3.11 or newer and a [Sarvam API key](https://indus.sarvam.ai/developer).
