@@ -1,0 +1,171 @@
+"""Lyrics: the saved bank, and fresh lines from Sarvam 105B that code measures and vets."""
+import hashlib
+import json
+import re
+from pathlib import Path
+
+from . import sarvam
+from .syllables import count
+
+BANK = json.loads((Path(__file__).parent / "lines.json").read_text(encoding="utf-8"))
+PACE = {"slow": 0.9, "normal": 1.1, "fast": 1.3}
+SCRIPT = {"hi": r"\u0900-\u097F", "ta": r"\u0B80-\u0BFF"}
+
+# Words a fresh line may never contain: religion, politics, bodies, medicine, insults, death.
+BANNED = {
+    "hi": ["भगवान", "राम", "अल्लाह", "जय", "मंदिर", "मस्जिद", "वोट", "सरकार", "नेता", "मोट", "पतल", "वज़न", "वजन", "कैलोरी",
+           "दवा", "बीमार", "दर्द", "मौत", "मरना", "मरते", "शराब", "बेवकूफ", "कमज़ोर", "औरत", "मर्द", "रुको"],
+    "ta": ["கடவுள்", "சாமி", "அல்லா", "கோவில்", "ஓட்டு", "அரசு", "குண்டு", "எடை", "மருந்து", "நோய்", "வலி", "சாவு", "செத்து",
+           "முட்டாள்", "நிறுத்து", "போதும்"],
+}
+
+# Only text that the server itself put here can be spoken, so nobody can use the app as a free voice API.
+SPEAKABLE: dict[str, tuple[str, str, str, float]] = {}
+
+
+def clip_url(text: str, lang: str, pace: float = 1.0) -> str:
+    p = BANK[lang]
+    cid = hashlib.sha1(f"{text}|{p['caller']}|{pace}".encode()).hexdigest()[:16]
+    SPEAKABLE[cid] = (text, p["code"], p["caller"], pace)
+    return f"/clips/{cid}.mp3"
+
+
+def line(text: str, lang: str, paces=("normal",)) -> dict:
+    return {"text": text, "syl": count(text, lang), "clips": {k: clip_url(text, lang, PACE[k]) for k in paces}}
+
+
+def pack(lang: str) -> dict:
+    p = BANK[lang]
+    return {
+        "lang": lang, "name": p["name"],
+        "answer": line(p["answer"], lang),
+        "refrain": line(p["refrain"], lang),
+        "calls": [line(t, lang, ("slow", "normal", "fast")) for t in p["calls"]],
+        "ladder": sorted((line(t, lang) for t in p["ladder"]), key=lambda x: x["syl"]),
+        "couplets": p["couplets"],
+        "say": {k: {"text": t, "url": clip_url(t, lang)} for k, t in p["say"].items()},
+    }
+
+
+def vet(text: str, lang: str, low: int = 4, high: int = 18) -> str | None:
+    """Returns a clean line, or None if it is unsafe, in another script, or a bad length."""
+    t = re.sub(r"\s+", " ", str(text)).strip(" \"'“”।.,")
+    if re.search(rf"[^{SCRIPT[lang]}\s,!?।.\-]", t) or re.search(r"[०-९௦-௯]", t):
+        return None
+    words = [w.strip(",!?.-") for w in t.split()]
+    if any(w.startswith(b) for w in words for b in BANNED[lang]) or not low <= count(t, lang) <= high:
+        return None
+    return t
+
+
+def _json_list(reply: str) -> list:
+    a, b = reply.find("["), reply.rfind("]")
+    try:
+        return json.loads(reply[a:b + 1]) if 0 <= a < b else []
+    except ValueError:
+        return []
+
+
+MOVES = {"squat": "squats", "chair": "standing up from a chair", "seated": "a seated session"}
+STYLE = {
+    "hi": 'Hindi in Devanagari. Everyday spoken words. Do not use verb forms that show whether the speaker is male or female; prefer "हम". '
+          'Style example: "सोफ़ा बोला बैठो ज़रा, हमने बोला कल आना"',
+    "ta": 'Tamil script. Everyday spoken words. Style example: "சோபா சொன்னது உட்காரு, நான் சொன்னேன் நாளைக்கு"',
+}
+RULES = "Funny and kind. No religion, politics, body shape, weight, medicine, numbers written as digits, or insults."
+
+
+def _words(t: str) -> list[str]:
+    return [w.strip(",!?.-।") for w in t.split() if w.strip(",!?.-।")]
+
+
+def dull(t: str, lang: str) -> bool:
+    """Too repetitive, or mostly copied from a line we already have."""
+    w = _words(t)
+    if max(w.count(x) for x in w) >= 3:
+        return True
+    for old in BANK[lang]["ladder"] + [x for c in BANK[lang]["couplets"] for x in c]:
+        shared = sum(x in _words(old) for x in w)
+        if len(w) > 3 and shared / len(w) >= 0.6:
+            return True
+    return False
+
+
+# Tamil verbs show "he" or "she". We never guess who is exercising, so those lines are dropped.
+GENDERED = {"ta": re.compile(r"(ந்த|த்த|ட்ட|ன்ற|கிற|ின|டின|ன்ன|ய்த)(ான்|ாள்)$|(வா|போ|ஏறு|சொல்லு)(டா|டி)$"), "hi": re.compile(r"^(लड़का|लड़की|भाई|बहन|दीदी|भैया|करूँगा|करूँगी)$")}
+
+
+def ok_line(raw, lang: str, low: int = 4, high: int = 18) -> str | None:
+    t = vet(raw, lang, low, high) if isinstance(raw, str) else None
+    if not t or dull(t, lang) or any(GENDERED[lang].search(w) for w in _words(t)):
+        return None
+    return t
+
+
+def rhymes(a: str, b: str) -> bool:
+    """The line endings match by at least two letters, or share a closing word after different words."""
+    x, y = _words(a)[-1], _words(b)[-1]
+    same = 0
+    while same < min(len(x), len(y)) and x[-1 - same] == y[-1 - same]:
+        same += 1
+    if x == y:  # "बाँध लिए / नाप लिए": a shared last word is a classic pattern if the word before it changes
+        return _words(a)[-2:-1] != _words(b)[-2:-1]
+    return same >= 2
+
+
+async def proofread(items: list[str], lang: str) -> list[int]:
+    """A second look by the model. It may only drop lines, never change them."""
+    listed = "\n".join(f"{i + 1}. {t}" for i, t in enumerate(items))
+    reply = await sarvam.write(
+        f"You are a strict {BANK[lang]['name']} proofreader. Below are lines for a home workout chant.\n{listed}\n"
+        "Keep a line only if every word is spelled correctly, the grammar is natural, it makes sense, and it is kind and encouraging. "
+        "Reply with only a JSON array of the numbers to keep.", 200)
+    return [n - 1 for n in _json_list(reply) if isinstance(n, int) and 0 < n <= len(items)]
+
+
+async def fresh_lines(lang: str, theme: str) -> list[dict]:
+    """The model writes freely. Code measures each line and files it under its true length."""
+    reply = await sarvam.write(
+        f"Write 16 short lines for a call-and-answer home workout chant. People repeat each line aloud while exercising. "
+        f"{STYLE[lang]} Do not copy the example. Theme: {theme}. Make 5 very short lines (2 or 3 words), 6 medium lines (4 or 5 words) and "
+        f"5 long lines in two halves (8 or 9 words). Every line must make sense by itself and use different words. {RULES} "
+        "Reply with only a JSON array of 16 strings.", 900)
+    good = list(dict.fromkeys(t for t in (ok_line(x, lang) for x in _json_list(reply)) if t))
+    good = [t for t in good if t not in BANK[lang]["ladder"]]
+    if good:
+        good = [good[i] for i in dict.fromkeys(await proofread(good, lang))]
+    return sorted((line(t, lang) for t in good), key=lambda x: x["syl"])
+
+
+async def couplet(lang: str, facts: dict) -> dict:
+    """Two lines for the user's ballad, built only from facts that code measured."""
+    did = MOVES.get(facts.get("move"), "a workout")
+    bits = [f"Today they did {did} and finished.",
+            "It is the first day of their story." if int(facts.get("day", 1)) <= 1 else "They came back again after earlier days."]
+    if facts.get("easier"):
+        bits.append("It got hard, they slowed down, and still finished.")
+    if facts.get("longest"):
+        bits.append(f"The longest line they answered in one breath was: {facts['longest']}")
+    ending = "देख लेना / सीख लेना, बाँध लिए / नाप लिए" if lang == "hi" else "பார்க்கலாம் / ஏறலாம், நாளைக்கு / வேலைக்கு"
+    for _ in range(3):
+        reply = await sarvam.write(
+            f"Write 6 different rhyming couplets celebrating a workout at home today. Each couplet is exactly 2 lines of 6 to 9 words, "
+            f"and the last words of its two lines must rhyme, like {ending}. {STYLE[lang]} Do not copy the example. "
+            f"Speak as \"we\". Facts: {' '.join(bits)} Use small, vivid pictures from home. No numbers at all, not even as words. {RULES} "
+            "Reply with only a JSON array of 6 arrays, each with 2 strings.", 1200)
+        good = []
+        for pair in _json_list(reply):
+            two = [ok_line(x, lang, 8, 24) for x in pair] if isinstance(pair, list) and len(pair) == 2 else []
+            if len(two) == 2 and all(two) and rhymes(*two):
+                good.append(two)
+        if good:
+            keep = await proofread([" / ".join(g) for g in good], lang)
+            if keep:
+                best = min((good[i] for i in keep), key=lambda g: abs(count(g[0], lang) - count(g[1], lang)))
+                return {"lines": best, "by": "sarvam-105b"}
+    raise sarvam.Unavailable("no couplet passed our checks")
+
+
+def saved_couplet(lang: str, day: int) -> dict:
+    c = BANK[lang]["couplets"]
+    return {"lines": c[(max(1, day) - 1) % len(c)], "by": "saved"}

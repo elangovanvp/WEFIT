@@ -1,0 +1,166 @@
+// Connects a Session to the real world: speaker, microphone, motion sensor and Saaras.
+// All times are milliseconds on the audio clock, so sound and movement can be compared.
+import { FRAME, VoiceTimer, firstBreath } from './voice.js';
+import { RiseTimer } from './motion.js';
+import { readWords } from './guard.js';
+
+export class Coach {
+  constructor({ ctx, player, ear, pack, show, choose, crew = null, sim = null }) {
+    Object.assign(this, { ctx, player, ear, pack, show, choose, crew, sim });
+    this.voice = new VoiceTimer(); this.rise = new RiseTimer();
+    this.rises = []; this.timers = []; this.turn = null; this.ids = 0; this.speaking = null; this.pendingRise = null;
+  }
+
+  // ---------- inputs ----------
+  async openMic(source) {
+    await this.ctx.audioWorklet.addModule(new URL('./mic-worklet.js', import.meta.url));
+    this.node = new AudioWorkletNode(this.ctx, 'frames', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1, channelCountMode: 'explicit' });
+    source.connect(this.node);
+    const mute = this.ctx.createGain();
+    mute.gain.value = 0;
+    this.node.connect(mute).connect(this.ctx.destination); // keeps the graph running, silently
+    this.node.port.onmessage = ({ data }) => this.frame(data.f, data.t);
+  }
+  /** Phone movement. Event times are moved from the page clock to the audio clock. */
+  onMotion(e) {
+    const a = e.accelerationIncludingGravity;
+    if (!a || a.x == null) return;
+    this.moveAt(performance.now() - (this.skew ?? 0), a.x, a.y, a.z);
+  }
+  moveAt(t, x, y, z) {
+    this.moved = true;
+    const r = this.rise.push(t, x, y, z);
+    if (r != null) { this.rises.push(r); this.rises = this.rises.slice(-6); this.show({ rise: r }); }
+  }
+
+  frame(f, t) {
+    const now = t + 20;
+    const skew = performance.now() - now;
+    this.skew = this.skew == null ? skew : Math.min(this.skew + 0.05, skew);
+    this.sim?.tick(now, this);
+    for (const x of this.timers.filter((x) => now >= x.at)) { this.timers.splice(this.timers.indexOf(x), 1); x.done(); }
+    if (this.room) this.room.push(f);
+    if (this.turn && t >= this.turn.openAt) this.hear(f, t);
+  }
+
+  /** Learns the room's own noise. Must run while nobody is talking. */
+  async calibrate(ms = 1000) {
+    this.room = [];
+    await this.wait(ms);
+    const floor = this.voice.calibrate(this.room);
+    this.room = null;
+    return { floor, tooNoisy: this.voice.tooNoisy };
+  }
+
+  // ---------- one listening turn ----------
+  listen({ kind, line, lag = 0, from = null, patient = false }) {
+    const openAt = Math.max(this.now(), this.player.now) + 40;
+    const id = ++this.ids;
+    const expect = line.ms ?? line.syl * 190;
+    const wait = (patient ? 4500 : kind === 'rep' ? 1900 : 2600) + lag;
+    this.voice.reset();
+    return new Promise((resolve) => {
+      this.turn = { id, kind, line, openAt, expect, resolve, giveUpAt: openAt + wait, from: from ?? openAt - 800, pcm: [], words: this.ear?.start(id) ?? Promise.resolve(null) };
+      this.sim?.onTurn(this.turn, this);
+    });
+  }
+  hear(f, t) {
+    const T = this.turn, v = this.voice;
+    if (T.closing) { // a little extra audio, and time for the body to finish rising
+      if (T.pcm.length < 1500) { T.pcm.push(f); this.ear?.audio(f); }
+      if (t >= T.closing) this.finishTurn();
+      return;
+    }
+    const was = v.push(f, t);
+    T.pcm.push(f); this.ear?.audio(f);
+    if (was === 'on') { T.onset ??= v.start; this.show({ voice: true }); if (T.kind === 'rep') this.crew?.answer(T.onset); }
+    if (was === 'off') this.show({ voice: false });
+
+    const said = T.onset != null, quiet = t - v.lastVoice;
+    let end = false;
+    if (!said) end = t >= T.giveUpAt && v.run === 0;
+    else if (T.kind === 'rep') end = !v.speaking || t - T.onset > 1000;
+    else if (T.kind === 'breath') { end = quiet > 700 || t - T.onset > 15000; this.show({ breathMs: v.lastVoice - T.onset }); }
+    else {
+      const enough = v.lastVoice - T.onset > T.expect * 0.65;
+      end = quiet > (enough ? 600 : 1500) || t - T.onset > T.expect * 2.2 + 2500;
+    }
+    if (!end) return;
+    T.closing = t + 100;
+    const late = this.moved && T.kind === 'rep' && this.nearestRise(T) == null;
+    if (late) T.closing = t + 500;
+  }
+  nearestRise(T) {
+    const near = this.rises.filter((r) => r >= T.from);
+    if (!near.length) return null;
+    return T.onset == null ? near.at(-1) : near.reduce((a, b) => (Math.abs(b - T.onset) < Math.abs(a - T.onset) ? b : a));
+  }
+  finishTurn() {
+    const T = this.turn, v = this.voice;
+    this.turn = null;
+    this.ear?.stop();
+    v.finish();
+    const b = firstBreath(v.segments);
+    this.show({ voice: false });
+    const total = b ? b.end - b.start : 0;
+    const out = {
+      heard: !!b, broke: false, delayMs: b ? b.start - T.openAt + 40 : null, ms: total,
+      endMs: b ? b.end - T.openAt : null, voiceAt: b ? b.start : null, riseAt: this.nearestRise(T), words: T.words,
+    };
+    if (b && T.kind === 'line') out.broke = b.broke || total < T.expect * 0.55;
+    if (b && T.kind === 'rep') { out.pcm = this.cut(T, b); this.offerToCrew(T, out.pcm); }
+    T.resolve(out);
+  }
+  /** Just the shout itself, without the silence around it. */
+  cut(T, b) {
+    const i = Math.max(0, Math.floor((b.start - T.openAt - 60) / 20)), k = Math.ceil((b.end - T.openAt + 80) / 20);
+    const part = T.pcm.slice(i, k), pcm = new Float32Array(part.length * FRAME);
+    part.forEach((f, n) => pcm.set(f, n * FRAME));
+    return pcm;
+  }
+  /** Keeps a shout for the crew only if Saaras heard the chant and nothing else. */
+  async offerToCrew(T, pcm) {
+    if (!this.crew?.saving) return;
+    const w = await T.words;
+    if (!w || w.words.length > 2 || readWords(w.text, T.line.text) !== 'chant') return;
+    this.crew.keep(pcm);
+  }
+
+  // ---------- what a Session needs ----------
+  now() { return this.ctx.currentTime * 1000; }
+  wait(ms) { return ms <= 0 ? Promise.resolve() : new Promise((done) => this.timers.push({ at: this.now() + ms, done })); }
+
+  async speak(url, text, syl) {
+    const clip = await this.player.load(url);
+    if (!clip) { // no voice clip: keep the rhythm with the drum, and the words stay on screen
+      this.player.drum('dha');
+      await this.wait(Math.max(700, syl * 190));
+      return;
+    }
+    const end = this.player.start(clip);
+    await this.wait(end - this.now());
+  }
+  say(key) { const s = this.pack.say[key]; return this.speak(s.url, s.text, s.text.length / 2.2); }
+  async call(line, speed) {
+    const url = line.clips[speed] ?? line.clips.normal;
+    const clip = await this.player.load(url);
+    this.player.beat(clip ? clip.ms / 1000 : 1);
+    this.sim?.onCall(this.now(), clip ? clip.ms : 1000);
+    await this.speak(url, line.text, line.syl);
+  }
+  async playLine(line) {
+    const clip = await this.player.load(line.clips.normal);
+    if (clip) line.ms = clip.ms;
+    await this.speak(line.clips.normal, line.text, line.syl);
+  }
+  hit(counted) { if (counted) { this.player.drum('dha', undefined, 0.9); navigator.vibrate?.(30); } else this.player.drum('ti', undefined, 0.35); }
+  hush() {
+    this.player.hush();
+    if (this.turn) { this.turn = null; this.ear?.stop(); this.show({ voice: false }); }
+  }
+  async meaning(text, expected) {
+    const r = await fetch('/api/meaning', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, expected }) });
+    return r.ok ? r.json() : null;
+  }
+  close() { this.hush(); this.ear?.close(); if (this.node) { this.node.port.onmessage = null; this.node.disconnect(); } }
+}

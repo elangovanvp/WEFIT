@@ -1,0 +1,1 @@
+{ "name": "WEFIT", "short_name": "WEFIT", "description": "The workout you answer out loud", "start_url": "./", "scope": "./", "display": "standalone", "orientation": "portrait", "background_color": "#ffc629", "theme_color": "#ffc629", "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }] }
