@@ -6,7 +6,7 @@ import { Twin } from './twin.js';
 import { opening } from './why.js';
 import { dayOf, daysSince, draft, load, save, week } from './store.js';
 import { phoneUi, setUi, t } from './text.js';
-import { $, LANGS, app, calm, esc, fit, screen } from './ui.js';
+import { $, LANGS, NAVY, app, calm, canFeel, drawMast, esc, fit, mast, screen } from './ui.js';
 
 const WORDS = { hi: ['दम लगा के…', 'हईशा!'], ta: ['ஏலேலோ…', 'ஐலசா!'] };
 export const me = load();
@@ -55,8 +55,8 @@ function home(error = '') {
     <div class="sky"><div class="nav"><b>WEFIT</b><div class="langs" role="radiogroup" aria-label="${t('voice_l')}">${Object.entries(LANGS).map(([k, v]) => `<label lang="${k}"><input type="radio" name="lang" value="${k}" ${k === me.lang ? 'checked' : ''}>${v}</label>`).join('')}</div></div>
       <p class="lead" lang="${me.lang}" id="w1">${a}</p></div>
     <canvas id="hrope" aria-hidden="true"></canvas>
-    <div class="ground"><div class="hero stack tight"><p class="shout" lang="${me.lang}" id="w2">${b}</p><p class="tag">${t('tag')}</p><p>${t('free')}</p><div class="phone" id="phone" hidden></div></div>
-      <div class="do stack">${error ? `<p class="err" role="alert">${esc(error)}</p>${error === t('mic_no') && typeof DeviceMotionEvent !== 'undefined' ? `<button class="btn wide" id="hushgo">${t('no_mic')}</button><p class="small">${t('no_mic_s')}</p>` : ''}` : ''}
+    <div class="ground"><div class="hero stack tight"><p class="shout" lang="${me.lang}" id="w2">${b}</p><p class="tag">${t('tag')}</p><p class="free-l">${t('free')}</p><div class="phone" id="phone" hidden></div></div>
+      <div class="do stack">${error ? `<p class="err" role="alert">${esc(error)}</p>${error === t('mic_no') && canFeel() ? `<button class="btn wide" id="hushgo">${t('no_mic')}</button><p class="small">${t('no_mic_s')}</p>` : ''}` : ''}
         <fieldset><legend class="sr">${t('move_l')}</legend><div class="moves">${['squat', 'chair', 'seated'].map((m) => `<label><input type="radio" name="move" value="${m}" ${m === me.move ? 'checked' : ''}><span class="fig" data-fig="${m}"></span>${t(m)}</label>`).join('')}</div></fieldset>
         <div class="stack tight"><button class="btn go" data-go="start" id="start"></button><p class="small" id="whyopen"></p>${okRecently() ? `<p class="small">${t('today')}</p>` : ''}</div>
         <div class="stack tight"><button class="btn wide" data-go="demo">${t('demo')}</button><p class="small">${t('demo_s')}</p></div></div></div>
@@ -94,24 +94,23 @@ function home(error = '') {
 /** Asked again after 30 days, and after every workout that ended with pain. */
 const okRecently = () => { const last = me.sessions.at(-1); return me.okOn && daysSince(me.okOn) < 30 && !(last?.ended === 'pain' && last.id > (me.okAt ?? 0)); };
 function safety() {
-  screen(`<div class="page"><div class="nav"><button class="link" data-go="home">${t('back')}</button></div>
-    <h1>${t('safe_h')}</h1><ul class="plain">${t('safe_l').map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+  screen(`${mast(t('safe_h'))}<div class="page"><ul class="plain">${t('safe_l').map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
     <div class="stack" id="ans"><button class="btn wide" id="yes">${t('safe_yes')}</button><button class="btn wide" id="no">${t('safe_no')}</button></div>
-    <p class="small soft">${t('safe_keep')} ${t('note')}</p></div>`, { color: '#fff0cf' });
+    <p class="small soft">${t('safe_keep')} ${t('note')}</p></div>`, NAVY); drawMast();
   $('#yes').onclick = () => { me.okOn = null; keep(); $('#ans').innerHTML = `<p class="err" role="alert">${t('safe_stop')}</p><button class="btn wide" data-go="demo">${t('demo')}</button><button class="btn wide" id="doc">${t('doctor')}</button><p class="small">${t('doctor_s')}</p>`; $('#doc').onclick = () => { Object.assign(me, { okOn: dayOf(), okAt: Date.now(), gentle: true, active: 'low' }); if (me.move === 'squat') me.move = 'chair'; keep(); begin({}); }; };
   $('#no').onclick = () => {
-    screen(`<div class="page"><div class="nav"><button class="link" data-go="home">${t('back')}</button></div><h1>${t('act_h')}</h1><p>${t('act_s')}</p>
-      <div class="stack">${['low', 'some', 'high'].map((k) => `<button class="btn wide" data-act="${k}">${t(`act.${k}`)}</button>`).join('')}</div><p>${t('mic_why')}</p></div>`, { color: '#fff0cf' });
+    screen(`${mast(t('act_h'))}<div class="page"><p>${t('act_s')}</p>
+      <div class="stack">${['low', 'some', 'high'].map((k) => `<button class="btn wide" data-act="${k}">${t(`act.${k}`)}</button>`).join('')}</div><p>${t('mic_why')}</p></div>`, NAVY); drawMast();
     for (const x of app.querySelectorAll('[data-act]')) x.onclick = () => { Object.assign(me, { okOn: dayOf(), okAt: Date.now(), gentle: false, active: x.dataset.act }); if (me.active === 'low' && me.move === 'squat' && !me.sessions.length) me.move = 'chair'; keep(); begin({}); };
   };
 }
 
 /** Once for every move: how to do it safely, seen before the phone goes to the chest. */
 function teach() {
-  screen(`<div class="page"><div class="nav"><button class="link" data-go="home">${t('back')}</button></div><h1>${t('teach_h')}</h1>
+  screen(`${mast(t('teach_h'))}<div class="page">
     <div class="teach"><span class="fig" id="show"></span><ol class="plain">${t(`teach.${me.move}`).map((x) => `<li>${esc(x)}</li>`).join('')}</ol></div>
     ${me.active === 'low' && me.move === 'chair' && !me.sessions.length ? `<p class="small">${t('teach_low')}</p>` : ''}
-    <div class="stack"><button class="btn go" id="ready">${t('teach_go')}</button>${me.quiet || typeof DeviceMotionEvent === 'undefined' ? '' : `<button class="btn wide" id="hush">${t('no_mic')}</button><p class="small">${t('no_mic_s')}</p>`}</div></div>`, { color: '#fff0cf' });
+    <div class="stack"><button class="btn go" id="ready">${t('teach_go')}</button>${me.quiet || !canFeel() ? '' : `<button class="btn wide" id="hush">${t('no_mic')}</button><p class="small">${t('no_mic_s')}</p>`}</div></div>`, NAVY); drawMast();
   const f = new Figure($('#show'), me.move), on = (quiet) => { me.taught = [...me.taught, me.move]; me.quiet = quiet; keep(); begin({}); };
   f.play(calm()); tidy = () => f.stop();
   $('#ready').onclick = () => on(me.quiet);

@@ -90,9 +90,14 @@ test('"what if" answers never change what it believes', () => {
   const t = new Twin();
   t.begin({}); t.did(8); t.rested(7000); t.learn(0.5);
   const before = t.guess({ reps: 5 }).share;
-  const low = t.ifBreath(0.25, 40000).reps, high = t.ifBreath(0.9, 40000).reps;
-  assert.ok(high >= low, `${high} ${low}`);
+  const low = t.ifBreath(0.25, 40000);
+  assert.equal(low, null, 'it has earned nothing yet, so the simple rule would decide');
   assert.equal(t.guess({ reps: 5 }).share, before);
+  for (let i = 0; i < 6; i++) { t.begin({}); t.did(8); t.rested(7000); t.learn(0.55 + 0.02 * (i % 2)); }
+  assert.ok(t.on);
+  const kept = JSON.stringify(t), at = t.guess({ reps: 5 }).share, a = t.ifBreath(0.45, 40000), b = t.ifBreath(0.7, 40000);
+  assert.ok(b.reps >= a.reps, `${b.reps} ${a.reps}`);
+  assert.deepEqual([JSON.stringify(t), t.guess({ reps: 5 }).share], [kept, at]);
 });
 
 test('the usual resting breath is steadied by earlier days, and an unusually short one is noticed', () => {
@@ -116,9 +121,23 @@ test('safety beats you, you beat the twin, the twin beats the rule', () => {
 test('no path adds more than two reps, or grows after a lost beat, a doubtful breath, a stop, or on day one', () => {
   for (let share = 0; share <= 1.2; share += 0.1) for (const plan of [null, 4, 9, 15]) for (const feel of [null, 'less', 'more']) for (const reps of [4, 8, 14, 15]) {
     const d = decide({ reps, share, plan, feel });
-    assert.ok(d.to >= LIMITS.min && d.to <= Math.min(reps + 2, LIMITS.max), JSON.stringify(d));
+    assert.ok(d.to >= (share < LIMITS.spent ? LIMITS.least : LIMITS.min) && d.to <= Math.min(reps + 2, LIMITS.max), JSON.stringify(d));
     for (const hold of [{ sure: false }, { fresh: true }, { halted: true }, { lost: 4, tries: 8 }]) assert.ok(decide({ reps, share, plan, feel, ...hold }).to <= reps);
   }
+});
+
+test('a spent person gets fewer reps, also from the smallest set, and may not ask for more', () => {
+  assert.equal(decide({ reps: 4, share: 0.11 }).to, 2);
+  assert.ok(decide({ reps: 8, share: 0.26, feel: 'more' }).to <= 8);
+});
+
+test('"with X% it would have been N" is true for every X it can show', () => {
+  let n = 0;
+  for (const reps of [4, 6, 8, 11, 15]) for (let share = 0.05; share <= 1.1; share += 0.013) {
+    const f = flip({ reps, share });
+    if (f) { n++; assert.equal(decide({ reps, share: f.share }).to, f.to, `${reps} ${share}`); assert.ok(Math.abs(f.share * 20 - Math.round(f.share * 20)) < 1e-9); }
+  }
+  assert.ok(n > 200);
 });
 
 test('"what would have changed it" is the same rule run again', () => {
@@ -149,4 +168,27 @@ test('three made-up bodies start alike and end apart, inside the safety limits',
   assert.ok(Math.max(...Object.values(r).map((v) => v[0])) - Math.min(...Object.values(r).map((v) => v[0])) <= 2, JSON.stringify(r));
   assert.ok(r.slow.at(-1) > 1.5 * r.middle.at(-1) && r.middle.at(-1) > r.fast.at(-1), JSON.stringify(r));
   for (const v of Object.values(r)) for (let i = 1; i < v.length; i++) assert.ok(v[i] <= Math.max(v[i - 1] * 1.34, Math.max(...v.slice(Math.max(0, i - 3), i)) + 4), JSON.stringify(v));
+});
+
+test('it learns how steady a breath is, so its range fits people who vary a lot', () => {
+  let x = 5; const normal = () => { let a = 0; for (let i = 0; i < 12; i++) { x = (x * 1664525 + 1013904223) >>> 0; a += x / 2 ** 32; } return a - 6; };
+  const train = (noise) => { const t = new Twin(); for (let i = 0; i < 14; i++) { t.begin({ days: 2 }); t.did(8); t.rested(7000); t.learn(Math.max(0.05, 0.6 + noise * normal())); } t.begin({ days: 2 }); t.did(8); t.rested(7000); return t; };
+  const calm = train(0.04), wild = train(0.22), wide = (t) => { const g = t.guess(); return g.hi - g.lo; };
+  assert.ok(calm.varies < 0.1 && wild.varies > 0.14, `${calm.varies} ${wild.varies}`);
+  assert.ok(wide(wild) > wide(calm) * 1.5, `${wide(wild)} ${wide(calm)}`);
+  assert.ok(Math.abs(new Twin(JSON.parse(JSON.stringify(wild))).varies - wild.varies) < 0.01, 'and it remembers');
+});
+
+test('a hard day is noticed after two breaths, and forgotten the next day', () => {
+  const t = new Twin();
+  for (let i = 0; i < 8; i++) { t.begin({ days: 2 }); t.did(8); t.rested(7000); t.learn(0.62); }
+  t.begin({ days: 2 });
+  assert.equal(t.today.kind, null);
+  const usual = t.plan({}).reps;
+  for (let i = 0; i < 2; i++) { t.did(8); t.rested(7000); t.learn(i ? 0.22 : 0.36); t.rested(60000); }
+  assert.equal(t.today.kind, 'hard');
+  assert.ok(t.today.times > 1.2);
+  assert.ok(t.plan({ fresh: true }).reps >= usual - 2, 'one hard day does not make you a weaker person');
+  t.begin({ days: 2 });
+  assert.equal(t.today.kind, null);
 });

@@ -71,7 +71,7 @@ python -m server.main                # http://localhost:8080
 
 Please start a public server this way too. Plain `uvicorn` also works, but it prints every visitor's address.
 
-Open <http://localhost:8080> and tap **Watch the demo**. It needs no microphone: a recorded voice and made-up movement play a returning user, and the app has to work them out live. The demo's earlier workouts are made up too, and the screen says so.
+Open <http://localhost:8080> and tap **Watch the demo**. It needs no microphone. An AI voice and a made-up body play somebody who comes back for the fourth time, on a hard day. Their earlier workouts are made up too, and the screen says all of this. What the app does with them is live: every count, guess and decision is worked out while you watch.
 
 **On a phone** it needs https, because browsers allow the microphone and the motion sensor only there. The `Dockerfile` runs anywhere. For Render, `render.yaml` is ready: New > Blueprint, path `app/render.yaml`, then type the key when it asks.
 

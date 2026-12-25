@@ -5,7 +5,7 @@ import { Coach } from './coach.js';
 import { Player } from './player.js';
 import { Ear } from './ear.js';
 import { Crew } from './crew.js';
-import { PretendPerson, madeUpPast } from './sim.js';
+import { PretendPerson, TODAY, madeUpPast } from './sim.js';
 import { Stage } from './stage.js';
 import { Twin, Usual } from './twin.js';
 import { opening } from './why.js';
@@ -47,7 +47,7 @@ export async function workout({ ctx, motionAsk, demo, quiet }) {
     let pack;
     try { pack = await getPack(me.lang); } catch { return fail('pack_no'); }
     const player = new Player(ctx), move = demo ? url.get('move') || 'squat' : me.move, act = JSON.parse(url.get('act') || '{"lazy":3}');
-    // The demo plays someone who comes back for the third time. Their past is made up, and says so.
+    // The demo plays someone who comes back for the fourth time, on a hard day. Their body and their past are made up, and the screen says so.
     const person = demo ? new PretendPerson({ ctx, player, pack, body: url.get('nobody') !== '1', act, known: true }) : null;
     let source;
     if (demo) { if (!(await person.ready())) return fail('demo_no'); source = person.out; } else if (quiet) { // no microphone at all
@@ -81,14 +81,14 @@ export async function workout({ ctx, motionAsk, demo, quiet }) {
     awake(); document.addEventListener('visibilitychange', awake);
 
     // What we know about this person: their twin, their usual breath, and how today should open.
-    if (quiet && !coach.moved) return fail('quiet_no');
+    if (quiet && !coach.moved) { me.quiet = false; keep(); return fail('quiet_no'); } // never a dead end: the next tap uses the voice again
     const hasMotion = !!coach.moved, day = dayOf(), restMs = demo ? await person.restMs() : null;
     const past = demo ? madeUpPast(move, restMs) : null;
     const sessions = demo ? past.sessions : me.sessions, days = daysSince(sessions.at(-1)?.day);
     const twin = demo ? past.twin : new Twin(me.twin ?? {}), usual = demo ? past.usual : new Usual(me.usual);
     twin.begin({ move, days });
-    const open = demo ? { sets: 2, reps: 5, why: 'last', aim: 0.5, max: 12 } : opening({ move, past: sessions, active: me.active, gentle: me.gentle, twin });
-    if (open.slow) twin.begin({ move: `${move}_slow`, days });
+    const open = demo ? { sets: 2, reps: TODAY.reps, why: 'last', aim: 0.5, max: 12 } : opening({ move, past: sessions, active: me.active, gentle: me.gentle, twin });
+    if (open.slow) twin.begin({ move: `${move}_slow${open.slow > 1 ? 2 : ''}`, days });
     if (closed) return;
     let session = null;
     pack.ladder = pack.ladder.filter((l) => !l.own); // earlier words of yours stay in the past

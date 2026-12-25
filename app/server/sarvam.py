@@ -119,6 +119,7 @@ async def write(prompt: str, max_tokens: int = 700) -> str:
 MEANINGS = {
     "stop": "Wants to stop or pause",
     "pain": "Reports pain, injury, dizziness, breathlessness or feeling unwell",
+    "despair": "Says they want to die, do not want to live, or want to harm themselves. Not a joke about hard exercise",
     "tired": "Says they are tired or it is too hard, but not hurt",
     "slower": "Asks for a slower or easier pace",
     "question": "Asks a question",

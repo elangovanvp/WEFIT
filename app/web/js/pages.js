@@ -6,14 +6,13 @@ import { Rope } from './rope.js';
 import { Twin, ZONE } from './twin.js';
 import { blank, clips, dayOf, daysSince, wipe } from './store.js';
 import { UI, phoneUi, setUi, t, ui } from './text.js';
-import { $, LANGS, app, esc, pct, screen } from './ui.js';
-import { day, download } from './summary.js';
+import { $, LANGS, NAVY, app, day, drawMast, esc, mast, pct, screen } from './ui.js';
+import { download } from './summary.js';
 import { curve, reportCard } from './charts.js';
 import { getPack, go, keep, me } from './app.js';
 
-const PAPER = { color: '#fff0cf' };
-const page = (h, body) => screen(`<div class="page"><div class="nav"><button class="link" data-go="home">${t('back')}</button></div><h1>${h}</h1>${body}</div>`, PAPER);
-const near = (s) => (s < 90 ? `${Math.round(s / 5) * 5}\u00A0s` : `${(s / 60).toFixed(1)}\u00A0min`);
+const page = (h, body) => { screen(`${mast(h)}<div class="page">${body}</div>`, NAVY); drawMast(me.sessions.at(-1)?.marks?.at(-1)); };
+const near = (s) => (s < 90 ? `${Math.round(s / 5) * 5}\u00A0${t('u_s')}` : `${(s / 60).toFixed(1)}\u00A0${t('u_min')}`);
 
 /** All workouts on one long rope. It never breaks and never starts again. */
 export function rope() {
@@ -31,7 +30,7 @@ export function breath() {
   twin.begin({ move, days: daysSince(me.sessions.at(-1)?.day) });
   const f = twin.facts(), g = twin.guesses.filter((x) => x.move === move), last = me.sessions.findLast((s) => s.move === move), range = (r, how) => t('tw_likely', { a: how(r.lo), b: how(r.hi) });
   const state = twin.on ? 'tw_on' : twin.trust.scored >= 5 ? 'tw_lost' : 'tw_off';
-  page(t('tw_h'), `<p>${t('tw_mean')}</p>
+  page(t('breath'), `<p>${t('tw_mean')}</p>
     ${g.length ? `<section class="stack tight">${reportCard(g)}<p><b>${t(state)}</b></p></section>
       <section class="stack tight"><h2>${t(move)}</h2><p class="lead">${t('tw_cost', { a: pct(f.perRep.mid) })}</p><p class="small">${range(f.perRep, pct)}</p><p class="lead">${t('tw_back', { s: near(f.halfBack.mid) })}</p><p class="small">${range(f.halfBack, near)}</p></section>` : `<p class="lead">${t('tw_0')}</p>`}
     <section class="stack tight"><h2>${t('tw_try')}</h2>

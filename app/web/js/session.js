@@ -1,8 +1,8 @@
 // One whole workout, from hello to the last word. Sound, sensors and screen come in through
 // `io`, so complete workouts can be tested without a phone.
 import { Caller, BANDS, bandOf, breathShare, judgeRep, median, readyToGo, syllablesBefore } from './engine.js';
-import { SilenceGuard, heavy, isChant, readWords, strange, wish } from './guard.js';
-import { Ledger, decide, flip, mostNow } from './why.js';
+import { FROM_PRISM, SilenceGuard, careful, delicate, heavy, isChant, leftOver, mood, readWords, reply, strange, wish } from './guard.js';
+import { HOLD, Ledger, decide, easeOff, flip, mostNow, shortDay } from './why.js';
 
 export const PLANS = {
   squat: { sets: 3, reps: 8, start: 'start_squat' },
@@ -12,6 +12,7 @@ export const PLANS = {
 export const DEMO = { sets: 2, reps: 5, minRestMs: 5000 };
 const SHORT = 3500; // a resting breath under this is shyness or a false start, not a measure
 const GRAVE = ['pain', 'heavy']; // these end the workout, and nothing may talk over them
+const OPEN = ['intro', 'baseline', 'warm', 'start', 'work', 'breath', 'cool']; // the ear also stays open between your answers. The other phases bring their own
 const TOO_LONG = 120000, MORE_REST = 30000;
 const REST = { easy: 15000, working: 30000, hard: 45000 }, BACK = 0.75; // the shortest rests, and how much breath should be back
 
@@ -23,7 +24,7 @@ export class Session {
   /**
    * io: say(key), call(line, speed), playLine(line), listen(opts), wait(ms), now(), hush(),
    *     show(patch), choose(kind, ms), meaning(text, expected), hit(counted)
-   *     and if it can: has(key), overhear(fn or null), canHear(), still(), own(text) for lines about your own words
+   *     and if it can: has(key), overhear(fn or null, also while the caller speaks), talking(), canHear(), still(), own(text) for lines about your own words
    * twin    the breath twin, or null            opening  {sets, reps, why, max, aim, fresh} from why.js
    * usual   {ms, syl} of a normal resting breath, when earlier days already taught us
    * quiet   movement counts alone, nothing has to be said          ask  false if you do not want to be asked what we beat today
@@ -48,17 +49,17 @@ export class Session {
       longest: null, easier: 0, harder: 0, sets: 0, ended: 'done', twoWitnesses: this.hasMotion && !this.quiet, quiet: this.quiet, ledger: this.ledger.list,
     };
     if (opening) this.ledger.add('open', { to: this.target, sets: this.plan.sets, why: opening.why });
-    this.sum.start = this.target; this.sum.slow = !!opening?.slow;
+    this.sum.start = this.target; this.sum.slow = +(opening?.slow ?? 0);
     this.over = false;
   }
 
   /** Anything may call this at any moment: a button, a stop word, or silence. */
   interrupt(kind) {
-    if (this.over || GRAVE.includes(this.handling)) return;
-    if (this.handling && !GRAVE.includes(kind)) return;
+    if (this.over) return;
+    if (this.handling) { if (GRAVE.includes(kind)) this.grave(kind); return; } // a question is open: only pain or worse may take its place
     this.io.hush();
     if (this.breakOut) this.breakOut(new Interrupt(kind));
-    else this.pending = kind;
+    else if (!GRAVE.includes(this.pending) || kind === 'heavy') this.pending = kind;
   }
   /** Runs one step of the workout, and drops it at once if something interrupts. */
   async do(promise) {
@@ -71,6 +72,7 @@ export class Session {
   async run() {
     const from = this.io.now();
     while (this.phase !== 'end') {
+      if (!this.quiet) this.io.overhear?.(OPEN.includes(this.phase) ? (text) => this.onAside(text) : null, true);
       try { await this[this.phase](); }
       catch (e) {
         if (!(e instanceof Interrupt)) throw e;
@@ -87,7 +89,7 @@ export class Session {
 
   // ---------- phases ----------
   async intro() {
-    if (this.known && this.demo) { this.phase = 'start'; return; }
+    if (this.known && this.demo) { this.phase = 'topic'; return; }
     this.io.show({ phase: 'intro', say: this.pack.say.hello.text });
     await this.do(this.io.say('hello'));
     if (this.quiet) { this.phase = 'warm'; return; }
@@ -123,7 +125,7 @@ export class Session {
       this.rest = { ms: u.ms, syl: this.rest.syl ? (this.rest.syl * u.ms) / this.rest.ms : null };
       if (u.odd === 'short' && this.target > 4) { // short of your own usual, so today starts smaller
         const from = this.target;
-        this.target = Math.max(4, Math.round(from * 0.75));
+        this.target = shortDay(from);
         this.ledger.add('short-day', { from, to: this.target, today: u.today });
       }
     }
@@ -134,6 +136,7 @@ export class Session {
   /** "What do we beat today?" Your answer becomes today's lines. Nobody has to answer, and nothing waits for the lines. */
   async topic() {
     this.phase = 'warm'; // whatever happens here, the workout goes on
+    if (this.demo && this.pack.example) return this.replay(this.pack.example);
     if (!this.ask || this.demo || !this.io.own || !this.pack.say.topic || !this.io.canHear?.()) return;
     this.sum.asked = true;
     this.io.show({ phase: 'topic', say: this.pack.say.topic.text });
@@ -143,16 +146,32 @@ export class Session {
     this.io.overhear?.(null);
     if (!said) return;
     this.io.show({ saaras: said });
-    const w = wish(said);
     if (heavy(said)) return this.interrupt('heavy');
+    const feeling = mood(said), w = wish(feeling); // "nervousness" is a fine thing to beat. "A racing heart" is not
     if (w === 'pain' || w === 'stop') return this.interrupt(w);
     if (w === 'why' || (w === 'no' && said.trim().split(/\s+/).length < 3)) return; // "nothing" is an answer too
+    if (delicate(said)) return; // an illness, a person, a belief: nothing we should joke about, so it goes on with the songbook
+    if (feeling === said) { // nothing is written before Prism has looked, too
+      const m = await this.do(Promise.race([this.prism(said, ''), this.io.wait(3000)]));
+      if (m === 'despair' || m === 'pain') return this.interrupt(m === 'pain' ? 'pain' : 'heavy');
+    }
     this.sum.topic = said.replace(/[.।!?]+$/, '').slice(0, 60);
     this.io.own(this.sum.topic).then((n) => { this.sum.ownMade = n; }).catch(() => {}); // comes in while you warm up
-    this.io.meaning(said, '').then((m) => { if (m?.meaning === 'pain' && m.confidence >= 0.6) this.interrupt('pain'); }).catch(() => {});
     this.io.show({ phase: 'topic-heard', say: this.sum.topic });
     await this.do(this.io.say('topic_ok'));
     await this.do(this.io.wait(500));
+  }
+
+  /** The demo has no real person to ask, so it plays one real example that Sarvam wrote earlier, and says on which day. */
+  async replay({ said, lines, day }) {
+    this.io.show({ phase: 'topic', say: this.pack.say.topic.text });
+    await this.do(this.io.say('topic'));
+    this.io.show({ phase: 'topic-answer', say: '…' });
+    await this.listen({ kind: 'line', line: said });
+    this.sum.topic = said.text; this.sum.ownMade = lines.length;
+    this.pack.ladder = [...this.pack.ladder.filter((l) => !l.own), ...lines.map((l) => ({ ...l, own: true, day }))];
+    this.io.show({ phase: 'topic-heard', say: said.text });
+    await this.do(this.io.say('topic_ok'));
   }
 
   /** Easy marching on the spot, so nobody's first movement is a full squat. Nothing is counted. */
@@ -199,10 +218,11 @@ export class Session {
   async oneRep() {
     if (this.target - this.rep === 2 && this.target > 4) this.tellSoon('last_two');
     const line = this.pick(this.pack.calls);
+    this.aloud(line.text);
     this.io.show({ phase: 'call', say: line.text, set: this.set + 1, sets: this.plan.sets, rep: this.rep, good: this.good, target: this.target, rung: this.caller.rung });
     const from = this.io.now();
     await this.do(this.io.call(line, this.opening?.slow ? 'slow' : this.caller.speed));
-    if (this.opening?.slow) { this.io.show({ phase: 'hold', say: line.text }); await this.do(this.io.wait(1500)); }
+    if (this.opening?.slow) { this.io.show({ phase: 'hold', say: line.text }); await this.do(this.io.wait(HOLD[+this.opening.slow])); }
     this.io.show({ phase: 'answer', say: this.pack.answer.text });
     const a = await this.listen({ kind: 'rep', line: this.pack.answer, from, body: this.quiet }, line.text);
     const j = judgeRep({ voiceAt: a.voiceAt, riseAt: a.riseAt, hasMotion: this.hasMotion, quiet: this.quiet });
@@ -217,7 +237,7 @@ export class Session {
     this.io.show({ rep: this.rep, good: this.good, counted: j.counted, why: j.why, total: this.sum.reps });
 
     if (!j.counted) await this.missed(j.why);
-    const g = this.guard.answer({ heard: a.heard, moved: a.riseAt != null });
+    const g = this.guard.answer({ heard: a.heard, moved: a.riseAt != null, feels: this.hasMotion && !this.quiet });
     if (g === 'ask') throw new Interrupt('ask');
     if (g === 'nudge' && !this.quiet && this.rep - (this.told.nudge ?? -9) >= 4) { this.told.nudge = this.rep; await this.tell('nudge'); }
     // Without Saaras no words are understood, so answers much longer than the chant are a reason to ask,
@@ -228,8 +248,11 @@ export class Session {
     this.flat = j.why === 'no-move' || (this.quiet && !j.counted) ? (this.flat ?? 0) + 1 : 0;
     if (this.flat === 2) await this.tell('hold');
     if (!this.quiet) await this.react(this.caller.answer({ heard: a.heard, broke: false, delayMs: a.delayMs }), 'late');
+    for (let i = 0; i < 12 && this.io.talking?.(); i++) await this.do(this.io.wait(250)); // it never talks over somebody who is still speaking
     await this.do(this.io.wait(this.caller.gapMs));
   }
+  /** What the caller said last. The open ear hears that too, and must know it is only itself. */
+  aloud(text) { this.lately = [text, ...(this.lately ?? [])].slice(0, 3); }
 
   /** A rep that did not count gets a moment of its own, or nobody would know why. The first of its kind in a set is also said aloud. */
   async missed(why) {
@@ -237,6 +260,7 @@ export class Session {
     if (!key) return; // nothing at all came: the silence guard takes care of that
     const first = !this.explained.has(id);
     this.explained.add(id);
+    if (this.pack.say[key]) this.aloud(this.pack.say[key].text);
     this.io.show({ phase: 'miss', missed: why });
     if (first && this.pack.say[key]) await this.do(this.io.say(key));
     await this.do(this.io.wait((first ? 2600 : 1500) - (this.io.now() - from)));
@@ -250,7 +274,8 @@ export class Session {
     await this.do(this.io.wait(this.caller.gapMs));
   }
   async repeat(line) {
-    this.io.show({ phase: 'line', say: line.text, syl: line.syl, own: line.own ? this.sum.topic : null });
+    this.aloud(line.text);
+    this.io.show({ phase: 'line', say: line.text, syl: line.syl, own: line.own ? this.sum.topic : null, recorded: line.day ?? null });
     await this.do(this.io.playLine(line));
     this.io.show({ phase: 'repeat', say: line.text });
     const a = await this.listen({ kind: 'line', line });
@@ -287,17 +312,18 @@ export class Session {
       lost: this.target - this.good, tries: this.target, fresh: !!this.opening?.fresh, halted: this.halted, max: how.max,
       done: this.quiet && last && this.good >= this.target * 0.67,
     };
-    this.ask = { input, planFor: verdict ? (share) => this.twin.ifBreath(share, restMs, { ...how, rest: 0 }).reps : null };
+    this.ask = { input, planFor: verdict ? (share) => this.twin.ifBreath(share, restMs, { ...how, rest: 0 })?.reps ?? null : null };
+    const today = verdict && this.twin.record().last.length >= 4 ? this.twin.today : null; // it has to know your usual before it can say that a day is unusual
     const hands = !!this.twin && this.twin.on !== was; // never change who decides without saying so
     if (hands) this.ledger.add('hand', { on: this.twin.on, ...this.twin.trust });
     const d = decide(input);
-    this.choice = this.ledger.add('set', { ...d, set: this.set, last, band, quiet: this.quiet, trust: this.twin?.trust ?? null, ...(verdict ? { lo: verdict.lo, hi: verdict.hi, guess: verdict.share, hit: verdict.hit, side: verdict.side } : {}) });
+    this.choice = this.ledger.add('set', { ...d, set: this.set, last, band, quiet: this.quiet, trust: this.twin?.trust ?? null, ...(today?.kind ? { today } : {}), ...(verdict ? { lo: verdict.lo, hi: verdict.hi, guess: verdict.share, hit: verdict.hit, side: verdict.side } : {}) });
     this.target = d.to;
     this.io.show({ phase: 'result', share: now ? s.share : null, band, nowMs: now?.ms, restMs: this.rest?.ms, by: s.by, verdict, choice: this.choice, last });
     if (now && s.share < BANDS.working) { this.caller.move('easier'); this.sum.easier++; }
     if (now && d.way === 'more' && s.share >= BANDS.easy) { this.caller.move('harder'); this.sum.harder++; }
-    if (verdict) await this.tell(verdict.hit ? 'right' : verdict.side === 'over' ? 'over' : 'under', true);
-    if (!last && d.way !== 'same') await this.tell(d.way === 'less' ? 'easier' : 'harder');
+    if (verdict) await this.tell(verdict.hit ? 'right' : verdict.side === 'over' ? 'over' : 'under', true, true); // the screen already says it
+    if (!last && d.way !== 'same') await this.tell(d.way === 'less' ? 'easier' : 'harder', false, true);
     if (hands) {
       this.io.show({ hand: this.twin.on });
       await this.tell(this.twin.on ? 'hand_on' : 'hand_off', true);
@@ -325,6 +351,8 @@ export class Session {
     return this.choice;
   }
   /** How long you usually rest, so the plan counts on your rest and not on a made-up one. */
+  /** "Why?" is open: the rest waits for the reader, a minute at most. */
+  read(on) { this.reading = on ? this.io.now() : null; }
   restGuess() { return (this.sum.rests.length ? median(this.sum.rests) : 40) * 1000; }
   /** Tells the twin how much time has passed since the last effort. */
   caughtUp() { const t = this.io.now(); if (this.lastRep != null) this.twin?.rested(t - this.lastRep); this.lastRep = t; }
@@ -354,11 +382,14 @@ export class Session {
     this.restUntil = this.restFrom + least;
     for (let i = 0; ; i++) {
       if (i) await this.do(this.io.wait(7000));
-      for (let left; (left = this.restUntil - this.io.now()) > 0;) await this.do(this.io.wait(left)); // it may grow while we wait
+      for (let left; (left = Math.max(this.restUntil - this.io.now(), this.reading != null && this.io.now() - this.reading < 60000 ? 500 : 0)) > 0;) await this.do(this.io.wait(left)); // it may grow while we wait, and nobody is hurried while they read
       if (!i) await this.tell('rest_try');
       const a = await this.repeat(line);
       if (this.guard.answer({ heard: a.heard, moved: false }) === 'ask') throw new Interrupt('ask');
-      const r = readyToGo({ ...a, restMs: this.io.now() - this.restFrom, minMs: least, maxMs: TOO_LONG });
+      const said = a.heard && !a.broke ? await this.meant(a, line) : 'line';
+      if (said === 'cant') throw new Interrupt('ask');
+      if (said === 'rest' || said === 'no' || said === 'less') { if (said === 'less') this.feel('less'); this.moreRest(); }
+      const r = readyToGo({ ...a, broke: a.broke || said !== 'line', restMs: this.io.now() - this.restFrom, minMs: least, maxMs: TOO_LONG });
       if (r === 'long-rest') { // still breathless after two minutes: ask, and never push on
         this.restFrom = null;
         this.ledger.add('breathless', { times: (this.told.spent = (this.told.spent ?? 0) + 1) });
@@ -367,6 +398,15 @@ export class Session {
       if (r === 'ready') return this.goAgain();
       this.io.show({ phase: 'rest', say: this.pack.say.rest.text, broke: true });
     }
+  }
+  /** Was it really the line? "No, I need more rest" is one long breath, too. Without Saaras only the length counts. */
+  async meant(a, line) {
+    const w = await this.do(Promise.race([a.words, this.io.wait(3500)]));
+    if (!w?.text || isChant(w.text, line.text)) return 'line';
+    const kind = wish(w.text);
+    if (['cant', 'rest', 'no', 'less'].includes(kind)) return kind;
+    this.told.other = (this.told.other ?? 0) + 1;
+    return this.told.other > 2 ? 'line' : 'other'; // it may be Saaras who misheard, so other words hold you back twice and not for ever
   }
   /** The shortest rest after this set: by how hard it was, and by when Humdum expects most of your breath back. */
   leastRest() {
@@ -425,74 +465,104 @@ export class Session {
     this.io.show({ phase: GRAVE.includes(kind) ? kind : 'ask', say: line.text, asked: kind });
     const spoken = new Promise((ok) => { this.spoken = ok; }); // the answer may also be said out loud
     this.io.overhear?.((text) => this.onTalk(text));
+    this.acked = false;
     const talk = this.io.say(this.pack.say[kind] ? kind : 'ask').catch(() => {});
-    const answer = await Promise.race([this.io.choose(kind, GRAVE.includes(kind) ? null : 25000), spoken]);
+    let answer = await Promise.race([this.io.choose(kind, GRAVE.includes(kind) ? null : 25000), spoken]);
+    if (answer === 'hurt') { this.grave('pain'); answer = 'finish'; }
+    if (!GRAVE.includes(this.handling) && answer !== 'continue') await Promise.race([this.hearing ?? null, this.io.wait(1500)]); // the last words may still be on their way, and they may be "it hurts"
     this.spoken = null; this.io.overhear?.(null);
     await Promise.race([talk, this.io.wait(50)]);
     if (!GRAVE.includes(kind) && !GRAVE.includes(this.handling) && (answer === 'continue' || answer === 'rest') && !(kind === 'spent' && this.told.spent > 1)) {
       this.handling = null; this.halfSet = false;
-      this.guard.missed = 0;
+      this.guard.back();
       this.caller.move('easier');
       this.sum.easier++;
-      if (kind === 'spent') { const from = this.target; this.target = Math.max(4, Math.round(from * 0.7)); this.ledger.add('eased', { from, to: this.target }); }
+      if (kind === 'spent') { const from = this.target; this.target = easeOff(from); this.ledger.add('eased', { from, to: this.target }); }
       if (answer === 'rest' && this.phase !== 'rests') { this.back = this.back ?? this.phase; this.phase = 'breather'; }
       return; // the same phase carries on from the same rep
     }
     const grave = GRAVE.find((g) => g === this.handling) ?? GRAVE.find((g) => g === kind);
-    this.sum.ended = grave ? grave : kind === 'spent' ? 'spent' : answer === null ? 'no-reply' : 'stopped';
+    this.sum.ended = grave ? grave : kind === 'spent' ? 'spent' : answer === null && !this.acked ? 'no-reply' : 'stopped';
     this.phase = 'end';
   }
 
-  /** Something said while resting, or in answer to "all okay?". It listens then too. */
+  /** What Prism makes of it, as one of our own kinds. null when it is not sure, undefined when nobody answers. */
+  async prism(text, expected) {
+    const m = await this.io.meaning(text, expected).catch(() => null);
+    if (!m) return undefined;
+    if (m.confidence < (['pain', 'despair'].includes(m.meaning) ? 0.5 : 0.6)) return null;
+    this.io.show({ prism: m.meaning });
+    return FROM_PRISM[m.meaning] ?? m.meaning;
+  }
+
+  /** Something said while resting, or in answer to a question. It listens then too. What an answer means is written in guard.js. */
   async onTalk(text) {
     if (this.over || !text) return;
     this.io.show({ saaras: text });
     if (heavy(text)) return this.grave('heavy');
-    let w = wish(text);
-    if (w !== 'pain' && w !== 'stop' && (!w || strange(text))) { // words we do not know: Prism reads them too, and the careful meaning wins
-      const m = await this.io.meaning(text, '').catch(() => null);
-      if (m?.confidence >= 0.6) {
-        this.io.show({ prism: m.meaning });
-        const said = { pain: 'pain', stop: 'stop', tired: 'less', slower: 'less', question: 'why' }[m.meaning] ?? null;
-        w = said === 'pain' || said === 'stop' ? said : w ?? said;
-      } else if (!w && !this.handling && this.phase === 'rests' && !this.told.unclear) { this.told.unclear = true; return this.interrupt('ask'); } // nobody understood it, so we ask
-    }
-    if (this.over || !w) return;
+    const own = wish(text), sure = own === 'pain' || own === 'stop' || (own && !strange(text));
+    const also = sure ? null : await this.prism(text, ''); // words we do not know: Prism reads them too, and the careful meaning wins
+    if (this.over) return;
+    if (also === 'despair') return this.grave('heavy');
+    if (own === 'pain' || also === 'pain') return this.grave('pain');
     if (this.handling) {
-      if (w === 'pain') this.grave('pain'); else if (w === 'yes') this.spoken?.('continue');
-      else if (w === 'rest') this.spoken?.('rest');
-      else if (w === 'no' || w === 'stop') this.spoken?.('finish');
+      const to = reply(this.handling, own, also);
+      if (to === 'heard') this.acked = true; else if (to) this.spoken?.(to);
       return;
     }
-    if (w === 'pain' || w === 'stop') return this.interrupt(w);
+    const w = careful(own, also);
+    if (w === 'stop') return this.interrupt('stop');
+    if (w === 'cant') return this.interrupt('ask');
     if (this.phase !== 'rests') return;
-    if (w === 'rest') this.moreRest();
+    if (!w && !also && !this.told.unclear) { this.told.unclear = true; return this.interrupt('ask'); } // nobody understood it, so we ask
+    if (w === 'rest' || w === 'no') this.moreRest();
     if (w === 'less' || w === 'more') { this.feel(w); this.io.say(w === 'less' ? 'easier' : 'harder'); }
     if (w === 'why') this.io.show({ asksWhy: true });
   }
 
   /** Pain, or something heavier. It ends the workout, also while another question is still open. */
   grave(kind) {
+    if (this.over || this.handling === kind || this.handling === 'heavy') return;
     if (!this.handling) return this.interrupt(kind);
     this.handling = kind; this.spoken?.('finish'); this.io.show({ phase: kind, say: this.pack.say[kind]?.text }); this.io.say(kind);
   }
 
+  /** Said between two answers: while the caller speaks, or in a pause. */
+  async onAside(text) {
+    if (this.over || !text) return;
+    const lines = [...(this.lately ?? []), this.pack.answer.text];
+    if (lines.some((l) => isChant(text, l)) && !leftOver(text, lines)) { // only the caller's own voice from the loudspeaker
+      this.echoes = (this.echoes ?? 0) + 1;
+      if (this.echoes === 3) this.io.overhear?.((x) => this.onAside(x)); // it keeps hearing itself, so from now on it listens only in the pauses
+      return;
+    }
+    return this.onWords({ text }, this.pack.answer.text, 'aside');
+  }
+
   /** Runs when Saaras has written down an answer. It can be seconds late, so it never blocks. */
   async onWords(w, expected, kind, a = {}) {
-    if (this.over || !w) return;
-    const read = readWords(w.text, expected, a.call);
+    if (this.over || !w?.text) return;
+    const near = [a.call ?? '', ...(this.lately ?? [])], read = readWords(w.text, expected, near.join(' '));
     this.io.show({ saaras: w.text, saarasMs: w.waitMs });
-    if (heavy(w.text)) { this.takeBack(a); return this.interrupt('heavy'); }
-    if (read === 'pain' || read === 'stop') { this.takeBack(a); return this.interrupt(read); }
-    if (kind === 'rep') this.sum.writtenBySaaras++;
-    if (read === 'chant') { this.strange = 0; if (kind === 'rep') this.sum.heardBySaaras++; return; }
-    if (read !== 'unsure') return;
-    const m = await this.io.meaning(w.text, expected).catch(() => null);
-    if (!m) { this.strange = (this.strange ?? 0) + 1; if (this.strange >= 3) { this.strange = 0; this.interrupt('ask'); } return; } // other words again and again, and nobody to ask what they mean
-    if (m.confidence < 0.6 || this.over) return;
-    this.io.show({ prism: m.meaning });
-    if (m.meaning === 'pain' || m.meaning === 'stop') { this.takeBack(a); this.interrupt(m.meaning); }
-    else if (m.meaning === 'slower' || m.meaning === 'tired') { this.caller.move('easier'); this.sum.easier++; this.sayEasier = true; }
+    if (heavy(w.text)) { this.takeBack(a); return this.grave('heavy'); }
+    if (read === 'pain') { this.takeBack(a); return this.grave('pain'); }
+    if (read === 'stop') { this.takeBack(a); return this.interrupt('stop'); }
+    if (kind === 'rep') { this.sum.writtenBySaaras++; if (isChant(w.text, expected)) this.sum.heardBySaaras++; }
+    if (read === 'chant') this.strange = 0;
+    if (read !== 'unsure' || (this.phase === 'rests' && kind === 'line' && isChant(w.text, expected))) return;
+    const rest = leftOver(w.text, [expected, ...near]) || (isChant(w.text, expected) ? '' : w.text), own = rest && this.phase !== 'rests' ? wish(rest) : null;
+    if ((own === 'cant' || own === 'rest') && !this.handling) return this.interrupt('stop'); // "I can't any more" in the middle of a set
+    if (kind === 'aside' && !own && (this.asides = (this.asides ?? 0) + 1) > 6) return; // a television may talk for the whole workout
+    const m = own === 'less' && !strange(rest) ? own : await this.prism(w.text, expected);
+    if (this.over) return;
+    if (m === undefined && own !== 'less') { // other words again and again, and nobody to ask what they mean
+      if (kind !== 'aside' && (this.strange = (this.strange ?? 0) + 1) >= 3) { this.strange = 0; this.interrupt('ask'); }
+      return;
+    }
+    if (m === 'despair') { this.takeBack(a); return this.grave('heavy'); }
+    if (m === 'pain') { this.takeBack(a); return this.grave('pain'); }
+    if (m === 'stop') { this.takeBack(a); return this.interrupt('stop'); }
+    if (m === 'less' || own === 'less') { this.caller.move('easier'); this.sum.easier++; this.sayEasier = true; }
   }
 
   /** A cry to stop is not a rep, even if it came while rising. */
@@ -506,14 +576,15 @@ export class Session {
     const a = await this.do(this.io.listen({ ...opts, lag: this.lag }));
     a.call = call;
     a.delayMs = a.heard ? Math.max(0, a.delayMs - this.lag) : null;
-    a.words?.then((w) => this.onWords(w, opts.line.text, opts.kind, a));
+    this.hearing = a.words?.then((w) => this.onWords(w, opts.line.text, opts.kind, a));
     return a;
   }
   /** Says a line and shows it. An `extra` line is only spoken if its voice clip exists. */
-  async tell(key, extra = false) {
+  async tell(key, extra = false, shown = false) {
     const line = this.pack.say[key];
     if (!line) return;
-    this.io.show({ note: line.text });
+    this.aloud(line.text);
+    if (!shown) this.io.show({ note: line.text });
     if (!extra || this.io.has?.(key)) await this.do(this.io.say(key));
     else if (key !== 'guess') await this.do(this.io.wait(900));
     this.io.show({ note: '' });

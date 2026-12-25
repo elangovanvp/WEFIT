@@ -1,7 +1,7 @@
 // The workout screen. The caller's word and yours stand in the same place, and the rope wipes one
 // into the other. Everything shown here comes from what the session reports, never the other way.
 import { INK, Rope } from './rope.js';
-import { calm, bar, esc, fit, pct, secs } from './ui.js';
+import { calm, bar, day, esc, fit, pct, secs } from './ui.js';
 import { GLOSS, t, ui } from './text.js';
 import { Figure } from './figure.js';
 
@@ -92,7 +92,7 @@ export class Stage {
     if (!this.$('#marks').hidden) this.labels();
   }
   /** How far from the edge the rope stops. A wide screen gives more room to the word. */
-  get edge() { return this.rope.W > this.rope.H ? 0.23 : 0.28; }
+  get edge() { return Math.max(this.rope.W > this.rope.H ? 0.23 : 0.28, (92 + this.rope.D * 2.7) / this.rope.H); } // the lower strand hangs deep in a squat, and must not touch the count
   scene(name, more = {}) {
     if (name === 'them') more = { line: 1 - this.edge, ...more };
     if (name === 'you' || name === 'miss') more = { line: this.edge, ...more };
@@ -117,7 +117,7 @@ export class Stage {
     if (p.phase === 'set') { this.rope.begin({ total: p.target, single: !this.motion || this.quiet }); }
     else if (p.phase) this.phase(p);
     if (p.set) this.text('#set', t('set_n', { a: s.set, b: s.sets }));
-    if (p.good != null) { this.$('#count').hidden = false; this.text('#count b', String(p.good)); this.text('#togo', t('to_go', { n: Math.max(0, s.target - s.rep) })); }
+    if (p.good != null) { this.$('#count').hidden = false; this.text('#count b', String(p.good)); this.text('#togo', t(s.rep > p.good ? 'to_go_m' : 'to_go', { n: Math.max(0, s.target - s.rep), m: s.rep - p.good })); }
     if (p.why) {
       this.rope.tie(p.why);
       const bad = p.counted ? '' : t(`why.${p.why}`);
@@ -125,6 +125,7 @@ export class Stage {
       if (bad) this.announce(bad);
       this.label();
     }
+    if (p.recorded !== undefined) this.text('.tagline', p.recorded ? t('rec_on', { d: day(p.recorded, { day: 'numeric', month: 'short' }) }) : t('demo_tag'));
     if (p.note != null) { const n = this.gloss(p.note) || p.note; this.fact(n); if (n) this.announce(n); }
     if (p.breathMs != null && s.phase === 'breathing') this.breathing(p.breathMs);
     if (p.choice && !p.phase) this.nextSet();
@@ -215,7 +216,7 @@ export class Stage {
     const w = this.down.querySelector('.free .word');
     const box = w.parentElement;
     fit(w, { w: box.clientWidth, h: Math.max(60, box.clientHeight - box.querySelector('.cue').offsetHeight - 28), max: 170 });
-    this.free(this.up, `<p class="big num"><span id="now">0.0</span><small>\u00A0s</small></p>`);
+    this.free(this.up, `<p class="big num"><span id="now">0.0</span><small>\u00A0${t('u_s')}</small></p>`);
     this.$('.topbar').hidden = true;
     this.$('#marks').hidden = false;
     this.$('.m-guess').hidden = !g; this.$('.m-rest').hidden = !p.restMs;
@@ -239,10 +240,15 @@ export class Stage {
     const words = v ? t(v.hit ? 'r_in' : v.side === 'over' ? 'r_over' : 'r_under', { a: pct(v.lo), b: pct(v.hi) }) : '';
     this.$('.topbar').hidden = true;
     this.free(this.up, p.share == null ? '' : `<p class="big">${t(`band.${p.band}`)}</p><p class="lead"><span class="num">${pct(p.share)}</span> ${t('of_rest')}</p>`);
-    this.free(this.down, `<p class="next huge"><span>${t(p.last ? 'next_time' : 'next')}</span>${this.change(c)}</p>${words ? `<p class="lead">${words}</p>` : ''}`);
+    this.free(this.down, `<p class="next huge"><span>${t(p.last ? 'next_time' : 'next')}</span>${this.change(c)}</p>${words ? `<p class="lead">${words}</p>` : ''}${this.because(c, p.band)}`);
     this.announce(`${p.share == null ? '' : `${t(`band.${p.band}`)}, ${pct(p.share)} ${t('of_rest')}`}. ${words} ${t(p.last ? 'next_time' : 'next')}: ${c.to}`);
   }
-  change(c) { return c.to === c.from ? `<b>${c.to}</b> <span>${t('same')}</span>` : `<b><s>${c.from}</s> ${c.to}</b>`; }
+  /** One line when the number would surprise you: the simple rule disagrees, or an easy set changes nothing. */
+  because(c, band) {
+    const s = c.by === 'twin' && c.rule !== c.to ? t('r_rule', { n: c.rule }) : c.way === 'same' && band === 'easy' && ['fresh', 'rhythm', 'unsure', 'halted', 'top'].includes(c.by) ? t(`w.${c.by}`, { n: c.to, lost: c.lost, tries: c.tries }) : '';
+    return s ? `<p class="lead">${s}</p>` : '';
+  }
+  change(c) { return c.to === c.from ? `<b>${c.to}</b> <span>${t('same')}</span>` : `<b><s aria-hidden="true">${c.from}</s> ${c.to}</b>`; }
 
   // ---------- rest ----------
   rest(p) {
@@ -261,6 +267,7 @@ export class Stage {
       } else { this.text('#back', `${Math.max(0, Math.round((now() - from) / 1000))}\u00A0s`); }
     };
     tick(); this.clock = setInterval(tick, 1000);
+    if (this.demo && !this.shown) { this.shown = true; setTimeout(() => { if (this.state.phase === 'rest' && !this.gone) { this.why(); this.later = setTimeout(() => this.sheet(null), 13000); } }, 1800); } // the demo opens "Why?" by itself, once
   }
   nextSet(broke = false) {
     const c = this.session()?.choice, quiet = this.quiet;
@@ -280,13 +287,14 @@ export class Stage {
     const e = this.session()?.explain();
     if (!e) return;
     const s = this.session(), b = s.sum.breaths.at(-1);
-    this.sheet(`<h2 tabindex="-1">${t('ask_why', { n: e.to })}</h2>${reasons(e, b).map((x) => `<p>${x}</p>`).join('')}<button class="btn" id="shut">${t('close')}</button>`);
+    s.read(true); // the rest waits while you read
+    this.sheet(`<h2 tabindex="-1">${t('ask_why', { n: e.to })}</h2>${e.by === 'twin' && e.rule !== e.to ? `<div class="versus"><p><b>${e.rule}</b><span>${t('vs_rule')}</span></p><p><b>${e.to}</b><span>${t('vs_you')}</span></p></div>` : ''}${reasons(e, b).map((x) => `<p>${x}</p>`).join('')}<button class="btn" id="shut">${t('close')}</button>`);
   }
   sheet(html) {
     const el = this.$('#sheet'), was = !el.hidden;
     el.hidden = !html;
     for (const x of ['.half.up', '.half.down', '.topbar', '.foot']) this.$(x).inert = !!html;
-    if (!html) { if (was) (this.$('#why') ?? this.root.querySelector('h1')).focus({ preventScroll: true }); return; }
+    if (!html) { clearTimeout(this.later); this.session()?.read?.(false); if (was) (this.$('#why') ?? this.root.querySelector('h1')).focus({ preventScroll: true }); return; }
     el.innerHTML = html;
     el.querySelector('h2').id = 'sheet-h';
     el.querySelector('h2').focus();
@@ -294,8 +302,8 @@ export class Stage {
   }
 
   // ---------- are you okay? ----------
-  /** Red for pain and questions. Heavy words get the calm colour. */
-  alarm(kind) { this.scene('alert', kind === 'heavy' ? { top: INK.rest, low: INK.rest } : {}); }
+  /** Red for pain and for silence. A tap on Stop and heavy words get the calm colour. */
+  alarm(kind) { this.scene('alert', kind === 'heavy' || kind === 'stop' ? { top: INK.rest, low: INK.rest } : {}); }
   choose(kind, ms, wait) {
     return new Promise((done) => {
       const pain = kind === 'pain', spent = kind === 'spent', grave = kind === 'heavy';
@@ -317,7 +325,7 @@ export class Stage {
     this.sheet(`<h2 tabindex="-1">${t('paused')}</h2><p>${t('paused_p')}</p><button class="btn fill" id="shut">${t('resume')}</button>`);
     this.$('#shut').onclick = resume;
   }
-  close() { this.gone = true; clearInterval(this.clock); cancelAnimationFrame(this.raf); document.removeEventListener('keydown', this.onKey); this.watch.disconnect(); this.rope.close(); this.root.style.removeProperty('--wide'); }
+  close() { this.gone = true; clearTimeout(this.later); clearInterval(this.clock); cancelAnimationFrame(this.raf); document.removeEventListener('keydown', this.onKey); this.watch.disconnect(); this.rope.close(); this.root.style.removeProperty('--wide'); }
 }
 
 /** One decision, told as short sentences. Used on the stage and again on the summary. */

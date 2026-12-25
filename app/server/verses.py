@@ -42,9 +42,24 @@ def line(text: str, lang: str, paces=("normal",)) -> dict:
     return {"text": text, "syl": count(text, lang), "clips": {k: clip_url(text, lang, PACE[k]) for k in paces}}
 
 
+# What Sarvam 105B really wrote about one word, on a day we also keep. prerender.py makes it, and the demo plays it as "recorded".
+EXAMPLES = Path(__file__).parent / "examples.json"
+
+
+def example(lang: str) -> dict:
+    try:
+        e = json.loads(EXAMPLES.read_text(encoding="utf-8"))[lang]
+        said, lines = line(e["said"], lang), [line(t, lang) for t in e["lines"]]
+    except (OSError, ValueError, KeyError):
+        return {}
+    ready = all((sarvam.CLIPS / x["clips"]["normal"].rsplit("/", 1)[1]).exists() for x in [said, *lines])
+    return {"example": {"said": said, "lines": lines, "day": e["day"]}} if ready and lines else {}
+
+
 def pack(lang: str) -> dict:
     p = BANK[lang]
     return {
+        **example(lang),
         "lang": lang, "name": p["name"],
         "answer": line(p["answer"], lang),
         "refrain": line(p["refrain"], lang),

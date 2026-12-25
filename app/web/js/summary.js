@@ -1,7 +1,7 @@
 // After the workout: the label, what was decided and why, and when to come back.
 import { dayOf } from './store.js';
-import { t, ui } from './text.js';
-import { $, esc, screen, secs } from './ui.js';
+import { t } from './text.js';
+import { $, day, esc, screen, secs } from './ui.js';
 import { INK } from './rope.js';
 import { drawLabel } from './label.js';
 import { reasons } from './stage.js';
@@ -9,7 +9,6 @@ import { reportCard } from './charts.js';
 import { keep, me } from './app.js';
 
 const FULL = { some: 2, low: 2, high: 1 };
-export const day = (d, opts = { weekday: 'long' }) => new Date(d).toLocaleDateString({ en: 'en-IN', hi: 'hi-IN', ta: 'ta-IN' }[ui()], opts);
 
 /** What is kept of one workout, on this phone only. */
 export function record(s, { id, n, lang }) {
@@ -32,7 +31,7 @@ export function summary(s, { demo, pack, twin, past, active, id }) {
       <div class="row"><button class="btn fill" id="share">${t('share')}</button><button class="btn" id="save">${t('save_img')}</button></div></section>` : ''}
     <section class="stack tight"><h2>${count(s)}</h2><p>${s.reps ? t(s.quiet ? 'by_body' : s.voiceOnly || !s.twoWitnesses ? 'by_voice' : 'by_both') : ''} ${missed.map(([why, k]) => t('missed', { n: k, why: t(`missed_w.${why}`) })).join(' ')}${s.writtenBySaaras ? ` ${t('saaras_n', { a: s.heardBySaaras, b: s.writtenBySaaras, w: `<span lang="${pack.lang}">${pack.answer.text}</span>` })}` : ''}</p>${s.ownMade ? `<p>${t('own_n', { w: `<span lang="${pack.lang}">${esc(s.topic)}</span>`, n: s.ownMade, k: s.ownSaid ?? 0 })}</p>` : ''}</section>
     ${s.ledger.length > 1 ? `<section class="stack"><h2>${t('log_h')}</h2><ol class="log">${s.ledger.filter((e) => e.kind !== 'pace' || e.why === 'asked').map((e) => entry(e, s)).join('')}</ol></section>` : ''}
-    ${twin.guesses.length ? `<section class="stack tight">${demo ? `<p class="small"><b>${t('demo_tag')}</b></p>` : ''}${reportCard(twin.guesses)}</section>` : ''}
+    ${twin.guesses.length ? `<section class="stack tight">${demo ? `<p><b>${t('demo_day')}</b></p>` : ''}${reportCard(twin.guesses)}</section>` : ''}
     ${demo ? '<section class="stack tight" id="three" hidden></section>' : ''}
     <section class="stack">${demo ? `<p>${t('demo_done')}</p><button class="btn go" data-go="start">${t('try_real')}</button><button class="btn wide" data-go="home">${t('home')}</button>`
       : `${pain ? '' : `<p>${n < 3 && s.reps ? `${t('sore')} ` : ''}${t('again', { day: day(next) })}</p><button class="btn wide" id="cal">${t('remind', { day: day(next) })}</button>`}<button class="btn go" data-go="home">${t('home')}</button>`}</section>

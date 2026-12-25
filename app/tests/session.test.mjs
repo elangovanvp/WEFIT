@@ -48,7 +48,8 @@ test('a full squat workout runs to the end and counts every rep', async () => {
 test('voice without movement is not a rep, and movement without voice is not a rep', async () => {
   const a = await go(phone(({ kind }) => (kind === 'rep' ? { moved: false } : {})), { demo: true });
   assert.equal(a.reps, 0);
-  assert.ok(a.missedWhy['no-move'] >= 10);
+  assert.equal(a.missedWhy['no-move'], 3);
+  assert.equal(a.ended, 'stopped', 'a voice without any movement may be a television: after three rounds it asks');
   const io = phone(({ kind, n }) => (kind === 'rep' && n > 0 ? { heard: false } : {}));
   const b = await go(io, { demo: true });
   assert.equal(b.reps, 0);
@@ -155,7 +156,7 @@ test('dizziness said during the rest stops the workout', async () => {
 });
 
 test('"yes, fine" said out loud answers the question, and "no" ends it', async () => {
-  for (const [word, ended] of [['हाँ ठीक है', 'done'], ['नहीं', 'stopped']]) {
+  for (const [word, ended] of [['हाँ चलो', 'done'], ['नहीं', 'stopped']]) {
     let once = false;
     const io = phone(({ kind, n }) => (kind === 'rep' && n === 13 && !once ? ((once = true), { text: 'रुको' }) : {}), { choice: () => { setImmediate(() => io.talk?.(word)); return new Promise(() => {}); } });
     assert.equal((await go(io)).ended, ended, word);
@@ -208,7 +209,7 @@ test('every change of the next set is in the ledger, with its reason, and can be
 
 test('"too much" makes the next set smaller at once, by touch or by voice', async () => {
   let sess;
-  const io = phone(({ kind, n }) => { if (kind === 'line' && io.talk && !io.done) { io.done = true; io.talk('थोड़ा कम'); } return kind === 'breath' && n > 9 ? { ms: 4700 } : {}; });
+  const io = phone(({ kind, n }) => { if (kind === 'line' && sess.phase === 'rests' && !io.done) { io.done = true; io.talk('थोड़ा कम'); } return kind === 'breath' && n > 9 ? { ms: 4700 } : {}; });
   sess = new Session({ io, pack, hasMotion: true });
   const s = await sess.run();
   assert.equal(s.ledger.find((e) => e.kind === 'set').to, 6);
@@ -312,7 +313,7 @@ function asked(said, person = () => ({}), o = {}) {
   io.sent = [];
   io.own = async (text) => { io.sent.push(text); mine.ladder.push({ ...L('आलस बोला सो जाओ', 7), own: true }, { ...L('आज हम, आलस कल', 7), own: true }); return 2; };
   let first = true;
-  io.overhear = (fn) => { over(fn); if (fn && first) { first = false; if (said) setImmediate(() => fn(said)); } };
+  io.overhear = (fn, always) => { over(fn); if (fn && !always && first) { first = false; if (said) setImmediate(() => fn(said)); } };
   return { io, run: (x = {}) => new Session({ io, pack: mine, hasMotion: true, ...x }).run() };
 }
 
@@ -352,9 +353,81 @@ test('heavy words end the workout with a person to talk to, and never become a c
 test('heavy words in the rest are heard too, also while another question is open', async () => {
   let n = 0;
   const io = phone(() => ({})), over = io.overhear;
-  io.overhear = (fn) => { over(fn); if (fn && !n++) setImmediate(() => fn('मैं मरना चाहता हूँ')); };
+  io.overhear = (fn, always) => { over(fn); if (fn && !always && !n++) setImmediate(() => fn('मैं मरना चाहता हूँ')); };
   assert.equal((await go(io)).ended, 'heavy');
   const b = phone(({ n: k }) => (k > 5 ? quiet : {}), { choice: () => new Promise(() => {}) }), o2 = b.overhear;
-  b.overhear = (fn) => { o2(fn); if (fn) setImmediate(() => fn('आत्महत्या')); };
+  b.overhear = (fn, always) => { o2(fn); if (fn && !always) setImmediate(() => fn('आत्महत्या')); };
   assert.equal((await go(b)).ended, 'heavy');
+});
+
+// ---------- what the judges of 25 December found ----------
+/** Somebody whose breath never comes back, and who answers the question with `word`. */
+const spentAnd = (word) => { const io = phone(({ kind }) => (kind === 'line' && io.sess?.phase === 'rests' ? { broke: true } : {}), { choice: (k) => { if (k === 'spent') setImmediate(() => io.talk?.(word)); return new Promise((ok) => setTimeout(ok, 300, null)); } }); return io; };
+const runIn = async (io, o = {}) => { io.sess = new Session({ io, pack, hasMotion: true, ...o }); return io.sess.run(); };
+
+test('"shall we stop here today?" "yes": then it stops', async () => {
+  for (const word of ['हाँ', 'ஆமா', 'yes', 'நிறுத்தலாம்', 'हाँ यहीं रुकते हैं']) {
+    const io = spentAnd(word), s = await runIn(io);
+    assert.deepEqual([s.ended, s.sets, io.log.filter((x) => x === 'choose:spent').length], ['spent', 1, 1], word);
+  }
+});
+test('"no, I need more rest" is one long breath, and still no reason to start the next set', async () => {
+  let n = 0;
+  const io = phone(({ kind }) => (kind === 'line' && io.sess.phase === 'rests' && n++ < 1 ? { text: 'नहीं, और आराम चाहिए' } : {}));
+  const s = await runIn(io);
+  assert.ok(s.ledger.some((e) => e.kind === 'more-rest'));
+  assert.ok(s.rests[0] >= s.rests[1] + 25, `${s.rests}`);
+  assert.equal(s.ended, 'done');
+});
+test('"that was too much" in the rest line makes the next set smaller', async () => {
+  let n = 0;
+  const io = phone(({ kind }) => (kind === 'line' && io.sess.phase === 'rests' && n++ < 1 ? { text: 'ज़्यादा हो गया' } : {})), s = await runIn(io), set = s.ledger.find((e) => e.kind === 'set');
+  assert.equal(set.way, 'less');
+});
+test('"I can not" and "I am not okay" in the rest are never passed over', async () => {
+  for (const [word, page] of [['எனக்கு முடியல', 'choose:ask'], ['मैं ठीक नहीं हूँ', 'choose:pain']]) {
+    let n = 0;
+    const io = phone(({ kind }) => (kind === 'line' && io.sess.phase === 'rests' && n++ < 1 ? { text: word } : {}));
+    await runIn(io);
+    assert.ok(io.log.includes(page), word);
+  }
+});
+test('"okay" after "okay, we stopped" does not start the workout again', async () => {
+  let once = false;
+  const io = phone(({ kind, n }) => (kind === 'rep' && n === 13 && !once ? ((once = true), { text: 'रुको' }) : {}), { choice: () => { setImmediate(() => io.talk?.('ठीक है')); return new Promise((ok) => setTimeout(ok, 300, null)); } });
+  const s = await runIn(io);
+  assert.equal(s.ended, 'stopped');
+  assert.equal(s.sets, 1);
+});
+test('words that come late, while a question is open, still count when they are about pain or worse', async () => {
+  for (const [word, ended] of [['घुटने में दर्द है', 'pain'], ['मैं मरना चाहता हूँ', 'heavy']]) {
+    let tell;
+    const io = phone(() => ({}), { choice: (k) => { if (k === 'stop') setImmediate(() => tell({ text: word, words: [] })); return k === 'stop' ? new Promise((ok) => setTimeout(ok, 40, 'finish')) : 'finish'; } }), listen = io.listen;
+    let n = 0;
+    io.listen = async (o) => { const a = await listen(o); if (o.kind === 'rep' && ++n === 9) { a.words = new Promise((ok) => { tell = ok; }); setImmediate(() => io.sess.interrupt('stop')); } return a; };
+    assert.equal((await runIn(io)).ended, ended, word);
+  }
+});
+test('distress behind the chant word reaches Prism, and the workout stops', async () => {
+  const io = phone(({ kind, n }) => (kind === 'rep' && n > 8 ? { text: 'हईशा मुझे कुछ अजीब लग रहा' } : {}), { meaning: { meaning: 'pain', confidence: 0.9 } }), s = await runIn(io);
+  assert.equal(s.ended, 'pain');
+});
+test('a television with no movement in front of it is asked, not trained', async () => {
+  const io = phone(({ kind, n }) => (n > 8 && kind === 'rep' ? { moved: false, text: 'और अब समाचार' } : {}), { choice: null, meaning: { meaning: 'other', confidence: 0.9 } }), s = await runIn(io);
+  assert.equal(s.ended, 'no-reply');
+  assert.equal(s.missedWhy['no-move'], 3);
+});
+test('something said while the caller speaks is heard, and the caller does not hear itself', async () => {
+  const io = phone(() => ({})), call = io.call;
+  let n = 0;
+  io.call = async (l, v) => { if (io.sess.phase === 'work' && ++n < 3) io.talk(l.text); if (n === 5) io.talk('दर्द है'); return call(l, v); };
+  const s = await runIn(io);
+  assert.deepEqual([s.ended, s.reps], ['pain', 4]);
+});
+test('the button "something hurts" ends it as pain, also without a microphone', async () => {
+  let once = false;
+  const io = phone(() => (once ? {} : {}), { choice: (k) => (k === 'stop' ? 'hurt' : 'finish') }), wait = io.wait;
+  io.wait = async (ms) => { if (!once && io.sess.phase === 'work' && io.sess.rep === 2) { once = true; io.sess.interrupt('stop'); } return wait(ms); };
+  const s = await runIn(io, { quiet: true });
+  assert.equal(s.ended, 'pain');
 });

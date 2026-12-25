@@ -50,26 +50,30 @@ export class Coach {
     for (const x of this.timers.filter((x) => now >= x.at)) { this.timers.splice(this.timers.indexOf(x), 1); x.done(); }
     if (this.room) this.room.push(f);
     if (this.turn && t >= this.turn.openAt) this.hear(f, t);
-    else if (this.onOverheard && !this.turn && now > this.busyUntil) this.overhearing(f, t);
+    else if (this.onOverheard && (this.talk || (!this.turn && (now > this.busyUntil || this.over)))) this.overhearing(f, t);
     const level = this.turn && this.voice.speaking ? Math.min(1, Math.max(0, (levelDb(f) - this.voice.floor - 6) / 26)) : 0;
     if (level || this.level) { this.level = level; this.onVoice?.(level); } // only drawn, never scored
   }
 
   // ---------- listening between turns ----------
-  /** While you rest, or are asked if you are okay, it still hears "stop", "dizzy" or "why?". */
-  overhear(fn) {
+  /** While you rest, and between your answers, it still hears "stop", "dizzy" or "why?". `over`: also while the caller speaks. */
+  overhear(fn, over = false) {
     if (!fn && this.talk) { this.ear?.stop(); this.talk = null; }
-    this.onOverheard = fn; this.before = [];
-    this.side.floor = this.voice.floor; this.side.reset();
+    this.onOverheard = fn; this.over = over;
+    if (this.talk) return; // somebody is in the middle of a sentence
+    this.before = []; this.side.floor = this.voice.floor; this.side.reset();
   }
+  talking() { return !!this.talk; }
   /** Sends only speech, with the half second before it. Silence never leaves the phone. */
   overhearing(f, t) {
+    this.side.marginDb = t < this.busyUntil ? 18 : 9; // over the caller's own voice you have to be louder than what is left of it
     const was = this.side.push(f, t);
     if (!this.talk) {
       this.before.push(f); this.before = this.before.slice(-25);
       if (was !== 'on' || !this.ear) return;
       const talk = this.talk = { from: t };
-      this.ear.start(++this.ids).then((w) => { if (w?.text) this.onOverheard?.(w.text); });
+      talk.words = this.ear.start(++this.ids);
+      talk.words.then((w) => { if (w?.text && !talk.turn) this.onOverheard?.(w.text); });
       for (const x of this.before) this.ear.audio(x);
       this.before = [];
       return void talk;
@@ -90,21 +94,35 @@ export class Coach {
 
   // ---------- one listening turn ----------
   listen({ kind, line, lag = 0, from = null, patient = false, body = false }) {
-    const openAt = Math.max(this.now(), this.player.now) + 40;
-    if (this.talk) { this.ear?.stop(); this.talk = null; }
+    const openAt = Math.max(this.now(), this.player.now) + 40, going = kind !== 'breath' && this.talk ? this.talk : null; // already speaking: that sentence is heard to its end
+    if (going) going.turn = true; else if (this.talk) this.ear?.stop();
+    this.talk = null;
     const id = ++this.ids;
     const expect = line.ms ?? line.syl * 190;
     const wait = (patient ? 4500 : body ? 2600 : kind === 'rep' ? 1900 : 2600) + lag;
     this.voice.reset();
     return new Promise((resolve) => {
-      this.turn = { id, kind, line, openAt, expect, resolve, giveUpAt: openAt + wait, from: from ?? openAt - 800, pcm: [], body, words: (body ? null : this.ear?.start(id)) ?? Promise.resolve(null) };
+      this.turn = { id, kind, line, openAt, expect, resolve, giveUpAt: openAt + wait, from: from ?? openAt - 800, pcm: [], body, before: [], sending: !!going };
+      this.turn.words = going ? going.words : new Promise((ok) => { this.turn.got = ok; });
       this.sim?.onTurn(this.turn, this);
     });
+  }
+  /** Silence stays on the phone: sound is sent from half a second before somebody makes a sound, and only then. */
+  send(T, f, t) {
+    if (T.sending) return this.ear?.audio(f);
+    T.before.push(f); if (T.before.length > 25) T.before.shift();
+    T.loud = levelDb(f) > this.voice.floor + 5 ? (T.loud ?? 0) + 1 : 0; // lower than what counts as a voice, so a whispered "stop" goes too
+    if (!this.ear || (!this.voice.speaking && T.loud < 3)) return;
+    T.sending = true;
+    const late = t - T.openAt - (T.before.length - 1) * 20; // Saaras counts its times from the first sound it gets
+    this.ear.start(T.id).then((w) => T.got(w && { ...w, words: (w.words ?? []).map((x) => ({ ...x, start: x.start == null ? null : x.start + late, end: x.end == null ? null : x.end + late })) }));
+    for (const x of T.before) this.ear.audio(x);
   }
   hear(f, t) {
     const T = this.turn, v = this.voice;
     if (T.closing) { // a little extra audio, and time for the body to finish rising
-      if (T.pcm.length < 1500) { T.pcm.push(f); this.ear?.audio(f); }
+      v.push(f, t); T.last = v.lastVoice; // is somebody still speaking when the answer is over?
+      if (T.pcm.length < 1500) { T.pcm.push(f); this.send(T, f, t); }
       // A slow rise is only sure a second after it began, so a body on its way up gets time to finish.
       const rising = T.kind === 'rep' && this.nearestRise(T) == null && (this.rise.down || this.rise.speed > 0.07) && t < T.onset + 2600;
       if (t >= T.closing && !rising) this.finishTurn();
@@ -114,7 +132,7 @@ export class Coach {
     const slow = T.kind === 'rep' && (this.rise.down || this.rise.speed > 0.07) && t < T.giveUpAt + 2500;
     if (T.body) { if (this.nearestRise(T) != null || (t >= T.giveUpAt && !slow)) this.finishTurn(); return; }
     const was = v.push(f, t);
-    T.pcm.push(f); this.ear?.audio(f);
+    T.pcm.push(f); this.send(T, f, t);
     if (was === 'on') { T.onset ??= v.start; this.show({ voice: true }); if (T.kind === 'rep') this.crew?.answer(T.onset); }
     if (was === 'off') this.show({ voice: false });
 
@@ -140,7 +158,10 @@ export class Coach {
   finishTurn() {
     const T = this.turn, v = this.voice;
     this.turn = null;
-    this.ear?.stop();
+    if (!T.sending) T.got?.(null);
+    else if (T.kind === 'rep' && this.onOverheard && T.last > this.now() - 200) { // still speaking: "my knee hurts" must not end at "my knee"
+      this.talk = { from: this.now(), words: T.words, turn: true }; this.side.reset(); this.side.speaking = true; this.side.lastVoice = this.now();
+    } else this.ear?.stop();
     v.finish();
     const b = firstBreath(v.segments);
     this.show({ voice: false });

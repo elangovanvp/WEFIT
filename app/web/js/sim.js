@@ -6,6 +6,8 @@
 import { Twin, Usual } from './twin.js';
 
 const VOICE = 1.12, REFRAINS = 6; // rested, they say the refrain six times on one breath
+// The demo's day: 7 reps as last time, but today every rep costs them 1.6 times as much, as after a bad night. The app is not told.
+export const TODAY = { reps: 7, tires: 1.6 };
 /** These lungs do not follow the app's own formula, or its good guesses would prove nothing: later reps cost more, and breath comes back fast at first, then slowly. */
 export class Lungs {
   constructor(tires = 1) { this.tires = tires; this.fast = 0; this.slow = 0; this.k = 0; }
@@ -14,21 +16,21 @@ export class Lungs {
   rest(s) { this.fast *= Math.exp(-s / 32); this.slow *= Math.exp(-s / 170); if (s > 5) this.k = 0; }
 }
 
-/** Two earlier workouts of the pretend person, lived through the real twin. Only for the demo, and always labelled. */
+/** Three earlier workouts of the pretend person, lived through the real twin. Only for the demo, and always labelled. */
 export function madeUpPast(move, restMs, now = Date.now()) {
-  const twin = new Twin(), usual = new Usual(), wobble = [0.05, -0.04, 0.03, -0.05], sessions = [];
-  for (const [i, days] of [5, 2].entries()) {
+  const twin = new Twin(), usual = new Usual(), wobble = [0.05, -0.04, 0.03, -0.05, 0.02, -0.03], sessions = [], n = TODAY.reps;
+  for (const [i, days] of [8, 5, 2].entries()) {
     const day = new Date(now - days * 864e5).toISOString().slice(0, 10), breaths = [];
     const lungs = new Lungs();
     twin.begin({ move, days: i ? 3 : 0 });
     usual.add(restMs * (1 + wobble[i] / 2), 3);
     for (let set = 1; set <= 2; set++) {
-      lungs.rep(5); lungs.rest(7); twin.did(5); twin.rested(7000);
+      lungs.rep(n); lungs.rest(7); twin.did(n); twin.rested(7000);
       const guess = twin.guess(), got = 1 - lungs.debt + wobble[i * 2 + set - 1], r = twin.learn(got, guess, day);
       breaths.push({ set, share: got, lo: r.lo, hi: r.hi, guess: r.share, restMs, ms: got * restMs });
       lungs.rest(30); twin.rested(30000);
     }
-    sessions.push({ day, n: i + 1, move, reps: 10, sets: 2, next: 5, ended: 'done', breaths, facts: twin.facts(), marks: [Array(5).fill('both'), Array(5).fill('both')] });
+    sessions.push({ day, n: i + 1, move, reps: 2 * n, sets: 2, next: n, ended: 'done', breaths, facts: twin.facts(), marks: [Array(n).fill('both'), Array(n).fill('both')] });
   }
   return { twin, usual, sessions };
 }
@@ -46,7 +48,7 @@ export class PretendPerson {
     low.gain.value = 0.0015;
     this.hiss.connect(low).connect(this.out);
     this.hiss.start();
-    this.turns = 0; this.tired = 0; this.lungs = new Lungs(); this.at = null; this.calls = 0; this.winded = false; this.known = known; this.dips = []; this.last = null;
+    this.turns = 0; this.tired = 0; this.lungs = new Lungs(TODAY.tires); this.at = null; this.calls = 0; this.winded = false; this.known = known; this.dips = []; this.last = null;
   }
   async ready() {
     const got = await Promise.all([this.pack.answer.clips.normal, this.pack.refrain.clips.normal].map((u) => this.player.load(u)));
@@ -54,7 +56,8 @@ export class PretendPerson {
   }
   voice(clip, at, { seconds = Infinity, gain = 0.5 } = {}) {
     const s = this.ctx.createBufferSource(), g = this.ctx.createGain(), n = Math.min(clip.to - clip.from, seconds);
-    s.buffer = clip.buffer; s.playbackRate.value = VOICE; // the same AI voice as the caller, but higher, so you hear two people g.gain.value = gain;
+    s.buffer = clip.buffer; s.playbackRate.value = VOICE; // the same AI voice as the caller, but higher, so you hear two people
+    g.gain.value = gain;
     s.connect(g).connect(this.out); g.connect(this.loud);
     s.start(at, clip.from, n);
     return at + n / VOICE;

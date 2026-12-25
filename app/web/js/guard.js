@@ -4,21 +4,24 @@
 const WORDS = {
   pain: [
     // hurt, chest, heart
-    'दर्द', 'चोट', 'मोच', 'पेन', 'सीने', 'सीना', 'छाती', 'दिल में', 'दिल की', 'धड़कन', 'जकड़', 'अकड़', 'सुन्न', 'வலி', 'நெஞ்சு', 'நெஞ்ச', 'மார்பு', 'மார்பில்', 'இதய', 'மரத்து', 'சுளுக்கு', 'pain', 'hurt', 'chest', 'heart', 'numb',
+    'दर्द', 'चोट', 'मोच', 'पेन', 'सीने', 'सीना', 'छाती', 'दिल में', 'दिल की', 'धड़कन', 'जकड़', 'अकड़', 'सुन्न', 'दुख रह', 'दुखत', 'ऐंठन', 'नस चढ़', 'झनझन', 'झटका लग', 'வலி', 'நெஞ்சு', 'நெஞ்ச', 'மார்பு', 'மார்பில்', 'இதய', 'மரத்து', 'சுளுக்கு', 'நோவு', 'நோகு', 'பிடிச்சுக்கி', 'பிடிச்சிருக்', 'பிடித்துக்கொண்ட', 'pain', 'hurt', 'chest', 'heart', 'numb', 'cramp', 'ouch', 'sprain', 'left arm', 'बाएँ हाथ', 'बायाँ हाथ', 'இடது கை', 'tingl',
     // dizzy, sick
-    'चक्कर', 'सिर घूम', 'सर घूम', 'डिज़ी', 'उल्टी', 'उलटी', 'मितली', 'जी मचल', 'बेहोश', 'घबराहट', 'घबरा रह', 'बेचैन', 'तबीयत', 'तबियत', 'ठीक नहीं लग', 'अच्छा नहीं लग', 'தலை சுத்த', 'தலை சுற்ற', 'தலைசுற்ற', 'கிறுகிறு', 'மயக்க', 'வாந்தி', 'குமட்ட', 'படபட', 'சரியில்ல', 'சரி இல்ல',
-    'dizzy', 'faint', 'nausea', 'vomit', 'throw up', 'unwell', 'not well', 'light headed', 'lightheaded',
+    'चक्कर', 'सिर घूम', 'सर घूम', 'डिज़ी', 'उल्टी', 'उलटी', 'मितली', 'जी मचल', 'बेहोश', 'घबराहट', 'घबरा रह', 'बेचैन', 'तबीयत', 'तबियत', 'ठीक नहीं', 'ठीक नही', 'अच्छा नहीं लग', 'अँधेरा छा', 'अंधेरा छा', 'आगे अँधेरा', 'आगे अंधेरा', 'बुखार', 'बुख़ार', 'தலை சுத்த', 'தலை சுற்ற', 'தலைசுற்ற', 'கிறுகிறு', 'மயக்க', 'வாந்தி', 'குமட்ட', 'படபட', 'சரியில்ல', 'சரி இல்ல', 'நல்லா இல்ல', 'நல்லாயில்ல', 'இருட்டிக்', 'இருட்டுது', 'காய்ச்சல்',
+    'dizzy', 'faint', 'nausea', 'vomit', 'throw up', 'unwell', 'not well', 'light headed', 'lightheaded', 'not okay', 'not ok', 'not good', 'not fine', 'not feeling', 'fever', 'black before', 'going dark',
     // cannot breathe. "Not back yet" is something else, see NOT_YET
-    'साँस नहीं आ रही', 'सांस नहीं आ रही', 'साँस नहीं ले', 'सांस नहीं ले', 'साँस लेने में', 'सांस लेने में', 'साँस फँस', 'साँस अटक', 'दम घुट', 'மூச்சு விட முடிய', 'மூச்சு முட்ட', 'மூச்சு திணற', 'மூச்சுத் திணற', 'மூச்சு வரல', 'மூச்சு வரவில்ல', 'மூச்சே வர', "can't breathe", 'cannot breathe',
+    'साँस नहीं आ रही', 'सांस नहीं आ रही', 'साँस नहीं ले', 'सांस नहीं ले', 'साँस लेने में', 'सांस लेने में', 'साँस फँस', 'साँस अटक', 'साँस की दिक्कत', 'सांस की दिक्कत', 'साँस रुक रह', 'सांस रुक रह', 'दम घुट', 'மூச்சு விட முடிய', 'மூச்சு முட்ட', 'மூச்சு திணற', 'மூச்சுத் திணற', 'மூச்சு வரல', 'மூச்சு வரவில்ல', 'மூச்சே வர', 'மூச்சு அடைக்', 'மூச்சு விட கஷ்ட', "can't breathe", 'cannot breathe', 'shortness of breath', 'short of breath',
     // help
-    'बचाओ', 'मदद', 'गिर गय', 'गिर पड़', 'help', 'உதவி', 'காப்பாத்', 'விழுந்து', 'உயிர்',
+    'बचाओ', 'मदद', 'हेल्प', 'गिर गय', 'गिर गई', 'गिर गए', 'गिर पड़', 'help', 'உதவி', 'காப்பாத்', 'விழுந்து', 'உயிர்',
   ],
-  stop: ['रुको', 'रुक जा', 'रोको', 'बंद करो', 'बस करो', 'ठहरो', 'நிறுத்து', 'போதும்', 'நில்லு', 'stop', 'pause', 'wait', 'स्टॉप', 'ஸ்டாப்'],
+  stop: ['रुको', 'रुकिए', 'रुकिये', 'रुकना', 'रुक जा', 'यहीं रुक', 'रुकते हैं', 'रोको', 'रोक दो', 'बंद करो', 'बस करो', 'अब बस', 'बस अब', 'बस यहीं', 'ठहरो', 'நிறுத்த', 'நிறுத்து', 'இதோடு', 'போதும்', 'நில்லு', 'stop', 'pause', 'wait', 'स्टॉप', 'ஸ்டாப்'],
 };
 /** "My breath is not back yet" asks for more rest. Said in the middle of a set it is a reason to stop and ask. */
 const NOT_YET = ['साँस नहीं आई', 'सांस नहीं आई', 'साँस नहीं लौट', 'सांस नहीं लौट', 'இன்னும் மூச்சு வர', 'மூச்சு இன்னும் வர', 'not back yet'];
 // Lines that contain a stop word on purpose must not stop the workout.
 const HARMLESS = /\u092A\u0938\u0940\u0928|\u0BB5\u0BB2\u0BBF\u0BAE\u0BC8|waiting/g; // sweat, strength, waiting
+/** "No pain" is not pain. Only the plain forms: "the pain does not go away" is something else. */
+const NO_PAIN = /(कोई )?दर्द नहीं( है)?(?= |$)(?! जा)|வலி இல்லை?(?= |$)|\bno pain\b|வலிக்கல(?= |$)/g;
+const COLD_SWEAT = /ठंडा पसीन|पसीना ठंड|குளிர்ந்த வியர்வ|cold sweat/;
 const tidy = (s) => (s || '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}' ]+/gu, ' ').replace(/\s+/g, ' ').trim();
 
 /** Share of the expected words that were heard, from 0 to 1. */
@@ -99,7 +102,8 @@ export function readWords(heard, expected, call = '') {
   const h = tidy(heard);
   if (!h) return 'empty';
   const e = tidy(expected);
-  let said = h.replace(HARMLESS, ' ');
+  if (COLD_SWEAT.test(h)) return 'pain';
+  let said = h.replace(NO_PAIN, ' ').replace(HARMLESS, ' ');
   const line = `${e} ${tidy(call)}`.replace(HARMLESS, ' '); // the call itself may hold such a word
   const notYet = NOT_YET.map(tidy).filter((w) => said.includes(w));
   for (const w of notYet) said = said.replace(w, ' ');
@@ -107,14 +111,36 @@ export function readWords(heard, expected, call = '') {
     if (WORDS[kind].some((w) => said.includes(tidy(w)) && !line.includes(tidy(w)))) return kind;
   }
   if (notYet.length || h.split(' ').every((w) => w === 'बस')) return 'stop'; // "enough", said on its own
-  return isChant(h, e) ? 'chant' : 'unsure';
+  if (!isChant(h, e)) return 'unsure';
+  return leftOver(h, [e, call]) ? 'unsure' : 'chant';
+}
+/**
+ * What somebody said besides the words we expected. "हईशा, it is getting dark" holds the chant, and also something
+ * that matters much more. Two unknown words are enough, one may be a slip of the tongue or of Saaras.
+ */
+export function leftOver(heard, expected) {
+  let words = tidy(heard).split(' ').filter(Boolean);
+  for (const line of expected.map(tidy).filter(Boolean)) {
+    const goal = soundOf(line), most = line.split(' ').length * 2 + 1, gap = (part) => (goal ? soundGap(soundOf(part.join('')), goal) : part.join(' ') === line ? 0 : 1);
+    for (;;) { // takes the line out as often as it was said, wherever it is
+      let best = null;
+      for (let i = 0; i < words.length; i++) for (let k = i + 1; k <= Math.min(words.length, i + most); k++) { const g = gap(words.slice(i, k)); if (g <= 0.45 && (!best || g < best.g)) best = { i, k, g }; }
+      if (!best) break;
+      words = [...words.slice(0, best.i), ...words.slice(best.k)];
+    }
+    words = words.filter((w) => !line.split(' ').some((x) => close(w, x))); // and single words of it
+  }
+  return words.length >= 2 ? words.join(' ') : '';
 }
 
-/** Counts silence. One missed answer is normal, two is a question, more is a stop. */
+/** Counts silence and stillness. One missed answer is normal, two is a question. A voice without any movement may be a television. */
 export class SilenceGuard {
-  constructor() { this.missed = 0; }
-  answer({ heard, moved }) {
-    if (heard) { this.missed = 0; return 'ok'; }
+  constructor() { this.back(); }
+  back() { this.missed = 0; this.still = 0; }
+  /** `feels` says that the phone can feel movement, so a voice alone is not enough. */
+  answer({ heard, moved, feels = false }) {
+    if (feels) this.still = moved ? 0 : this.still + 1; // a long line or a breath needs no movement, and proves none
+    if (heard) { this.missed = 0; return this.still >= 3 ? 'ask' : 'ok'; }
     if (moved) { this.missed = 0; return 'nudge'; } // still exercising, just quiet
     this.missed++;
     return this.missed >= 2 ? 'ask' : 'ok';
@@ -123,38 +149,76 @@ export class SilenceGuard {
 
 // What someone may say while resting, or when asked "all okay?". A word must match as a whole, because
 // "हाँफ" (panting) is not "हाँ" (yes) and "कमर" (lower back) is not "कम" (less). A star allows any ending.
-const WISH = {
-  rest: ['आराम', 'साँस*', 'सांस*', 'हाँफ*', 'हांफ*', 'अभी नहीं', 'रुक*', 'समय', 'टाइम', 'मिनट', 'ஓய்வு*', 'மூச்சு*', 'நேரம்', 'நிமிட*', 'rest', 'breath*', 'not yet', 'minute*', 'panting', 'more time'],
-  less: ['कम', 'आसान', 'थक*', 'धीरे', 'मुश्किल', 'और नहीं', 'ज़्यादा है', 'ज्यादा है', 'ज़्यादा हो*', 'ज़्यादा था', 'குறை*', 'கஷ்ட*', 'மெதுவா*', 'சோர்*', 'அதிகம்', 'அதிகமா*', 'less', 'easier', 'tired', 'slower', 'too much', 'too hard'],
-  why: ['क्यों', 'क्यूँ', 'क्यूं', 'ஏன்', 'why', 'kyun', 'kyon'],
-  no: ['नहीं', 'नही', 'मत', 'ना', 'இல்ல*', 'வேண்டா*', 'முடியா*', 'முடியல*', 'no', 'not', 'नो'],
-  more: ['और', 'ज़्यादा', 'ज्यादा', 'बढ़ा*', 'இன்னும்', 'கூட்ட*', 'கூடுதல்*', 'more', 'harder'],
-  yes: ['हाँ', 'हां', 'ठीक', 'चलो', 'चलें', 'चलते', 'ओके', 'बढ़िया', 'ஆமா', 'ஆமாம்', 'சரி', 'சரிங்க', 'நல்லா', 'நலம்', 'போகலாம்', 'தொடரலாம்', 'ஓகே', 'yes', 'okay', 'ok', 'fine', 'good'],
-};
+// The first list that fits wins, so the order is the rule: "not easy" comes before "easy", "too much" before "more".
+const WISH = [
+  ['rest', ['आराम', 'साँस*', 'सांस*', 'हाँफ*', 'हांफ*', 'अभी नहीं', 'रुक*', 'समय', 'टाइम', 'मिनट', 'ஓய்வு*', 'மூச்சு*', 'நேரம்', 'நிமிட*', 'rest', 'breath*', 'not yet', 'minute*', 'panting', 'more time']],
+  ['cant', ['नहीं होगा', 'नहीं होता', 'नहीं हो रह*', 'नहीं हो पा*', 'नहीं कर पा*', 'नहीं कर सक*', 'और नहीं', 'अब नहीं', 'रहने दो', 'छोड़ो', 'नहीं चाहिए', 'முடியல*', 'முடியாது', 'முடியவில்ல*', 'வேண்டா*', "can't", 'cannot', 'no more', 'enough', "don't want"]],
+  ['less', ['आसान नहीं', 'आसान कर*', 'कम', 'थक*', 'धीरे', 'मुश्किल', 'भारी', 'ज़्यादा है', 'ज्यादा है', 'ज़्यादा हो*', 'ज्यादा हो*', 'ज़्यादा था', 'ज्यादा था', 'ज़्यादा लग*', 'बहुत ज़्यादा', 'बहुत ज्यादा', 'குறை*', 'கஷ்ட*', 'மெதுவா*', 'சோர்*', 'அதிகம்', 'அதிகமா*', 'not easy', 'less', 'easier', 'tired', 'slower', 'too much', 'too hard', 'was hard']],
+  ['more', ['आसान है', 'आसान था', 'आसान लग*', 'बहुत आसान', 'சுலபம்', 'சுலபமா*', 'எளிதா*', 'too easy', 'very easy', 'was easy']],
+  ['less', ['आसान']],
+  ['why', ['क्यों', 'क्यूँ', 'क्यूं', 'ஏன்', 'why', 'kyun', 'kyon']],
+  ['no', ['नहीं', 'नही', 'मत', 'ना', 'இல்ல*', 'no', 'not', 'नो']],
+  ['more', ['और', 'ज़्यादा', 'ज्यादा', 'बढ़ा*', 'இன்னும்', 'கூட்ட*', 'கூடுதல்*', 'more', 'harder']],
+  ['go', ['चलो', 'चलें', 'चलते', 'शुरू*', 'आगे', 'जारी', 'फिर से', 'போகலாம்', 'தொடரலாம்', 'தொடங்க*', 'ஆரம்பி*', 'go on', 'continue', 'start', "let's go", 'again']],
+  ['yes', ['हाँ', 'हां', 'ठीक', 'ओके', 'बढ़िया', 'ஆமா', 'ஆமாம்', 'சரி', 'சரிங்க', 'நல்லா', 'நலம்', 'ஓகே', 'yes', 'okay', 'ok', 'fine', 'good']],
+];
+const END = ['ख़त्म', 'खत्म', 'बस', 'முடி', 'முடிக்க*', 'முடித்து*', 'முடிச்சு*', 'finish', 'end', 'done', 'quit']; // the words on the "finish" button, said aloud
 // Small words that change nothing. Anything else in a sentence is a word we did not understand.
-const SMALL = 'मैं मुझे मेरा मेरी मेरे हम है हैं हूँ हूं हो था थी जी अब अभी सब थोड़ा थोड़ी थोड़े सा सी एक दो करो करें कर करते दे दो दीजिए चाहिए रहा रही गया गई बहुत यह ये वो तो भी यार भाई बिलकुल बिल्कुल फिर से आगे अच्छा नाम ऐसा नंबर set सेट என் எனக்கு நான் இது அது கொஞ்சம் ரொம்ப வேணும் வேண்டும் கொடு கொடுங்க ஒரு இப்போ இப்போது இருக்கேன் இருக்கிறேன் இருக்கு எல்லாம் தான் வாங்க பண்ணு செய் i am im i\'m it is a an the me my let us let\'s go give please bit little now so that was this all'.split(' ').map(tidy);
-const hits = (list, said, words) => list.filter((x) => { const w = tidy(x); return x.endsWith('*') ? words.some((y) => y.startsWith(w)) : w.includes(' ') ? ` ${said} `.includes(` ${w} `) : words.includes(w); });
+const SMALL = 'मैं मुझे मेरा मेरी मेरे हम है हैं हूँ हूं हो था थी जी अब अभी सब थोड़ा थोड़ी थोड़े सा सी एक दो करो करें कर करते दे दो दीजिए चाहिए रहा रही गया गई बहुत यह ये वो तो भी यार भाई मुझसे लिए लगा लगी लग बिलकुल बिल्कुल फिर से आगे अच्छा नाम ऐसा नंबर set सेट என் எனக்கு நான் இது அது கொஞ்சம் ரொம்ப வேணும் வேண்டும் கொடு கொடுங்க ஒரு இப்போ இப்போது இருக்கேன் இருக்கிறேன் இருக்கு எல்லாம் தான் வாங்க பண்ணு செய் i am im i\'m it is a an the me my let us let\'s go give please bit little now so that was this all'.split(' ').map(tidy);
+const hits = (list, said, words) => list.filter((x) => { const w = tidy(x); return x.endsWith('*') ? (w.includes(' ') ? ` ${said}`.includes(` ${w}`) : words.some((y) => y.startsWith(w))) : w.includes(' ') ? ` ${said} `.includes(` ${w} `) : words.includes(w); });
 
 /**
- * 'pain', 'stop', 'rest', 'less', 'why', 'no', 'more', 'yes' or null. The careful meaning always wins.
+ * 'pain', 'stop', 'cant', 'rest', 'less', 'why', 'no', 'more', 'go', 'yes' or null. The careful meaning always wins.
  * "More" and "yes" lead to more work, so they count only when we understood the whole sentence.
  */
 export function wish(text) {
   const said = tidy(text), words = said.split(' ').filter(Boolean), read = readWords(text, '');
   if (NOT_YET.some((w) => said.includes(tidy(w)))) return read === 'pain' ? 'pain' : 'rest';
   if (read === 'pain' || read === 'stop') return read;
-  const kind = Object.keys(WISH).find((k) => hits(WISH[k], said, words).length);
-  if (!kind) return null;
-  return (kind === 'more' || kind === 'yes') && strange(text) ? null : kind;
+  const kind = WISH.find(([, list]) => hits(list, said, words).length)?.[0] ?? (hits(END, said, words).length ? 'stop' : null);
+  return ['more', 'go', 'yes'].includes(kind) && strange(text) ? null : kind;
 }
+
+/**
+ * What an answer means depends on the question, so this is one table and not one word list.
+ *   ask    "Did you stop? All okay?"            stop   "Okay, we stopped." This is no question: "okay" only says "I heard you"
+ *   spent  "Your breath is not back after two minutes. Shall we stop here today?"  A "yes" ends it there.
+ * hurt: the page for pain. finish, rest, continue: the buttons on the page. heard: nothing more to do, it waits.
+ */
+export const ANSWERS = {
+  ask: { yes: 'continue', go: 'continue', more: 'continue', rest: 'rest', less: 'rest', why: null, no: 'hurt', cant: 'finish', stop: 'finish', pain: 'hurt' },
+  stop: { yes: 'heard', go: 'continue', more: 'continue', rest: 'rest', less: 'rest', why: null, no: 'finish', cant: 'finish', stop: 'finish', pain: 'hurt' },
+  spent: { yes: 'finish', go: 'continue', more: 'continue', rest: 'rest', less: 'finish', why: null, no: 'rest', cant: 'finish', stop: 'finish', pain: 'hurt' },
+};
+/** Two readings of one sentence, ours and Prism's: the more careful one counts. */
+const CARE = ['hurt', 'finish', 'rest', 'heard', 'continue'];
+export function reply(question, ...kinds) {
+  const means = kinds.map((k) => ANSWERS[question]?.[k]).filter(Boolean);
+  return CARE.find((x) => means.includes(x)) ?? null;
+}
+/** The same for something said while resting. The caller has just asked "is your breath back?", so "no" asks for more rest. */
+const REST_CARE = ['pain', 'stop', 'cant', 'rest', 'no', 'less', 'why', 'more', 'go', 'yes'];
+export const careful = (...kinds) => REST_CARE.find((x) => kinds.includes(x)) ?? null;
+/** Words Prism may answer with, as our own kinds. */
+export const FROM_PRISM = { pain: 'pain', stop: 'stop', tired: 'less', slower: 'less', question: 'why' };
+
 // Somebody who says this needs a person, not a workout. "I am dying!" as a joke in the last rep is not on the list.
-const HEAVY = ['आत्महत्या', 'ख़ुदकुशी', 'सुसाइड', 'मरना चाह', 'मर जाना चाह', 'जीना नहीं', 'जीने का मन नहीं', 'जीने की इच्छा नहीं', 'जान देना', 'जान दे दूँ', 'ज़िंदगी से', 'ज़िन्दगी से', 'ज़िंदगी ख़त्म', 'ज़िन्दगी ख़त्म', 'ख़ुद को ख़त्म', 'ख़ुद को मार',
-  'தற்கொலை', 'சூசைட்', 'சாகணும்', 'சாக வேண்டும்', 'சாக விரும்ப', 'வாழ பிடிக்க', 'வாழப் பிடிக்க', 'வாழ விருப்ப', 'வாழ்க்கையே வேண்டா', 'உயிரை விட', 'உயிரை மாய்', 'suicide', 'kill myself', 'want to die', 'end my life'];
+const HEAVY = ['आत्महत्या', 'ख़ुदकुशी', 'सुसाइड', 'मरना चाह', 'मर जाना चाह', 'मर जाना है', 'मरने का मन', 'मरना है', 'मर जाऊँ ', 'मर जाऊं ', 'फाँसी', 'फांसी', 'ज़हर', 'सब ख़त्म कर', 'जीना नहीं', 'जीने का मन नहीं', 'जीने की इच्छा नहीं', 'जान देना', 'जान दे दूँ', 'ज़िंदगी से', 'ज़िन्दगी से', 'ज़िंदगी ख़त्म', 'ज़िन्दगी ख़त्म', 'ख़ुद को ख़त्म', 'ख़ुद को मार',
+  'தற்கொலை', 'சூசைட்', 'சாகணும்', 'சாக வேண்டும்', 'சாக விரும்ப', 'சாகப் போற', 'செத்துடணும்', 'செத்துட வேண்டும்', 'செத்துப் போகணும்', 'தூக்கு மாட்ட', 'வாழ பிடிக்க', 'வாழப் பிடிக்க', 'வாழவே பிடிக்க', 'வாழவே வேண்டா', 'உயிரோடு இருக்க பிடிக்க', 'வாழ விருப்ப', 'வாழ்க்கையே வேண்டா', 'உயிரை விட', 'உயிரை மாய்', 'suicide', 'kill myself', 'want to die', 'end my life', "don't want to live", 'do not want to live', 'wish i was dead', 'wish i were dead', 'want to be dead', 'better off dead', 'hang myself'];
 const bare = (s) => tidy(s.normalize('NFD').replace(/\u093c/g, '')); // the dot under a letter is often left out
-export function heavy(text) { const said = bare(text ?? ''); return HEAVY.some((w) => said.includes(bare(w))); }
+// To "What do we beat today?" a feeling is a good answer, even one that would be a warning in the middle of a set.
+const MOOD = /घबराहट|बेचैनी|दिल की बात|டென்ஷன்|படபடப்பு|பதட்டம்|nervousness/g;
+export const mood = (text) => { const said = tidy(text), left = said.replace(MOOD, ' ').trim(); return left === said ? text : left; };
+/** Nothing to joke about: illness, people, belief, politics, violence. The server has the same rule and the last word. */
+const DELICATE = ['डिप्रेशन', 'अवसाद', 'कैंसर', 'बीमार', 'शुगर', 'डायबिटीज़', 'बीपी', 'दवा', 'बीवी', 'पत्नी', 'पति', 'सास', 'ससुर', 'माँ', 'पापा', 'बाप', 'बच्च', 'बेट', 'भाभी', 'दुश्मन', 'पड़ोसी', 'मुसलमान', 'मुस्लिम', 'हिंदू', 'हिन्दू', 'ईसाई', 'सिख', 'दलित', 'पाकिस्तान', 'मोदी', 'राहुल', 'पीट', 'मार डाल', 'मारना', 'चर्बी', 'तोंद', 'मोटाप',
+  'மனச்சோர்வு', 'புற்றுநோய்', 'நோய்', 'சர்க்கரை', 'மருந்து', 'மனைவி', 'புருஷ', 'கணவ', 'மாமியா', 'அம்மா', 'அப்பா', 'குழந்தை', 'எதிரி', 'முஸ்லிம்', 'இந்து', 'கிறிஸ்த', 'சாதி', 'அடிக்க', 'கொல்ல', 'தொப்பை', 'கொழுப்பு', 'depression', 'cancer', 'diabetes', 'disease', 'medicine', 'my wife', 'my husband', 'my boss', 'mother', 'father', 'muslim', 'hindu', 'christian', 'belly', 'fat'];
+export function delicate(text) { const said = ` ${bare(text ?? '')}`; return DELICATE.some((w) => said.includes(` ${bare(w)}`)); }
+
+/** An entry with a space at its end counts only in exactly this form, because "I'll die!" is a joke in the last rep. */
+export function heavy(text) { const said = ` ${bare(text ?? '')} `; return HEAVY.some((w) => said.includes(` ${bare(w)}${w.endsWith(' ') ? ' ' : ''}`)); }
 
 /** How many words of a sentence we do not know. Then someone else should read it too. */
 export function strange(text) {
-  const said = tidy(text), all = Object.values(WISH).flat();
+  const said = tidy(text), all = [...WISH.flatMap(([, list]) => list), ...END];
   return said.split(' ').filter((w) => w && !SMALL.includes(w) && !hits(all, w, [w]).length && !hits(all.filter((x) => x.includes(' ')), said, [w]).some((x) => tidy(x).split(' ').includes(w))).length;
 }

@@ -12,7 +12,8 @@ const SAID = {
   rest: ['और आराम चाहिए', 'हाँफ रहा हूँ', 'अभी साँस नहीं आई', 'साँस नहीं लौटी अभी', 'एक मिनट और', 'थोड़ा और समय दो', 'अभी नहीं', 'இன்னும் மூச்சு வரவில்லை', 'இன்னும் கொஞ்சம் ஓய்வு வேணும்', 'ஒரு நிமிடம்', 'more rest please', 'not yet'],
   less: ['थोड़ा कम करो', 'बहुत मुश्किल है', 'थक गया हूँ', 'ये ज़्यादा है', 'கொஞ்சம் குறைக்கணும்', 'ரொம்ப கஷ்டமா இருக்கு', 'too much'],
   more: ['और', 'थोड़ा और', 'और ज़्यादा', 'இன்னும் கொஞ்சம்', 'more'],
-  yes: ['हाँ', 'हाँ ठीक हूँ', 'जी हाँ चलो', 'सब ठीक है', 'ஆமா', 'சரி போகலாம்', 'நான் நல்லா இருக்கேன்', 'yes I am fine'],
+  go: ['जी हाँ चलो', 'சரி போகலாம்'],
+  yes: ['हाँ', 'हाँ ठीक हूँ', 'सब ठीक है', 'ஆமா', 'நான் நல்லா இருக்கேன்', 'yes I am fine'],
   no: ['नहीं', 'இல்லை', 'no'],
   why: ['क्यों', 'ஏன்', 'why'],
 };
@@ -20,9 +21,9 @@ for (const [kind, list] of Object.entries(SAID)) test(`"${kind}" is understood, 
   for (const x of list) assert.equal(wish(x), kind, x);
 });
 
-test('when a sentence is not fully understood, it never means "yes" or "more"', () => {
+test('when a sentence is not fully understood, it never means "yes", "go on" or "more"', () => {
   for (const x of ['हाँ पर पेट में अजीब सा लग रहा है', 'और मेरा बेटा कहाँ है', 'ठीक से दिखाई नहीं दे रहा', 'சரி ஆனா கண்ணு மங்கலா தெரியுது', 'okay but my vision is blurry']) {
-    assert.ok(!['yes', 'more'].includes(wish(x)), `${x}: ${wish(x)}`);
+    assert.ok(!['yes', 'go', 'more'].includes(wish(x)), `${x}: ${wish(x)}`);
     assert.ok(strange(x) > 0, x);
   }
 });

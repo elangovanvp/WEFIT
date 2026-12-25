@@ -3,15 +3,34 @@
 Safe to stop and run again. It only makes what is missing, one clip at a time.
 """
 import asyncio
+import json
 import sys
+import time
 
 from . import sarvam, verses
+
+
+async def example(lang: str):
+    """The demo needs one real answer to "What do we beat today?". We ask Sarvam once and write down the day."""
+    saved = json.loads(verses.EXAMPLES.read_text(encoding="utf-8")) if verses.EXAMPLES.exists() else {}
+    if lang in saved:
+        return
+    said = {"hi": "आलस", "ta": "சோம்பல்"}[lang]
+    try:
+        lines = [x["text"] for x in await verses.own_lines(lang, said)][:4]
+    except sarvam.Unavailable as e:
+        return print("no example:", lang, e, flush=True)
+    if lines:
+        saved[lang] = {"said": said, "lines": lines, "day": time.strftime("%Y-%m-%d"), "by": "sarvam-105b"}
+        verses.EXAMPLES.write_text(json.dumps(saved, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(lang, said, "->", lines, flush=True)
 
 
 async def main(langs: list[str]):
     sarvam.budget.max["voice_chars"] = 10**9
     sarvam.REST = 0  # we wait and try again ourselves
     for lang in langs:
+        await example(lang)
         verses.pack(lang)
     todo = [(c, a) for c, a in verses.SPEAKABLE.items() if not (sarvam.CLIPS / f"{c}.mp3").exists()]
     print(f"{len(verses.SPEAKABLE) - len(todo)} ready, {len(todo)} to make, {sum(len(a[0]) for _, a in todo)} characters", flush=True)
