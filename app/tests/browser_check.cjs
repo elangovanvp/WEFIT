@@ -67,6 +67,7 @@ async function check(browser, name, c) {
     await page.waitForTimeout(150);
   }
   if (OUT && s) { await page.waitForTimeout(1500); await page.screenshot({ path: `${OUT}/${name}-end.png`, fullPage: true }); }
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth).catch(() => 0); if (wide > 1) errors.push(`the page is ${wide} px too wide`);
   const raw = await page.evaluate(() => [...new Set(window.rawNames)]).catch(() => []); if (raw.length) errors.push(`texts without words: ${raw}`);
   const ok = !!s && c.want(s.end, s.page) && !errors.length;
   console.log(`${ok ? 'ok    ' : 'NOT OK'} ${name}  ${((Date.now() - from) / 1000).toFixed(0)} s  ${s ? JSON.stringify({ reps: s.end.reps, tries: s.end.tries, missed: s.end.missedWhy, ended: s.end.ended, shares: s.end.breaths.map((b) => +b.share.toFixed(2)), rests: s.end.rests, marks: s.end.marks.map((m) => m.join(' ')), next: s.end.next }) : `stuck after ${seen.slice(-4).join(' > ')}`}${errors.length ? ` ERRORS ${errors.join('; ')}` : ''}`);
@@ -78,7 +79,8 @@ async function check(browser, name, c) {
   if (OUT) fs.mkdirSync(OUT, { recursive: true });
   const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
   const names = ONLY.length ? ONLY : Object.keys(CHECKS), results = [];
-  for (let i = 0; i < names.length; i += 3) results.push(...await Promise.all(names.slice(i, i + 3).map((n) => check(browser, n, CHECKS[n])))); // three at a time, so the timing stays honest
+  const n3 = +process.env.AT_ONCE || 3; // three at a time, so the timing stays honest. A quick computer can take more: AT_ONCE=6
+  for (let i = 0; i < names.length; i += n3) results.push(...await Promise.all(names.slice(i, i + n3).map((n) => check(browser, n, CHECKS[n]))));
   await browser.close();
   process.exitCode = results.every(Boolean) ? 0 : 1;
 })();

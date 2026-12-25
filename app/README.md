@@ -164,13 +164,13 @@ Saaras ───── server/main.py ─ guard.js   what did you say? ───
 
 ## Privacy
 
-- Your answers pass through this server to Sarvam AI to be written down. The server does not keep them.
+- What you say passes through this server to Sarvam AI to be written down, and so does anybody who speaks near the phone. The server does not keep it.
 - Silence is not sent. Sound leaves your phone only from half a second before somebody speaks.
 - Your workouts, breath model, labels and crew clips are saved only in your browser. Settings can delete them all, or save a copy to a file and bring it back on another phone. Crew clips are not in the copy.
 - For your two lines of verse, the server gets the move, which workout it is, whether it got hard, what you wanted to beat and the longest line you answered, and sends them to Sarvam 105B. No name and no numbers of reps or breath.
 - What you want to beat today goes to Sarvam to write your lines. The server forgets the lines as soon as your phone has their sound, or after ten minutes. You can switch the question off in Settings.
 - Words that the phone cannot sort go to Sarvam Prism, as text.
-- If you said "no" to all health questions, your phone remembers the date. It also remembers whether you asked for a gentle start, whether you sometimes lose your balance, and which day and moment you planned. None of this is sent.
+- If you said "no" to all health questions, your phone remembers the date. It also remembers whether you asked for a gentle start, whether you sometimes lose your balance, the day when something hurt or your legs were sore, and which day and moment you planned. None of this is sent.
 - Crew clips leave the phone only if you send one yourself.
 - It never scores how loud you are. A soft voice works.
 
@@ -178,7 +178,9 @@ Saaras ───── server/main.py ─ guard.js   what did you say? ───
 
 - **Any loud word counts as an answer, not only the chant.** A breathless person must not fail on pronunciation, and written words arrive too late to count with. At the end you see how often Saaras really wrote हईशा. In the same way the phone feels a rise, not good form: lifting it with your arms can fool it. You can cheat. It is your own rope.
 - The first guesses are ours, not yours. What a rep costs you is mostly learned after about two workouts. How fast you recover takes longer.
-- 27 of the 45 short instructions in each language have no Sarvam voice yet. `python -m server.prerender hi ta` makes them. Until then your device's own Hindi or Tamil voice reads them, and if it has none, they are only shown.
+- 27 of the 45 short instructions in each language have no Sarvam voice yet. `python -m server.prerender hi ta` makes them. Until then your device's own Hindi or Tamil voice reads them, and if it has none, they are only shown. The short words around a guess ("I guess", "right", "you had less") are only shown until then.
+- **It can miss a danger word.** Pain and danger are found by a word list on the phone and by a second look from Sarvam Prism. We tried 110 sentences that an outside judge wrote in Hindi, Tamil and English, and added what was missing, but people will always say it in a new way. The big Stop button is always there.
+- Lines written by the model pass a word list and a second look too. Neither is perfect.
 - Hindi and Tamil lines still need a check by native speakers.
 - A loud gym can drown out answers. Use earphones or a quieter spot.
 - Work started on 24 December 2026, the day before the hackathon opened.
