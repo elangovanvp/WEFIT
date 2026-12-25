@@ -179,6 +179,13 @@ test('guard: stop and pain words win in Hindi, Tamil and English', () => {
   assert.equal(readWords('Stop please', 'हईशा'), 'stop');
 });
 
+test('guard: sweat, strength and waiting are not pain or stop', () => {
+  for (const h of ['पसीने छूट गए', 'बहुत पसीने आ रहे हैं', 'வலிமை', 'I am waiting']) assert.equal(readWords(h, 'हईशा'), 'unsure', h);
+  for (const h of ['पसीने आ रहे हैं और सीने में दर्द है', 'सीने में जलन', 'வலிமை இல்லை, வலிக்குது', 'தலைவலி', 'கால்வலி']) assert.equal(readWords(h, 'हईशा'), 'pain', h);
+  assert.equal(readWords('सीने में जलन', 'पसीने की बारिश'), 'pain'); // a line about sweat must not hide chest pain
+  assert.equal(readWords('wait', 'हईशा'), 'stop');
+});
+
 test('guard: the chant itself never stops the workout, even spelled differently', () => {
   assert.equal(readWords('आज रुकना नहीं है।', 'आज रुकना नहीं है'), 'chant');
   assert.equal(readWords('हैशा', 'हईशा'), 'chant');

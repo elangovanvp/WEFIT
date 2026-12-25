@@ -161,6 +161,43 @@ class Relay(unittest.TestCase):
             self.assertEqual([(w["text"], w["start"], w["syl"]) for w in r["words"]], [("ज़ोर", 600, 1), ("लगाओ", 800, 3)])
             self.assertIsNone(r["words"][1]["end"])
 
+    def test_listening_limit_holds_even_if_the_browser_never_says_stop(self):
+        got, ended = [], []
+
+        async def saaras(ws):
+            await ws.send('{"event":"session.begin"}')
+            async for m in ws:
+                if isinstance(m, bytes):
+                    got.append(len(m))
+                elif "speech_end" in m:
+                    ended.append(1)
+                    await ws.send(json.dumps({"event": "transcript.final", "utterance_idx": 0, "text": "ok", "words": []}))
+
+        def script(ws):
+            self.assertEqual(ws.receive_json()["t"], "ready")
+            ws.send_json({"t": "start", "id": 1})
+            for _ in range(20):  # 10 seconds of sound, and no "stop"
+                ws.send_bytes(b"\0" * 16000)
+            self.assertEqual(ws.receive_json()["id"], 1)
+
+        old, sarvam.budget = sarvam.budget, Budget()
+        sarvam.budget.max["listen_seconds"] = 2
+        try:
+            self.run_with(saaras, script)
+            self.assertEqual((sum(got) / 32000, len(ended), sarvam.budget.left("listen_seconds")), (2, 1, 0))
+            sarvam.budget = Budget()  # an unfinished turn is still paid for
+
+            def leave(ws):
+                ws.receive_json()
+                ws.send_json({"t": "start", "id": 1})
+                ws.send_bytes(b"\0" * 16000)
+                import time
+                time.sleep(0.3)
+            self.run_with(saaras, leave)
+            self.assertEqual(sarvam.budget.used["listen_seconds"], 0.5)
+        finally:
+            sarvam.budget = old
+
     def test_reconnects_after_a_drop(self):
         visits = []
 
