@@ -1,0 +1,111 @@
+// One workout from the first sound to the summary: opens the microphone and the sensors, builds the parts,
+// and puts everything away again, whatever happens. The workout's own rules are in session.js.
+import { PLANS, Session } from './session.js';
+import { Coach } from './coach.js';
+import { Player } from './player.js';
+import { Ear } from './ear.js';
+import { Crew } from './crew.js';
+import { PretendPerson, madeUpPast } from './sim.js';
+import { Stage } from './stage.js';
+import { Twin, Usual } from './twin.js';
+import { opening } from './why.js';
+import { dayOf, daysSince, draft } from './store.js';
+import { t } from './text.js';
+import { $, app } from './ui.js';
+import { record, summary } from './summary.js';
+import { getPack, go, keep, me, now, url } from './app.js';
+
+/** Today's new lines are used only once their voice clips have arrived, so nothing ever waits. */
+async function addFresh(pack, player) {
+  if (pack.fresh) return;
+  pack.fresh = true;
+  try {
+    const r = await fetch(`/api/fresh/${pack.lang}`);
+    if (!r.ok) return;
+    const have = new Set(pack.ladder.map((l) => l.text));
+    for (const l of (await r.json()).lines.filter((l) => !have.has(l.text)).slice(0, 8)) {
+      if (await player.load(l.clips.normal)) { l.fresh = true; pack.ladder.push(l); }
+    }
+  } catch { /* the saved lines are enough */ }
+}
+/** `ctx` and `motionAsk` were made inside the tap, because phones allow them only there. Returns what stops the last screen. */
+export async function workout({ ctx, motionAsk, demo, quiet }) {
+  let stream = null, coach = null, ear = null, onMotion = null, lock = null, stage = null, closed = false;
+  const cleanUp = () => {
+    closed = true;
+    if (onMotion) removeEventListener('devicemotion', onMotion);
+    document.removeEventListener('visibilitychange', awake);
+    stage?.close(); coach?.close(); ear?.close(); stream?.getTracks().forEach((x) => x.stop()); lock?.release?.().catch(() => {}); ctx.close().catch(() => {});
+    now.live = null;
+  };
+  const awake = () => { if (document.visibilityState === 'visible') navigator.wakeLock?.request('screen').then((l) => { lock = l; if (closed) l.release(); }).catch(() => {}); };
+  const fail = (key) => { if (closed) return; cleanUp(); go('home', { error: t(key), back: true }); };
+  $('#off').onclick = () => { cleanUp(); go('home', { back: true }); };
+  try { return await run(); } catch (e) { console.error(e); fail('broke'); }
+
+  async function run() {
+    let pack;
+    try { pack = await getPack(me.lang); } catch { return fail('pack_no'); }
+    const player = new Player(ctx), move = demo ? url.get('move') || 'squat' : me.move, act = JSON.parse(url.get('act') || '{"lazy":3}');
+    // The demo plays someone who comes back for the third time. Their past is made up, and says so.
+    const person = demo ? new PretendPerson({ ctx, player, pack, body: url.get('nobody') !== '1', act, known: true }) : null;
+    let source;
+    if (demo) { if (!(await person.ready())) return fail('demo_no'); source = person.out; } else if (quiet) { // no microphone at all
+      source = new ConstantSourceNode(ctx, { offset: 0 }); source.start();
+    } else {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } });
+        source = ctx.createMediaStreamSource(stream);
+      } catch { return fail('mic_no'); }
+    }
+    await motionAsk;
+    if (closed) return void stream?.getTracks().forEach((x) => x.stop());
+    const crew = new Crew(player, { lang: me.lang, on: me.crewOn, saving: me.saveVoice && !demo });
+    await crew.load();
+    const id = Date.now(), show = (p) => {
+      stage?.show(p);
+      if (p.phase === 'result' && !demo) draft.put({ rec: { ...record(session.sum, { id, n: sessions.length + 1, lang: me.lang }), ended: 'stopped', next: session.target, facts: twin.facts() }, twin, usual });
+    };
+    if (!quiet) ear = new Ear(me.lang, { onStatus: (s) => show({ ear: s }) });
+    coach = new Coach({ ctx, player, ear, pack, show, choose: (kind, ms) => stage.choose(kind, ms, (x) => coach.wait(x)), crew, sim: person });
+    if (!demo) { onMotion = (e) => coach.onMotion(e); addEventListener('devicemotion', onMotion); }
+    await coach.openMic(source);
+    if (closed) return;
+
+    // Load the first voice lines while the room is being measured.
+    const urls = (list) => list.map((s) => s?.url).filter(Boolean), say = pack.say, calls = pack.calls.map((c) => c.clips.normal);
+    const first = Promise.all([...urls(demo ? [say[PLANS[move].start], say.breath] : [say.hello, say.practice, say.rest_breath]), ...calls.slice(0, 3)].map((u) => player.load(u)));
+    const room = await coach.calibrate();
+    await Promise.race([first, coach.wait(6000)]);
+    (async () => { for (const u of [...urls(Object.values(say)), ...calls, ...pack.ladder.slice(0, 6).map((l) => l.clips.normal)]) await player.load(u); if (!url.get('nofresh')) await addFresh(pack, player); })();
+    awake(); document.addEventListener('visibilitychange', awake);
+
+    // What we know about this person: their twin, their usual breath, and how today should open.
+    if (quiet && !coach.moved) return fail('quiet_no');
+    const hasMotion = !!coach.moved, day = dayOf(), restMs = demo ? await person.restMs() : null;
+    const past = demo ? madeUpPast(move, restMs) : null;
+    const sessions = demo ? past.sessions : me.sessions, days = daysSince(sessions.at(-1)?.day);
+    const twin = demo ? past.twin : new Twin(me.twin ?? {}), usual = demo ? past.usual : new Usual(me.usual);
+    twin.begin({ move, days });
+    const open = demo ? { sets: 2, reps: 5, why: 'last', aim: 0.5, max: 12 } : opening({ move, past: sessions, active: me.active, twin });
+    if (closed) return;
+    let session = null;
+    stage = new Stage(app, { lang: me.lang, pack, motion: hasMotion, quiet, press: move === 'seated', demo, session: () => session, onStop: () => session?.interrupt('stop') });
+    coach.onVoice = (x) => stage.voice(x); coach.onBody = (x) => stage.body(x);
+    show({ ear: ear?.status });
+    ctx.onstatechange = () => { if (!closed) stage.paused(ctx.state === 'running' ? null : () => ctx.resume()); };
+    if (room.tooNoisy) { show({ phase: 'intro', say: t('noisy') }); await coach.say('noisy'); }
+    session = new Session({
+      io: coach, pack, move, hasMotion, quiet, twin, day, opening: open, demo: demo && !url.get('full'),
+      usual: demo && !url.get('full') ? { ms: restMs, syl: null } : null, // a real person is measured every day
+      learnRest: demo ? null : (ms) => usual.add(ms, days || 1),
+    });
+    now.live = { session, coach, stage, state: stage.state };
+    window.wefit = now.live;
+    const sum = await session.run();
+    cleanUp(); draft.drop();
+    if (!demo) { me.twin = twin.toJSON(); me.usual = usual.toJSON(); keep(); }
+    window.wefitSummary = sum;
+    return summary(sum, { demo, pack, twin, past: sessions, active: me.active, id });
+  }
+}

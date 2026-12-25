@@ -1,25 +1,16 @@
-// Which screen is open, and the start and end of a workout. The workout itself is in session.js,
-// its screen in stage.js, the sound and sensors in coach.js, and the other pages in pages.js.
-import { PLANS, Session } from './session.js';
-import { Coach } from './coach.js';
-import { Player } from './player.js';
-import { Ear } from './ear.js';
-import { Crew } from './crew.js';
-import { PretendPerson, madeUpPast } from './sim.js';
-import { Stage } from './stage.js';
+// The home page, the questions before the first workout, and which screen is open. Only what the home page
+// needs is loaded first. The workout (workout.js) and the other pages (pages.js) come quietly after it.
 import { Rope, INK } from './rope.js';
 import { Figure } from './figure.js';
-import { Twin, Usual } from './twin.js';
+import { Twin } from './twin.js';
 import { opening } from './why.js';
 import { dayOf, daysSince, draft, load, save, week } from './store.js';
 import { phoneUi, setUi, t } from './text.js';
 import { $, LANGS, app, calm, esc, fit, screen } from './ui.js';
-import { record, summary } from './summary.js';
-import * as pages from './pages.js';
 
 const WORDS = { hi: ['दम लगा के…', 'हईशा!'], ta: ['ஏலேலோ…', 'ஐலசா!'] };
 export const me = load();
-const url = new URLSearchParams(location.search);
+export const url = new URLSearchParams(location.search);
 if (LANGS[url.get('lang')]) me.lang = url.get('lang');
 me.lang ??= phoneUi() === 'ta' ? 'ta' : 'hi';
 setUi(url.get('ui') ?? me.ui ?? phoneUi());
@@ -32,19 +23,6 @@ export async function getPack(lang) {
   if (!r.ok) throw new Error('pack');
   return (packs[lang] = await r.json());
 }
-/** Today's new lines are used only once their voice clips have arrived, so nothing ever waits. */
-async function addFresh(pack, player) {
-  if (pack.fresh) return;
-  pack.fresh = true;
-  try {
-    const r = await fetch(`/api/fresh/${pack.lang}`);
-    if (!r.ok) return;
-    const have = new Set(pack.ladder.map((l) => l.text));
-    for (const l of (await r.json()).lines.filter((l) => !have.has(l.text)).slice(0, 8)) {
-      if (await player.load(l.clips.normal)) { l.fresh = true; pack.ladder.push(l); }
-    }
-  } catch { /* the saved lines are enough */ }
-}
 const nextOpening = () => {
   const twin = new Twin(me.twin ?? {});
   twin.begin({ move: me.move, days: daysSince(me.sessions.at(-1)?.day) });
@@ -53,15 +31,21 @@ const nextOpening = () => {
 
 // ---------- going from screen to screen ----------
 let tidy = null; // stops whatever the open screen was drawing
-const routes = { home, start: () => begin({}), demo: () => begin({ demo: true }), rope: () => pages.rope(), breath: () => pages.breath(), crew: () => pages.crew(), settings: () => pages.settings() };
+let turn = 0; // which screen we are on, so a page that loads late never opens over another one
+export const now = { live: null }; // the running workout, for the back button and for tests
+const page = (name) => async () => {
+  const my = turn;
+  try { const p = await import('./pages.js'); if (my === turn) tidy = p[name]() ?? null; } catch (e) { console.error(e); if (my === turn) go('home', { error: t('pack_no'), back: true }); }
+};
+const routes = { home, start: () => begin({}), demo: () => begin({ demo: true }), rope: page('rope'), breath: page('breath'), crew: page('crew'), settings: page('settings') };
 /** Opens a screen. The phone's own back button works too, and it never throws a workout away. */
 export function go(name, { back = false, error = '' } = {}) {
-  tidy?.(); tidy = null; app.onchange = null;
+  tidy?.(); tidy = null; app.onchange = null; turn++;
   if (!back) history[name === 'home' ? 'replaceState' : 'pushState']({ name }, '', name === 'home' ? location.pathname + location.search : `#${name}`);
   tidy = (routes[name] ?? home)(error) ?? null;
   if (typeof tidy !== 'function') tidy = null;
 }
-addEventListener('popstate', () => { if (live?.session && !live.session.over) { history.pushState({}, ''); live.session.interrupt('stop'); } else go((history.state?.name ?? location.hash.slice(1)) || 'home', { back: true }); });
+addEventListener('popstate', () => { if (now.live?.session && !now.live.session.over) { history.pushState({}, ''); now.live.session.interrupt('stop'); } else go((history.state?.name ?? location.hash.slice(1)) || 'home', { back: true }); });
 app.onclick = (e) => { const to = e.target.closest('[data-go]')?.dataset.go; if (to) go(to); };
 
 // ---------- home ----------
@@ -74,7 +58,7 @@ function home(error = '') {
     <div class="ground"><div class="hero stack tight"><p class="shout" lang="${me.lang}" id="w2">${b}</p><p class="tag">${t('tag')}</p><p>${t('free')}</p></div>
       <div class="do stack">${error ? `<p class="err" role="alert">${esc(error)}</p>` : ''}
         <fieldset><legend class="sr">${t('move_l')}</legend><div class="moves">${['squat', 'chair', 'seated'].map((m) => `<label><input type="radio" name="move" value="${m}" ${m === me.move ? 'checked' : ''}><span class="fig" data-fig="${m}"></span>${t(m)}</label>`).join('')}</div></fieldset>
-        <div class="stack tight"><button class="btn go" data-go="start" id="start"></button><p class="small" id="whyopen"></p></div>
+        <div class="stack tight"><button class="btn go" data-go="start" id="start"></button><p class="small" id="whyopen"></p>${okRecently() ? `<p class="small">${t('today')}</p>` : ''}</div>
         <div class="stack tight"><button class="btn wide" data-go="demo">${t('demo')}</button><p class="small">${t('demo_s')}</p></div></div></div>
     <div class="more"><div>${me.sessions.length ? `<section class="row between"><b>${w.done >= w.goal ? t('goal_met') : t('week_n', { a: w.done, b: w.goal })}</b><span class="week" aria-hidden="true">${Array.from({ length: w.goal }, (_, i) => `<i class="${i < w.done ? 'on' : ''}"></i>`).join('')}</span>${w.rest ? `<span>${t('rest_used')}</span>` : w.done < w.goal ? `<button class="link" id="pass">${t('rest_pass')}</button>` : ''}</section>` : ''}
       <label class="check"><input type="checkbox" id="quiet" ${me.quiet ? 'checked' : ''}><span><b>${t('quiet')}</b><br>${t('quiet_s')}</span></label>
@@ -119,7 +103,6 @@ function safety() {
 }
 
 // ---------- workout ----------
-let live = null; // the running workout, for the back button and for tests
 
 async function begin({ demo = false }) {
   if (!demo && !okRecently()) return safety();
@@ -134,87 +117,16 @@ async function begin({ demo = false }) {
   ctx.resume();
   screen(`<div class="wait"><h1>${t('getting')}</h1><p>${demo ? t('demo_tag') : t('hush')}</p><button class="btn" id="off" style="justify-self:start;margin-top:24px">${t('back')}</button></div>`, { color: INK.call });
 
-  let stream = null, coach = null, ear = null, onMotion = null, lock = null, stage = null, closed = false;
-  const cleanUp = () => {
-    closed = true;
-    if (onMotion) removeEventListener('devicemotion', onMotion);
-    document.removeEventListener('visibilitychange', awake);
-    stage?.close(); coach?.close(); ear?.close(); stream?.getTracks().forEach((x) => x.stop()); lock?.release?.().catch(() => {}); ctx.close().catch(() => {});
-    live = null;
-  };
-  const awake = () => { if (document.visibilityState === 'visible') navigator.wakeLock?.request('screen').then((l) => { lock = l; if (closed) l.release(); }).catch(() => {}); };
-  const fail = (key) => { if (closed) return; cleanUp(); go('home', { error: t(key), back: true }); };
-  $('#off').onclick = () => { cleanUp(); go('home', { back: true }); };
-  try { await run(); } catch (e) { console.error(e); fail('broke'); }
-
-  async function run() {
-    let pack;
-    try { pack = await getPack(me.lang); } catch { return fail('pack_no'); }
-    const player = new Player(ctx), move = demo ? url.get('move') || 'squat' : me.move, act = JSON.parse(url.get('act') || '{"lazy":3}');
-    // The demo plays someone who comes back for the third time. Their past is made up, and says so.
-    const person = demo ? new PretendPerson({ ctx, player, pack, body: url.get('nobody') !== '1', act, known: true }) : null;
-    let source;
-    if (demo) { if (!(await person.ready())) return fail('demo_no'); source = person.out; } else if (quiet) { // no microphone at all
-      source = new ConstantSourceNode(ctx, { offset: 0 }); source.start();
-    } else {
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } });
-        source = ctx.createMediaStreamSource(stream);
-      } catch { return fail('mic_no'); }
-    }
-    await motionAsk;
-    if (closed) return void stream?.getTracks().forEach((x) => x.stop());
-    const crew = new Crew(player, { lang: me.lang, on: me.crewOn, saving: me.saveVoice && !demo });
-    await crew.load();
-    const id = Date.now(), show = (p) => {
-      stage?.show(p);
-      if (p.phase === 'result' && !demo) draft.put({ rec: { ...record(session.sum, { id, n: sessions.length + 1, lang: me.lang }), ended: 'stopped', next: session.target, facts: twin.facts() }, twin, usual });
-    };
-    if (!quiet) ear = new Ear(me.lang, { onStatus: (s) => show({ ear: s }) });
-    coach = new Coach({ ctx, player, ear, pack, show, choose: (kind, ms) => stage.choose(kind, ms, (x) => coach.wait(x)), crew, sim: person });
-    if (!demo) { onMotion = (e) => coach.onMotion(e); addEventListener('devicemotion', onMotion); }
-    await coach.openMic(source);
-    if (closed) return;
-
-    // Load the first voice lines while the room is being measured.
-    const urls = (list) => list.map((s) => s?.url).filter(Boolean), say = pack.say, calls = pack.calls.map((c) => c.clips.normal);
-    const first = Promise.all([...urls(demo ? [say[PLANS[move].start], say.breath] : [say.hello, say.practice, say.rest_breath]), ...calls.slice(0, 3)].map((u) => player.load(u)));
-    const room = await coach.calibrate();
-    await Promise.race([first, coach.wait(6000)]);
-    (async () => { for (const u of [...urls(Object.values(say)), ...calls, ...pack.ladder.slice(0, 6).map((l) => l.clips.normal)]) await player.load(u); if (!url.get('nofresh')) await addFresh(pack, player); })();
-    awake(); document.addEventListener('visibilitychange', awake);
-
-    // What we know about this person: their twin, their usual breath, and how today should open.
-    if (quiet && !coach.moved) return fail('quiet_no');
-    const hasMotion = !!coach.moved, day = dayOf(), restMs = demo ? await person.restMs() : null;
-    const past = demo ? madeUpPast(move, restMs) : null;
-    const sessions = demo ? past.sessions : me.sessions, days = daysSince(sessions.at(-1)?.day);
-    const twin = demo ? past.twin : new Twin(me.twin ?? {}), usual = demo ? past.usual : new Usual(me.usual);
-    twin.begin({ move, days });
-    const open = demo ? { sets: 2, reps: 5, why: 'last', aim: 0.5, max: 12 } : opening({ move, past: sessions, active: me.active, twin });
-    if (closed) return;
-    let session = null;
-    stage = new Stage(app, { lang: me.lang, pack, motion: hasMotion, quiet, press: move === 'seated', demo, session: () => session, onStop: () => session?.interrupt('stop') });
-    coach.onVoice = (x) => stage.voice(x); coach.onBody = (x) => stage.body(x);
-    show({ ear: ear?.status });
-    ctx.onstatechange = () => { if (!closed) stage.paused(ctx.state === 'running' ? null : () => ctx.resume()); };
-    if (room.tooNoisy) { show({ phase: 'intro', say: t('noisy') }); await coach.say('noisy'); }
-    session = new Session({
-      io: coach, pack, move, hasMotion, quiet, twin, day, opening: open, demo: demo && !url.get('full'),
-      usual: demo && !url.get('full') ? { ms: restMs, syl: null } : null, // a real person is measured every day
-      learnRest: demo ? null : (ms) => usual.add(ms, days || 1),
-    });
-    live = { session, coach, stage, state: stage.state };
-    window.wefit = live;
-    const sum = await session.run();
-    cleanUp(); draft.drop();
-    if (!demo) { me.twin = twin.toJSON(); me.usual = usual.toJSON(); keep(); }
-    window.wefitSummary = sum;
-    tidy = summary(sum, { demo, pack, twin, past: sessions, active: me.active, id }) ?? null;
-  }
+  let left = false;
+  $('#off').onclick = () => { left = true; ctx.close(); go('home', { back: true }); };
+  try {
+    const { workout } = await import('./workout.js');
+    if (!left) tidy = (await workout({ ctx, motionAsk, demo, quiet })) ?? tidy;
+  } catch (e) { console.error(e); if (!left) go('home', { error: t('broke'), back: true }); }
 }
 
 const left = draft.take(); // a workout that was cut off: the page was closed or the phone died
 if (left?.rec && !me.sessions.some((x) => x.id === left.rec.id)) { me.sessions.push(left.rec); Object.assign(me, { twin: left.twin, usual: left.usual }); keep(); }
 go(['rope', 'breath', 'crew', 'settings'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home', { back: true });
 if ('serviceWorker' in navigator && !url.has('act')) navigator.serviceWorker.register('sw.js').catch(() => {});
+setTimeout(() => { import('./workout.js').catch(() => {}); import('./pages.js').catch(() => {}); }, 1200); // ready before the first tap, without slowing the home page
