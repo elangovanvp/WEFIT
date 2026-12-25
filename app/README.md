@@ -8,7 +8,7 @@
 
 [![A frame of the demo video](docs/demo.jpg)](docs/demo.mp4)
 
-**[Watch the demo, 2:23, with sound](docs/demo.mp4).** An AI voice and a made-up body play the person, and some reps are cut out. Every count, guess and decision was made live by the app while we recorded. The recording ran without a Sarvam key, so the app says that voice stop is off.
+**[Watch the demo, 2:07, with sound](docs/demo.mp4).** An AI voice and a made-up body play the person, and some reps are cut out. Every count, guess and decision was made live by the app while we recorded. The recording ran without a Sarvam key, so the app says that voice stop is off. We added the chant over the title, the label and the last card afterwards. It is the app's own voice.
 
 *Wellness guide, not medical advice.*
 
@@ -25,10 +25,17 @@ Someone who works out alone at home, thinks in Hindi or Tamil, and quits because
 | Finish a set, then chant on one breath | Shows its **guess first**, then measures you against it |
 | Rest | Waits longer after a harder set, and until Humdum expects most of your breath back. Then you go on when a whole line comes out on one breath |
 | Ask **"Kyun?"** (why?) | Shows the rule that really ran, the chance that each number gets too hard, and which breath would have changed the answer |
-| Say "too much" or "I am tired", also in the middle of a set | At most two more reps, and the next set gets smaller |
-| While resting, say "a bit more", "water" or "I need more rest" | Changes the next set, or the rest, at once |
-| Say रुको (stop), दर्द (pain), "I can't any more", or nothing at all | Stops, and asks if you are okay. It listens for the answer too, and the same "yes" can mean "go on" after one question and "stop here" after another |
-| Say something much heavier than "tired" | Ends the workout, stops cheering, and shows Tele-MANAS 14416, the free helpline of the Government of India |
+
+<details><summary><b>More things you can say</b></summary>
+
+| You say | WEFIT does |
+|---|---|
+| "Too much" or "I am tired", also in the middle of a set | At most two more reps, and the next set gets smaller |
+| While resting: "a bit more", "water" or "I need more rest" | Changes the next set, or the rest, at once |
+| रुको (stop), दर्द (pain), "I can't any more", or nothing at all | Stops, and asks if you are okay. It listens for the answer too, and the same "yes" can mean "go on" after one question and "stop here" after another |
+| Something much heavier than "tired" | Ends the workout, stops cheering, and shows Tele-MANAS 14416, the free helpline of the Government of India |
+
+</details>
 
 At the end you get a **matchbox label**: one knot and one sun ray for each counted rep, a loose strand where voice or body was missing, and two lines of verse about today.
 
@@ -50,9 +57,14 @@ Humdum learns one thing about you: how long you can chant on one breath, compare
 - **It picks the number with the best chance of a good set.** For every number of reps it works out how likely your breath ends between 40% and 60% of your rest, and how likely it gets too hard. More than one chance in four of "too hard" is never allowed. "Why?" shows you both chances.
 - **It has to earn trust.** It may make a set smaller from the first day. But it may add only one rep at a time until it has made 5 guesses with at most 1 miss. Two misses in a row and it is back to one. It tells you both times. After a set that was clearly easy it never makes the next one smaller.
 - **Safety speaks last.** Never more than 2 extra reps at once, and a whole workout never grows by more than about a third, or by four reps if that is more (half and six for people who move a lot). Nothing is added on your first day, in a second workout on the same day, on a day when your legs are sore, in a set where you stopped, or when answers miss the beat. After two breathless minutes it asks if you want to end.
+
+<details><summary><b>Legs, pain, breaks, and what comes after 15 easy reps</b></summary>
+
 - **Legs need longer than breath.** Breath comes back in minutes, legs need days. So a workout grows by at most about half in a week (or six reps, if that is more), however easy your breath was. For people who say they move a lot it may double. In the first weeks this limit often decides, and "Why?" says so. You can also tap "My legs are sore today" for a short, light day.
 - **After pain there is no workout until tomorrow.** Then the health questions come again, and the next one is small, with no set that grows. If a word was misheard, the red page shows what it heard, and one tap takes you back to your set. After no breath or no answer the next one starts lower too. If your breath did not come back in two workouts in a row, or it hurts again, it tells you to see a doctor and asks the health questions again. If you stopped early, nothing is added. After three weeks away it starts lower and grows from there, not from your old best. None of these days ever brings a harder step, and neither does every fourth day in a row.
 - **After 15 easy reps it goes slower, not longer.** The same move, fewer times, with a stop at the bottom. Later the stop gets longer, and then there is a fourth set. People who move a lot, or for whom 15 squats got easy, also get **split squats**: one foot in front, a wall near by, and the other foot after each set.
+
+</details>
 
 It is not a heart rate and not a medical measure.
 
