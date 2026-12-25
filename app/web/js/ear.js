@@ -15,12 +15,12 @@ export class Ear {
     ws.onmessage = ({ data }) => {
       const m = JSON.parse(data);
       if (m.t === 'ready') { this.tries = 0; this.set('ready'); }
-      if (m.t === 'offline') { this.set('offline'); this.giveUp(); }
+      if (m.t === 'offline') { this.full = /^daily limit/.test(m.why ?? ''); this.set('offline'); this.giveUp(); }
       if (m.t === 'heard') this.settle(m.id, m);
     };
     ws.onclose = () => {
       this.set('offline'); this.giveUp();
-      if (!this.closed) setTimeout(() => this.closed || this.connect(), Math.min(20000, 1000 * 2 ** this.tries++)); // keeps trying, slower each time
+      if (!this.closed) this.again = setTimeout(() => this.connect(), this.full ? 600000 : Math.min(60000, 1000 * 2 ** this.tries++)); // keeps trying, slower each time: every try counts against the day
     };
   }
   /** Starts one spoken turn. Returns a promise of {text, words, waitMs}, or null if it never comes. */
@@ -51,5 +51,5 @@ export class Ear {
   }
   settle(id, value) { this.waiting.get(id)?.(value); this.waiting.delete(id); }
   giveUp() { for (const id of [...this.waiting.keys()]) this.settle(id, null); this.open = null; }
-  close() { this.closed = true; this.giveUp(); this.ws.close(); }
+  close() { this.closed = true; clearTimeout(this.again); this.giveUp(); this.ws.close(); }
 }
