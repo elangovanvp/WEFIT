@@ -25,7 +25,7 @@ export const draft = {
   /** Left alone while it is fresh, because it may belong to a workout that is still running in another tab. */
   take() { try { const s = JSON.parse(localStorage.getItem(`${KEY}.draft`)); if (!s || Date.now() - s.at < 180000) return null; this.drop(); return s; } catch { return null; } },
 };
-const MOVES = ['squat', 'chair', 'seated'], num = (x) => Number.isFinite(x);
+export const MOVES = ['squat', 'split', 'chair', 'seated'], num = (x) => Number.isFinite(x);
 /** Anything a file may hold: plain values, and no sign that could become part of a page. */
 const plain = (x, deep = 0) => {
   if (typeof x === 'string') return /[<>&"]/.test(x) || x.length > 300 ? '' : x;

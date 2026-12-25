@@ -8,6 +8,7 @@ export const PLANS = {
   squat: { sets: 3, reps: 8, start: 'start_squat' },
   chair: { sets: 3, reps: 6, start: 'start_chair' },
   seated: { sets: 3, reps: 8, start: 'start_seated' },
+  split: { sets: 4, reps: 5, start: 'start_split' },
 };
 export const DEMO = { sets: 2, reps: 5, minRestMs: 5000 };
 const SHORT = 3500; // a resting breath under this is shyness or a false start, not a measure
@@ -441,6 +442,7 @@ export class Session {
     this.restFrom = null; this.skipRest = null;
     this.caughtUp();
     this.phase = 'work';
+    if (this.move === 'split') await this.tell('other_leg');
     await this.do(this.io.say('go'));
   }
 

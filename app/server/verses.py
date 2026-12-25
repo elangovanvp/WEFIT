@@ -123,7 +123,7 @@ def _json_list(reply: str) -> list:
         return []
 
 
-MOVES = {"squat": "squats", "chair": "standing up from a chair", "seated": "a seated session"}
+MOVES = {"squat": "squats", "split": "split squats", "chair": "standing up from a chair", "seated": "a seated session"}
 STYLE = {
     "hi": 'Hindi in Devanagari. Everyday spoken words. Do not use verb forms that show whether the speaker is male or female; prefer "हम". '
           'Style example: "सोफ़ा बोला बैठो ज़रा, हमने बोला कल आना"',

@@ -5,7 +5,7 @@
 // Every person has a hidden cost for one rep and a hidden recovery time. The app never sees them. In most worlds the
 // body does NOT follow the twin's own formula, to be fair to its rivals. The rivals: always 8 reps, a simple rule, a plain
 // average of "how much breath did one rep cost", and two such averages, one for first sets and one for later sets, that
-// lead from the first breath. (An outside judge wrote that last one, and it beat an earlier version of our twin.)
+// lead from the first breath. (An AI reviewer wrote that last one, and it beat an earlier version of our twin.)
 // Everybody has the same luck: the same people, the same breaths that go wrong, the same rests.
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { availableParallelism } from 'node:os';

@@ -5,7 +5,7 @@ import { Twin } from '../web/js/twin.js';
 import { opening } from '../web/js/why.js';
 
 const L = (text, syl) => ({ text, syl });
-const say = Object.fromEntries('cue_squat cue_chair cue_seated warm_sit more_rest slow hello practice rest_breath breath start_squat start_chair start_seated repeat rest rest_try go nudge ask stop pain easier harder noisy done warm hold last_two guess right over under hand_on hand_off deaf spent cool start_press topic topic_ok heavy'.split(' ').map((k) => [k, { text: k }]));
+const say = Object.fromEntries('start_split other_leg cue_split cue_squat cue_chair cue_seated warm_sit more_rest slow hello practice rest_breath breath start_squat start_chair start_seated repeat rest rest_try go nudge ask stop pain easier harder noisy done warm hold last_two guess right over under hand_on hand_off deaf spent cool start_press topic topic_ok heavy'.split(' ').map((k) => [k, { text: k }]));
 const pack = { say, answer: L('हईशा', 3), refrain: L('दम लगा के हईशा', 7), calls: [L('दम लगा के', 4), L('एक बार और', 4)], ladder: [L('ज़ोर लगाओ', 4), L('आज रुकना नहीं है', 6), L('सीढ़ी बोली थक जाओगे', 8), L('मेहनत मेरी जीत भी मेरी', 9), L('सोफ़ा बोला बैठो ज़रा, हमने बोला कल आना', 15)] };
 
 /** A pretend phone with its own clock. `person(turn)` says how each answer goes. */
@@ -154,6 +154,16 @@ test('a line that never comes back whole leads to a question after two minutes o
   await runIn(io);
   assert.equal(at[0][0], 'spent');
   assert.ok(at[0][1] >= 60 && at[0][1] <= 150, `${at[0][1]} s`);
+});
+test('split squats: an even number of sets, and the other foot in front after each one', async () => {
+  const past = Array.from({ length: 6 }, (_, i) => ({ day: new Date(Date.now() - (14 - 2 * i) * 864e5).toISOString().slice(0, 10), move: 'split', reps: 20 + i, tries: 20 + i, start: 6, next: 6, ended: 'done' }));
+  assert.equal(opening({ move: 'split', past: [] }).sets, 2);
+  const o = opening({ move: 'split', past });
+  assert.equal(o.sets, 4);
+  const io = phone(() => ({})), s = await go(io, { move: 'split', opening: o });
+  assert.equal(s.sets, 4);
+  assert.equal(io.log.filter((x) => x === 'say:other_leg').length, 3);
+  assert.ok(io.log.includes('say:start_split') && io.log.includes('say:cue_split'));
 });
 test('dizziness said during the rest stops the workout', async () => {
   let said = false;
@@ -366,7 +376,7 @@ test('heavy words in the rest are heard too, also while another question is open
   assert.equal((await go(b)).ended, 'heavy');
 });
 
-// ---------- what the judges of 25 December found ----------
+// ---------- what AI reviewers found on 25 December ----------
 /** Somebody whose breath never comes back, and who answers the question with `word`. */
 const spentAnd = (word) => { const io = phone(({ kind }) => (kind === 'line' && io.sess?.phase === 'rests' ? { broke: true } : {}), { choice: (k) => { if (k === 'spent') setImmediate(() => io.talk?.(word)); return new Promise((ok) => setTimeout(ok, 300, null)); } }); return io; };
 const runIn = async (io, o = {}) => { io.sess = new Session({ io, pack, hasMotion: true, ...o }); return io.sess.run(); };

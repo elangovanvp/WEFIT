@@ -52,7 +52,7 @@ Humdum learns one thing about you: how long you can chant on one breath, compare
 - **Safety speaks last.** Never more than 2 extra reps at once, and a whole workout never grows by more than about a third, or by four reps if that is more. Nothing is added on your first day, in a second workout on the same day, on a day when your legs are sore, in a set where you stopped, or when answers miss the beat. After two breathless minutes it asks if you want to end.
 - **Legs need longer than breath.** Breath comes back in minutes, legs need days. So a workout grows by at most about half in a week (or six reps, if that is more), however easy your breath was. In the first weeks this limit often decides, and "Why?" says so. You can also tap "My legs are sore today" for a short, light day.
 - **After pain there is no workout until tomorrow.** Then the health questions come again, and the next one is small, with no set that grows. After no breath or no answer the next one starts lower too. If you stopped early, nothing is added. After three weeks away it starts lower and grows from there, not from your old best.
-- **After 15 easy reps it goes slower, not longer.** The same move, fewer times, with a stop at the bottom. Later the stop gets longer, and then there is a fourth set.
+- **After 15 easy reps it goes slower, not longer.** The same move, fewer times, with a stop at the bottom. Later the stop gets longer, and then there is a fourth set. People who move a lot, or for whom 15 squats got easy, also get **split squats**: one foot in front, a wall near by, and the other foot after each set.
 
 It is not a heart rate and not a medical measure.
 
@@ -130,7 +130,7 @@ node tests/recovery_check.cjs http://localhost:8080       # a phone call, a miss
 
 What this says, plainly:
 
-- **Most of the gain is knowing your own breath.** Two plain averages, one for first sets and one for later sets, get nearly all of it. An outside judge wrote those six lines, and they beat an earlier version of Humdum. That is why we rebuilt how it picks a number.
+- **Most of the gain is knowing your own breath.** Two plain averages, one for first sets and one for later sets, get nearly all of it. An AI reviewer that had not built the app wrote those six lines, and they beat an earlier version of Humdum. That is why we rebuilt how it picks a number.
 - **Humdum adds a little more where days differ:** on a hard day (62% against 55%) and when somebody gets fitter (53% against 45%). It also tells you how sure it is, and when your breath should be back. Where a body hits a sudden wall, the averages are better.
 - **In the real app the limits speak louder.** With the weekly limit for the legs, only 36% of Humdum's sets reach the zone and 4% are too hard. The two averages get 41% and 5%. Most other sets are too easy for your breath. In the first weeks that is on purpose, because legs need longer than lungs.
 - Its range is meant to hold 8 results in 10. It held 79% over all, and 70% where readings jump a lot.
@@ -182,8 +182,8 @@ Saaras ───── server/main.py ─ guard.js   what did you say? ───
 
 - **Any loud word counts as an answer, not only the chant.** A breathless person must not fail on pronunciation, and written words arrive too late to count with. At the end you see how often Saaras really wrote हईशा. In the same way the phone feels a rise, not good form: lifting it with your arms can fool it. You can cheat. It is your own rope.
 - The first guesses are ours, not yours. What a rep costs you is mostly learned after about two workouts. How fast you recover takes longer.
-- 27 of the 45 short instructions in each language have no Sarvam voice yet. `python -m server.prerender hi ta` makes them. Until then your device's own Hindi or Tamil voice reads them, and if it has none, they are only shown. The short words around a guess ("I guess", "right", "you had less") are only shown until then.
-- **It can miss a danger word.** Pain and danger are found by a word list on the phone and by a second look from Sarvam Prism. We tried 110 sentences that an outside judge wrote in Hindi, Tamil and English, and added what was missing, but people will always say it in a new way. The big Stop button is always there.
+- 30 of the 48 short instructions in each language have no Sarvam voice yet. `python -m server.prerender hi ta` makes them. Until then your device's own Hindi or Tamil voice reads them, and if it has none, they are only shown. The short words around a guess ("I guess", "right", "you had less") are only shown until then.
+- **It can miss a danger word.** Pain and danger are found by a word list on the phone and by a second look from Sarvam Prism. We tried 110 sentences that an AI reviewer wrote in Hindi, Tamil and English, and added what was missing, but people will always say it in a new way. The big Stop button is always there.
 - Lines written by the model pass a word list and a second look too. Neither is perfect.
 - Hindi and Tamil lines still need a check by native speakers.
 - A loud gym can drown out answers. Use earphones or a quieter spot.

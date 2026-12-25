@@ -13,9 +13,9 @@
 
 /** Every number the model rests on, in one place. Sources: see "The science" in the README. */
 export const MODEL = {
-  cost: { squat: { mid: 0.05, spread: 0.7 }, chair: { mid: 0.035, spread: 0.7 }, seated: { mid: 0.008, spread: 0.8 },
-    squat_slow: { mid: 0.07, spread: 0.7 }, chair_slow: { mid: 0.05, spread: 0.7 }, seated_slow: { mid: 0.012, spread: 0.8 },
-    squat_slow2: { mid: 0.09, spread: 0.7 }, chair_slow2: { mid: 0.065, spread: 0.7 }, seated_slow2: { mid: 0.016, spread: 0.8 } }, // the same moves with a stop at the bottom, then a longer one
+  cost: { squat: { mid: 0.05, spread: 0.7 }, chair: { mid: 0.035, spread: 0.7 }, seated: { mid: 0.008, spread: 0.8 }, split: { mid: 0.06, spread: 0.7 },
+    squat_slow: { mid: 0.07, spread: 0.7 }, chair_slow: { mid: 0.05, spread: 0.7 }, seated_slow: { mid: 0.012, spread: 0.8 }, split_slow: { mid: 0.08, spread: 0.7 },
+    squat_slow2: { mid: 0.09, spread: 0.7 }, chair_slow2: { mid: 0.065, spread: 0.7 }, seated_slow2: { mid: 0.016, spread: 0.8 }, split_slow2: { mid: 0.1, spread: 0.7 } }, // the same moves with a stop at the bottom, then a longer one
   back: { mid: 75, spread: 0.7 }, // seconds until about a third of the debt is left
   noise: { size: [0.06, 0.1, 0.16, 0.25], first: [0.2, 0.42, 0.25, 0.13] }, // how much one breath varies when nothing else changed: it learns which of these is you
   today: { times: [0.7, 1, 1.4, 2], first: [0.12, 0.62, 0.18, 0.08] }, // a rep may cost less or more than usual today: bad sleep, heat, a cold. Every workout starts from here again

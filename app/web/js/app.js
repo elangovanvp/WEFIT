@@ -4,7 +4,7 @@ import { Rope, INK } from './rope.js';
 import { Figure } from './figure.js';
 import { Twin } from './twin.js';
 import { opening } from './why.js';
-import { dayOf, daysSince, draft, load, save, week } from './store.js';
+import { MOVES, dayOf, daysSince, draft, load, save, week } from './store.js';
 import { standing } from './plan.js';
 import { phoneUi, setUi, t } from './text.js';
 import { $, LANGS, NAVY, app, calm, canFeel, day, drawMast, esc, fit, link, mast, screen } from './ui.js';
@@ -52,7 +52,10 @@ addEventListener('popstate', () => { if (now.live?.session && !now.live.session.
 app.onclick = (e) => { const to = e.target.closest('[data-go]')?.dataset.go; if (to) go(to); };
 
 // ---------- home ----------
+/** Split squats load one leg at a time. They are offered to people who move a lot, or for whom 15 squats got easy. Never to someone who loses their balance. */
+const strong = () => !me.sway && !me.gentle && (me.active === 'high' || me.sessions.some((s) => s.move === 'split' || (s.move === 'squat' && (s.slow || s.next >= 15))));
 function home(error = '') {
+  if (me.move === 'split' && !strong()) me.move = 'squat';
   const [a, b] = WORDS[me.lang], w = week(me), { open } = nextOpening();
   screen(`<div class="home"><h1 class="sr">WEFIT. ${t('tag')}</h1>
     <div class="sky"><div class="nav"><b>WEFIT</b><div class="langs" role="radiogroup" aria-label="${t('voice_l')}">${Object.entries(LANGS).map(([k, v]) => `<label lang="${k}"><input type="radio" name="lang" value="${k}" ${k === me.lang ? 'checked' : ''}>${v}</label>`).join('')}</div></div>
@@ -60,7 +63,7 @@ function home(error = '') {
     <canvas id="hrope" aria-hidden="true"></canvas>
     <div class="ground"><div class="hero stack tight"><p class="shout" lang="${me.lang}" id="w2">${b}</p><p class="tag">${t('tag')}</p><p class="free-l">${t('free')}</p><div class="phone" id="phone" hidden></div></div>
       <div class="do stack">${error ? `<p class="err" role="alert">${esc(error)}</p>${error === t('mic_no') && canFeel() ? `<button class="btn wide" id="hushgo">${t('no_mic')}</button><p class="small">${t('no_mic_s')}</p>` : ''}` : ''}
-        <fieldset><legend class="sr">${t('move_l')}</legend><div class="moves">${['squat', 'chair', 'seated'].map((m) => `<label><input type="radio" name="move" value="${m}" ${m === me.move ? 'checked' : ''}><span class="fig" data-fig="${m}"></span>${t(m)}</label>`).join('')}</div></fieldset>
+        <fieldset><legend class="sr">${t('move_l')}</legend><div class="moves">${MOVES.filter((m) => m !== 'split' || strong()).map((m) => `<label><input type="radio" name="move" value="${m}" ${m === me.move ? 'checked' : ''}><span class="fig" data-fig="${m}"></span>${t(m)}</label>`).join('')}</div></fieldset>
         <div class="stack tight">${standing(me.plan) ? `<p id="plan"><b>${t(`plan_${standing(me.plan)}`, { day: day(`${me.plan.day}T12:00`), cue: t(`moment.${me.plan.cue}`) })}</b></p>` : ''}${open.stay ? '' : '<button class="btn go" data-go="start" id="start"></button>'}<p class="${open.stay ? 'lead' : 'small'}" id="whyopen"></p>${open.stay ? `<button class="btn wide" id="nohurt">${t('no_hurt')}</button>` : me.sessions.length && daysSince(me.sessions.at(-1).day) < 4 && !['pain', 'again'].includes(open.why) ? `<label class="check"><input type="checkbox" id="sore" ${me.sore === dayOf() ? 'checked' : ''}><span>${t('ache')}</span></label>` : ''}${okRecently() && !open.stay ? `<p class="small">${t('today')}</p>` : ''}</div>
         <div class="stack tight"><button class="btn wide" data-go="demo">${t('demo')}</button><p class="small">${t('demo_s')}</p></div></div></div>
     <div class="more"><div>${me.sessions.length ? `<section class="row between"><b>${w.done >= w.goal ? t('goal_met') : t('week_n', { a: w.done, b: w.goal })}</b><span class="week" aria-hidden="true">${Array.from({ length: w.goal }, (_, i) => `<i class="${i < w.done ? 'on' : ''}"></i>`).join('')}</span>${w.rest ? `<span>${t('rest_used')}</span>` : w.done < w.goal ? `<button class="link" id="pass">${t('rest_pass')}</button>` : ''}</section>` : ''}

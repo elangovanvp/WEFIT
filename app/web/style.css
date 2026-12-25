@@ -72,11 +72,13 @@ ul.plain, ol.plain { padding-left: 1.2em; display: grid; gap: var(--s2); }
 .home .ground { flex: 1; padding: var(--s6) var(--side) max(var(--s6), env(safe-area-inset-bottom)); display: grid; gap: var(--s4); align-content: start; }
 .home .tag { font-size: 1.1875rem; font-weight: 700; }
 .moves { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s1); }
+.moves:has(:nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .moves label { position: relative; display: grid; justify-items: center; align-content: space-between; gap: 2px; padding: var(--s2) var(--s1); border-radius: 10px; border: 2.5px solid transparent; text-align: center; font-size: clamp(.8125rem, 3.7vw, .9375rem); line-height: 1.25; min-width: 0; font-weight: 700; cursor: pointer; }
 .moves label:has(:checked) { border-color: var(--ink); background: var(--paper); }
 .moves label:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
 .moves input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
 .moves .fig { width: 72px; height: 88px; } .moves .fig svg { width: 100%; height: 100%; display: block; }
+@media (max-width: 479px) { [lang=ta] .moves:has(:nth-child(4)) { grid-template-columns: 1fr 1fr; } [lang=ta] .moves:has(:nth-child(4)) label { grid-template-columns: 38px minmax(0, 1fr); align-content: center; align-items: center; column-gap: var(--s2); text-align: left; justify-items: start; padding: var(--s1) var(--s2); } [lang=ta] .moves:has(:nth-child(4)) .fig { width: 38px; height: 46px; } }
 .home .more { background: var(--paper); padding: var(--s6) var(--side) max(var(--s7), env(safe-area-inset-bottom)); }
 .home .more > div { max-width: 60rem; margin: 0 auto; display: grid; gap: var(--s6); }
 .week { display: flex; gap: var(--s2); } .week i { width: 20px; height: 20px; border-radius: 50%; border: 2.5px solid var(--ink); } .week i.on { background: var(--voice); }

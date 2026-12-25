@@ -62,7 +62,8 @@ export function flip(input, planFor = null) {
 
 /** The first three workouts, and every gentle one, end a little easier. */
 const aimFor = (past, gentle) => (past.length < 3 || gentle ? 0.55 : 0.5);
-const BASE = { squat: 7, chair: 6, seated: 8 };
+const BASE = { squat: 7, chair: 6, seated: 8, split: 5 };
+export const PAIRS = ['split']; // one leg works more, so each leg gets the same number of sets
 const DAY = 864e5, GENTLE = 8, AWAY = 21;
 const when = (s) => new Date(s.day).getTime(), size = (s) => s.tries ?? s.reps, most = (list) => Math.max(...list.map(size));
 /**
@@ -98,7 +99,7 @@ export function opening({ move, past = [], active = 'some', twin = null, gentle 
   const base = BASE[move] + (active === 'low' || gentle ? -2 : active === 'high' ? 2 : 0);
   const early = past.length < 6, max = gentle ? GENTLE : early ? LIMITS.early : LIMITS.max, { room, by } = same ? roomFor(mine, now) : { room: Infinity };
   const out = (reps, why, two = false) => {
-    let n = past.length < 2 || two || gentle ? 2 : step === HOLD.length - 1 ? 4 : 3, r = clamp(Math.round(reps), LIMITS.min, max);
+    let n = past.length < 2 || two || gentle ? 2 : step === HOLD.length - 1 || PAIRS.includes(move) ? 4 : 3, r = clamp(Math.round(reps), LIMITS.min, max);
     if (n * r > room) { // the whole workout grows slowly, not only each set
       if (n > 2 && room / n < LIMITS.min + 1) n = 2;
       const fits = Math.max(LIMITS.min, Math.floor(room / n));
