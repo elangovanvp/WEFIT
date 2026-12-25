@@ -21,3 +21,13 @@ export function curve(points, sets) {
   const e = points.at(-1);
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('tw_end', { a: pct(e.share), b: pct(e.lo), c: pct(e.hi) }))}">${axis(y, [0, 0.5, 1])}<path d="M${line('hi').join('L')}L${line('lo').reverse().join('L')}Z" fill="var(--you)"/><path d="M${line('share').join('L')}" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round"/><circle cx="${x(e.t)}" cy="${y(e.share)}" r="5.5" fill="var(--ink)" stroke="var(--paper)" stroke-width="2"/>${names}</svg>`;
 }
+
+/** The same app for three bodies: reps in each workout. `rows` is [[name, [reps...]]...]. The names stand at the ends of the lines. */
+export function threeLines(rows) {
+  const H = 176, end = 208, top = Math.max(...rows.flatMap(([, v]) => v)), n = rows[0][1].length;
+  const x = (i) => 12 + (i * (end - 12)) / (n - 1), y = (v) => H - 26 - (v / top) * (H - 44), at = rows.map(([, v]) => y(v.at(-1)) + 5);
+  for (let i = 1; i < at.length; i++) at[i] = Math.max(at[i], at[i - 1] + 19); // names never sit on each other
+  const lines = rows.map(([name, v], i) => `<polyline points="${v.map((r, k) => `${x(k)},${y(r)}`).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round"/><circle cx="${end}" cy="${y(v.at(-1))}" r="5" fill="var(--ink)"/><text x="${end + 13}" y="${at[i]}"><tspan font-weight="800">${v.at(-1)}</tspan> ${esc(name)}</text>`).join('');
+  const days = Array.from({ length: n }, (_, i) => `<text x="${x(i)}" y="${H - 4}" text-anchor="middle">${i + 1}</text>`).join('');
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(rows.map(([name, v]) => `${name}: ${v.join(', ')}`).join('. '))}"><line x1="0" x2="${end + 6}" y1="${H - 22}" y2="${H - 22}" stroke="var(--ink)" stroke-width="1" opacity=".5"/>${lines}${days}</svg>`;
+}

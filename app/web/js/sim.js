@@ -8,9 +8,9 @@ import { Twin, Usual } from './twin.js';
 const VOICE = 1.12, REFRAINS = 6; // rested, they say the refrain six times on one breath
 /** These lungs do not follow the app's own formula, or its good guesses would prove nothing: later reps cost more, and breath comes back fast at first, then slowly. */
 export class Lungs {
-  constructor() { this.fast = 0; this.slow = 0; this.k = 0; }
+  constructor(tires = 1) { this.tires = tires; this.fast = 0; this.slow = 0; this.k = 0; }
   get debt() { return Math.min(0.97, this.fast + this.slow); }
-  rep(n = 1) { while (n--) { const add = (1 - this.debt) * (0.075 + 0.008 * this.k++); this.fast += add * 0.62; this.slow += add * 0.38; } }
+  rep(n = 1) { while (n--) { const add = (1 - this.debt) * Math.min(0.9, this.tires * (0.075 + 0.008 * this.k++)); this.fast += add * 0.62; this.slow += add * 0.38; } }
   rest(s) { this.fast *= Math.exp(-s / 32); this.slow *= Math.exp(-s / 170); if (s > 5) this.k = 0; }
 }
 

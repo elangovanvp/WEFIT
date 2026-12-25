@@ -143,3 +143,10 @@ test('the simple rule and the zones agree with each other', () => {
   assert.equal(byRule(8, ZONE.high), 10); assert.equal(byRule(8, ZONE.aim), 8); assert.equal(byRule(10, 0.2), 7);
   assert.ok(MODEL.cost.seated.mid < MODEL.cost.chair.mid && MODEL.cost.chair.mid < MODEL.cost.squat.mid);
 });
+
+test('three made-up bodies start alike and end apart, inside the safety limits', async () => {
+  const { BODIES, future } = await import('../web/js/bodies.js'), r = Object.fromEntries(Object.entries(BODIES).map(([k, c]) => [k, future(c)]));
+  assert.ok(Math.max(...Object.values(r).map((v) => v[0])) - Math.min(...Object.values(r).map((v) => v[0])) <= 2, JSON.stringify(r));
+  assert.ok(r.slow.at(-1) > 1.5 * r.middle.at(-1) && r.middle.at(-1) > r.fast.at(-1), JSON.stringify(r));
+  for (const v of Object.values(r)) for (let i = 1; i < v.length; i++) assert.ok(v[i] <= Math.max(v[i - 1] * 1.34, Math.max(...v.slice(Math.max(0, i - 3), i)) + 4), JSON.stringify(v));
+});
