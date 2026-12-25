@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LIMITS, decide, opening, seeDoctor } from '../web/js/why.js';
+import { LIMITS, decide, opening, openingOn, seeDoctor } from '../web/js/why.js';
+import { Twin } from '../web/js/twin.js';
 
 const DAY = 864e5, NOW = Date.UTC(2027, 0, 30), day = (ago) => new Date(NOW - ago * DAY).toISOString().slice(0, 10);
 const w = (ago, sets, start, next, more = {}) => ({ day: day(ago), move: 'squat', sets, start, next, tries: sets * start, reps: sets * start, ended: 'done', ...more });
@@ -141,4 +142,14 @@ test('every fourth day in a row is short, and says that legs need days between',
   const o = opening({ move: 'squat', past: [easy(3), easy(2), easy(1)].map((s) => ({ ...s, start: 8, next: 9, tries: 24 })), now: NOW });
   assert.deepEqual([o.why, o.sets, o.max === o.reps], ['rest-day', 2, true]);
   assert.notEqual(opening({ move: 'squat', past: [easy(4), easy(2), easy(1)], now: NOW }).why, 'rest-day');
+});
+
+test('the plan after a workout and the start page of that day ask the same question, with a rested twin', () => {
+  const twin = new Twin(); twin.begin({ move: 'squat' });
+  const past = [];
+  for (const d of [1, 3, 5, 7, 9, 11]) { twin.begin({ move: 'squat', days: 2 }); for (let i = 0; i < 2; i++) { twin.did(7); twin.rested(7000); twin.learn(0.55); twin.rested(45000); } past.push({ day: `2027-01-${String(d).padStart(2, '0')}`, move: 'squat', start: 7, tries: 14, reps: 14, next: 8, ended: 'done' }); }
+  const now = new Date('2027-01-13T12:00').getTime(), ask = (t) => { const { open: o } = openingOn({ twin: t, move: 'squat', past, now }); return `${o.sets}x${o.reps} ${o.why}`; };
+  const rested = ask(twin.toJSON());
+  twin.did(12); assert.equal(ask(twin.toJSON()), rested, 'still out of breath from today, but the plan is for another day');
+  assert.equal(opening({ twin: (() => { const t = new Twin(twin.toJSON()); t.begin({ move: 'squat', days: 2 }); return t; })(), move: 'squat', past, now }).reps, +rested.match(/x(\d+)/)[1]);
 });

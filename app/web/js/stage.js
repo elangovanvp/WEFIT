@@ -66,7 +66,11 @@ export class Stage {
     this.down.style.clipPath = `inset(${Math.max(0, y).toFixed(1)}px 0 0 0)`;
   }
   text(sel, v) { const el = typeof sel === 'string' ? this.$(sel) : sel; if (el && el.textContent !== v) el.textContent = v; }
-  fact(v) { this.text('#fact', v); }
+  /** A short note under the rope. Where it would lie on the rope, it is only read aloud: the caller says it, too. */
+  fact(v) {
+    this.text('#fact', v); const el = this.$('#fact'), r = this.rope; el.classList.remove('sr');
+    if (v && this.$('.stage').dataset.side === 'them' && el.getBoundingClientRect().top < r.H * (1 - this.foot) + r.D * 1.3) el.classList.add('sr');
+  }
   announce(v) { this.text('#say', v); }
 
   /** The word fills its place. The same word always gets the same size. */
@@ -172,7 +176,7 @@ export class Stage {
         this.scene('rest', { line: p.phase === 'cool-in' ? 0.3 : 0.62, over: p.phase === 'cool-in' ? 3800 : 5800, sag: 0.02 });
         this.free(this.up, ''); return void this.free(this.down, `<p class="big" style="margin-top:18vh">${t(`cue.${p.phase}`)}</p>`);
       }
-      case 'cool': this.scene('rest', { line: 0.72 }); return this.word(this.up, t('cue.cool'), p.say, true);
+      case 'cool': this.scene('rest', { line: 0.72 }); this.free(this.down, ''); return this.word(this.up, t('cue.cool'), p.say, true);
       case 'ask': case 'pain': case 'heavy': this.alarm(p.phase); return;
       default:
     }
@@ -249,15 +253,15 @@ export class Stage {
     this.rope.breath({ now: rest ? ms / rest : Math.min(1.1, ms / 12000) });
   }
   result(p) {
-    const v = p.verdict, c = p.choice;
+    const v = p.verdict, c = p.choice, head = t(`band.${p.band === 'working' && c.way === 'less' ? 'tiring' : p.band}`); // the headline and the number never disagree
     this.scene('breath');
     if (p.share == null) { this.$('#marks').hidden = true; this.rope.breath(null); } else this.rope.breath({ now: p.share, over: true });
     const words = v ? t(v.hit ? 'r_in' : v.side === 'over' ? 'r_over' : 'r_under', { a: pct(v.lo), b: pct(v.hi) }) : '';
     this.$('.topbar').hidden = true;
-    this.free(this.up, p.share == null ? (this.quiet ? '' : `<p class="lead">${t('w.unheard')}</p>`) : `<p class="big">${t(`band.${p.band}`)}</p><p class="lead">${t('of_rest', { p: `<span class="num">${pct(p.share)}</span>` })}</p>`);
+    this.free(this.up, p.share == null ? (this.quiet ? '' : `<p class="lead">${t('w.unheard')}</p>`) : `<p class="big">${head}</p><p class="lead">${t('of_rest', { p: `<span class="num">${pct(p.share)}</span>` })}</p>`);
     const f = this.free(this.down, `<p class="next huge"><span>${t(p.last ? (this.quiet ? 'next_time' : 'allows') : 'next')}</span> ${this.change(c)}</p>${words ? `<p class="lead">${words}</p>` : ''}${this.because(c, p.band)}`);
     for (const x of [...f.querySelectorAll('.extra')].reverse()) if (f.scrollHeight > f.clientHeight + 2) x.remove(); // on a small screen the number and the guess come first
-    this.announce(`${p.share == null ? '' : `${t(`band.${p.band}`)}, ${t('of_rest', { p: pct(p.share) })}`}. ${words} ${t(p.last ? (this.quiet ? 'next_time' : 'allows') : 'next')}: ${c.to}`);
+    this.announce(`${p.share == null ? '' : `${head}, ${t('of_rest', { p: pct(p.share) })}`}. ${words} ${t(p.last ? (this.quiet ? 'next_time' : 'allows') : 'next')}: ${c.to}`);
   }
   /** One line when the number would surprise you: the simple rule disagrees, or an easy set changes nothing. */
   because(c, band) {
@@ -337,8 +341,9 @@ export class Stage {
       const pain = kind === 'pain', spent = kind === 'spent', grave = kind === 'heavy';
       this.alarm(kind);
       const head = t(grave ? 'cue.heavy' : pain ? 'cue.pain' : spent ? 'cue.spent' : kind === 'stop' ? 'paused' : 'cue.ask');
-      const f = this.free(this.down, `<h2 class="big" tabindex="-1">${head}</h2><p>${pain ? t('pain_p') : grave ? t('heavy_p') : spent ? t('spent_p') : this.session()?.io.canHear?.() ? t('say_too') : t('tap_too')}</p>
-        <div class="stack">${pain ? `<a class="btn fill" href="tel:112">${t('call_112')}</a>` : grave ? `<a class="btn fill" href="tel:14416">${t('call_14416')}</a>` : `${spent ? '' : `<button class="btn fill" id="ok">${t('im_ok')}</button><button class="btn" id="hold">${t('rest_first')}</button>`}`}<button class="btn${spent ? ' fill' : ''}" id="end">${t('finish')}</button>${pain || grave ? '' : `${spent ? `<button class="btn" id="ok">${t('im_ok')}</button>` : ''}<button class="btn" id="hurts">${t('hurts')}</button>`}</div>${ms ? `<p class="small">${t('auto')}</p>` : ''}${words ? `<p class="small">${t('heard_as', { x: esc(words.slice(0, 80)) })}</p><button class="btn" id="wrong">${t('misheard')}</button>` : ''}`);
+      const call = pain ? `<a class="btn fill" href="tel:112">${t('call_112')}</a>` : grave ? `<a class="btn fill" href="tel:14416">${t('call_14416')}</a>` : ''; // above the text, so it is on the first screen with very large letters, too
+      const f = this.free(this.down, `<h2 class="big" tabindex="-1">${head}</h2>${call}<p>${pain ? t('pain_p') : grave ? t('heavy_p') : spent ? t('spent_p') : this.session()?.io.canHear?.() ? t('say_too') : t('tap_too')}</p>
+        <div class="stack">${pain || grave ? '' : `${spent ? '' : `<button class="btn fill" id="ok">${t('im_ok')}</button><button class="btn" id="hold">${t('rest_first')}</button>`}`}<button class="btn${spent ? ' fill' : ''}" id="end">${t('finish')}</button>${pain || grave ? '' : `${spent ? `<button class="btn" id="ok">${t('im_ok')}</button>` : ''}<button class="btn" id="hurts">${t('hurts')}</button>`}</div>${ms ? `<p class="small">${t('auto')}</p>` : ''}${words ? `<p class="small">${t('heard_as', { x: esc(words.slice(0, 80)) })}</p><button class="btn" id="wrong">${t('misheard')}</button>` : ''}`);
       this.text('#alarm', `${head}. ${pain ? t('pain_p') : grave ? t('heavy_p') : ''}`);
       if (this.$('#ok')) this.$('#ok').onclick = () => done('continue');
       if (this.$('#hold')) this.$('#hold').onclick = () => done('rest');

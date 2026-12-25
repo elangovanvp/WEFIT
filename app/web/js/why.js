@@ -2,6 +2,7 @@
 // decision is written down with its reason. The reason is the rule that really ran, so the app
 // never has to make up a story afterwards.
 import { BANDS, clamp } from './engine.js';
+import { Twin } from './twin.js';
 
 export const LIMITS = { min: 4, max: 15, early: 12, step: 2, spent: 0.25, least: 2, lost: 1 / 3 };
 /** Two more moments that change a number. They stand here too, so this file really is the only place. */
@@ -99,6 +100,12 @@ const localDay = (t) => { const d = new Date(t); return `${d.getFullYear()}-${St
  * `gentle` is for someone whose doctor said light exercise is fine: always short.
  * `sore` means your legs still ache today. `hurt` that something hurt today. `stay` in the answer means: no workout today.
  */
+/** The same question for any day: the start page, the plan after a workout and the workout itself all ask here, with a twin that has slept. */
+export function openingOn({ twin, now = Date.now(), ...o }) {
+  const rested = new Twin(twin ?? {}), last = (o.past ?? []).at(-1);
+  rested.begin({ move: o.move, days: last ? Math.max(0, Math.round((new Date(localDay(now)) - new Date(last.day)) / DAY)) : 0 });
+  return { twin: rested, open: opening({ ...o, twin: rested, now }) };
+}
 export function opening({ move, past = [], active = 'some', twin = null, gentle = false, sore = false, hurt: ache = false, now = Date.now() }) {
   const last = past.at(-1), all = past.filter((s) => s.move === move), days = last ? (now - when(last)) / DAY : 0;
   // After pain, or after three weeks away, only what you did since then counts, not the big days before it.

@@ -2,14 +2,14 @@
 // needs is loaded first. The workout (workout.js) and the other pages (pages.js) come quietly after it.
 import { Rope, INK } from './rope.js';
 import { Figure } from './figure.js';
-import { Twin } from './twin.js';
-import { opening, seeDoctor } from './why.js';
+import { openingOn, seeDoctor } from './why.js';
 import { MOVES, dayOf, daysSince, draft, load, save, week } from './store.js';
 import { standing } from './plan.js';
-import { phoneUi, setUi, t } from './text.js';
+import { phoneUi, setUi, t, ui } from './text.js';
 import { $, LANGS, NAVY, app, calm, canFeel, day, drawMast, esc, fit, link, mast, screen } from './ui.js';
 
 const WORDS = { hi: ['दम लगा के…', 'हईशा!'], ta: ['ஏலேலோ…', 'ஐலசா!'] };
+const SENSE = { hi: 'A work chant: “Put your breath into it… heave!”', ta: 'A boat song: “Heave… ho!”' }; // for those who read only English
 export const me = load();
 export const url = new URLSearchParams(location.search);
 if (LANGS[url.get('lang')]) me.lang = url.get('lang');
@@ -26,11 +26,7 @@ export async function getPack(lang) {
   }
   throw new Error('pack');
 }
-const nextOpening = () => {
-  const twin = new Twin(me.twin ?? {});
-  twin.begin({ move: me.move, days: daysSince(me.sessions.at(-1)?.day) });
-  return { twin, open: opening({ move: me.move, past: me.sessions, active: me.active, gentle: me.gentle, sore: me.sore === dayOf(), hurt: me.hurt === dayOf(), twin }) };
-};
+const nextOpening = () => openingOn({ twin: me.twin, move: me.move, past: me.sessions, active: me.active, gentle: me.gentle, sore: me.sore === dayOf(), hurt: me.hurt === dayOf() });
 
 // ---------- going from screen to screen ----------
 let tidy = null; // stops whatever the open screen was drawing
@@ -62,7 +58,7 @@ function home(error = '') {
     <div class="sky"><div class="nav"><b>WEFIT</b><div class="langs" role="radiogroup" aria-label="${t('voice_l')}">${Object.entries(LANGS).map(([k, v]) => `<label lang="${k}"><input type="radio" name="lang" value="${k}" ${k === me.lang ? 'checked' : ''}>${v}</label>`).join('')}</div></div>
       <p class="lead" lang="${me.lang}" id="w1">${a}</p></div>
     <canvas id="hrope" aria-hidden="true"></canvas>
-    <div class="ground"><div class="hero stack tight"><p class="shout" lang="${me.lang}" id="w2">${b}</p><p class="tag">${t('tag')}</p><p class="free-l">${t('free')}</p><div class="phone" id="phone" hidden></div></div>
+    <div class="ground"><div class="hero stack tight"><p class="shout" lang="${me.lang}" id="w2">${b}</p>${ui() === 'en' ? `<p class="small sense">${SENSE[me.lang]}</p>` : ''}<p class="tag">${t('tag')}</p><p class="free-l">${t('free')}</p><div class="phone" id="phone" hidden></div></div>
       <div class="do stack">${error ? `<p class="err" role="alert">${esc(error)}</p>${error === t('mic_no') && canFeel() ? `<button class="btn wide" id="hushgo">${t('no_mic')}</button><p class="small">${t('no_mic_s')}</p>` : ''}` : ''}
         <fieldset><legend class="sr">${t('move_l')}</legend><div class="moves">${MOVES.filter((m) => m !== 'split' || strong()).map((m) => `<label><input type="radio" name="move" value="${m}" ${m === me.move ? 'checked' : ''}><span class="fig" data-fig="${m}"></span>${t(m)}</label>`).join('')}</div></fieldset>
         <div class="stack tight">${standing(me.plan) ? `<p id="plan"><b>${t(`plan_${standing(me.plan)}`, { day: day(`${me.plan.day}T12:00`), cue: t(`moment.${me.plan.cue}`) })}</b></p>` : ''}${open.stay ? '' : '<button class="btn go" data-go="start" id="start"></button>'}<p class="${open.stay ? 'lead' : 'small'}" id="whyopen"></p>${open.why === 'hurt-today' ? `<button class="btn wide" id="nohurt">${t('no_hurt')}</button>` : me.sessions.length && daysSince(me.sessions.at(-1).day) < 4 && !['pain', 'again'].includes(open.why) ? `<label class="check"><input type="checkbox" id="sore" ${me.sore === dayOf() ? 'checked' : ''}><span>${t('ache')}</span></label>` : ''}${okRecently() && !open.stay ? `<p class="small">${t('today')}</p>` : ''}</div>

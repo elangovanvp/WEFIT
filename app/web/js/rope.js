@@ -180,8 +180,8 @@ export class Rope {
   tags() {
     const { g, W, D } = this, x = W - clamp(W * 0.05, 16, 64), y = this.yAt(x), G = D * 0.78 * this.gap.x + D * 0.36, size = clamp(D * 0.62, 16, 24);
     g.font = `700 ${size}px Anek, system-ui, sans-serif`; g.textAlign = 'right';
-    g.textBaseline = 'alphabetic'; g.fillStyle = this.ink(this.top); g.fillText(this.names[0], x, y - G - size * 0.28);
-    g.textBaseline = 'top'; g.fillStyle = this.ink(this.low); g.fillText(this.names[1], x, y + G + size * 0.18);
+    g.textBaseline = 'alphabetic'; g.fillStyle = this.ink(this.top); g.fillText(this.names[0], x, y - G - size * 0.28 - (this.calm ? this.voice * D * 0.62 : 0));
+    g.textBaseline = 'top'; g.fillStyle = this.ink(this.low); g.fillText(this.names[1], x, y + G + size * 0.18 + Math.max(0, -this.lift) * D * 1.5);
   }
   ink([r, g, b]) { return r * 0.3 + g * 0.59 + b * 0.11 > 140 ? INK.ink : INK.body; }
   /** Two strands along the rope. `open` is 0 where they are twisted and 1 where they hang apart. */

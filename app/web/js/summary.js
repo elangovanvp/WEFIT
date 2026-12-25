@@ -6,7 +6,7 @@ import { INK } from './rope.js';
 import { drawLabel } from './label.js';
 import { reasons } from './stage.js';
 import { reportCard } from './charts.js';
-import { opening, seeDoctor } from './why.js';
+import { openingOn, seeDoctor } from './why.js';
 import { bestCue, planPanel, settle } from './plan.js';
 import { keep, me } from './app.js';
 
@@ -33,10 +33,9 @@ export function summary(s, { demo, pack, twin, past, active, id }) {
     ${s.reps && !pain ? `<section class="stack"><canvas class="label-art" id="art" role="img"></canvas><p class="small" id="by" role="status">${t('writing')}</p>
       <div class="row"><button class="btn fill" id="share">${t('share')}</button><button class="btn" id="save">${t('save_img')}</button></div></section>` : ''}
     <section class="stack tight"><h2>${count(s)}</h2><p>${s.reps ? t(s.quiet ? 'by_body' : s.voiceOnly || !s.twoWitnesses ? 'by_voice' : 'by_both') : ''} ${missed.map(([why, k]) => t('missed', { n: k, why: t(`missed_w.${why}`) })).join(' ')}${s.writtenBySaaras ? ` ${t('saaras_n', { a: s.heardBySaaras, b: s.writtenBySaaras, w: `<span lang="${pack.lang}">${pack.answer.text}</span>` })}` : ''}</p>${s.ownMade ? `<p>${t('own_n', { w: `<span lang="${pack.lang}">${esc(s.topic)}</span>`, n: s.ownMade, k: s.ownSaid ?? 0 })}</p>` : ''}${!demo && !pain && n < 3 && s.reps ? `<p>${t('sore')}</p>` : ''}</section>
-    ${demo ? '<section class="stack" id="saywhat"></section>' : ''}
+    ${demo && !pain ? `<section class="stack tight"><button class="btn go" data-go="start">${t('try_real')}</button><p class="small">${t('demo_done')}</p></section><section class="stack" id="saywhat"></section>` : ''}
     ${pain || !(rec || demo) ? '' : '<section class="stack tight" id="plan"></section>'}
-    <section class="stack">${demo ? `<p>${t('demo_done')}</p><button class="btn go" data-go="start">${t('try_real')}</button><button class="btn wide" data-go="home">${t('home')}</button>`
-      : `<button class="btn go" data-go="home">${t('home')}</button>`}</section>
+    <section class="stack"><button class="btn ${demo ? 'wide' : 'go'}" data-go="home">${t('home')}</button></section>
     ${s.ledger.length > 1 ? `<section class="stack"><h2>${t('log_h')}</h2><ol class="log">${s.ledger.filter((e) => e.kind !== 'pace' || e.why === 'asked').map((e) => entry(e, s)).join('')}</ol></section>` : ''}
     ${twin.guesses.length ? `<section class="stack tight">${demo ? `<p><b>${t('demo_day')}</b></p>` : ''}${reportCard(twin.guesses)}</section>` : ''}
     ${demo ? '<section class="stack tight" id="three" hidden></section>' : ''}
@@ -45,10 +44,10 @@ export function summary(s, { demo, pack, twin, past, active, id }) {
     const el = $('#three'), rows = Object.entries(BODIES).map(([k, cost]) => [t(`body.${k}`), future(cost)]).sort((a, b) => b[1].at(-1) - a[1].at(-1));
     if (el) { el.innerHTML = `<h3>${t('three_h')}</h3>${threeLines(rows)}<p class="small">${t('three_p')}</p>`; el.hidden = false; }
   }).catch(() => {});
-  if (demo) import('./say.js').then(({ sayPanel }) => { const el = $('#saywhat'); if (el) sayPanel(el, pack); }).catch(() => {});
+  if ($('#saywhat')) import('./say.js').then(({ sayPanel }) => { const el = $('#saywhat'); if (el) sayPanel(el, pack); }).catch(() => {});
   if ($('#plan')) planPanel($('#plan'), {
     days: [1, 2, 3], first: FULL[active], cue: demo ? 'tea' : bestCue(me.kept, last), kept: demo ? {} : me.kept, minutes: Math.max(3, Math.ceil((s.seconds ?? 300) / 60)),
-    size: (d) => { const o = opening({ move: s.move, past: demo ? [...past, record(s, { id, n, lang: pack.lang })] : me.sessions, active, gentle: !demo && me.gentle, twin, now: new Date(`${d}T12:00`).getTime() }); return { why: o.why, sets: o.sets, n: o.reps, what: t(`start_l.${s.move}`) }; },
+    size: (d) => { const { open: o } = openingOn({ move: s.move, past: demo ? [...past, record(s, { id, n, lang: pack.lang })] : me.sessions, active, gentle: !demo && me.gentle, twin: twin.toJSON(), now: new Date(`${d}T12:00`).getTime() }); return { why: o.why, sets: o.sets, n: o.reps, what: t(`start_l.${s.move}`) }; },
     save: (p) => { if (!demo) { me.plan = p; keep(); } },
   });
   if ($('#art')) verse(s, { pack, n, rec });
@@ -71,7 +70,7 @@ function entry(e, s) {
 
 async function verse(s, { pack, n, rec }) {
   const art = $('#art'), b = s.breaths.at(-1);
-  const facts = [day(Date.now(), { day: 'numeric', month: 'short' }), s.twoWitnesses || s.quiet ? t(s.move) : t('by_voice').replace(/[.।]$/, ''), ...(b ? [`${secs(b.ms)}`] : [])];
+  const facts = [day(Date.now(), { day: 'numeric', month: 'short' }), s.twoWitnesses || s.quiet ? t(s.move) : t('by_voice').replace(/[.।]$/, ''), ...(b ? [`${secs(b.ms)} ${t('r_now')}`] : [])];
   const draw = (v) => drawLabel(art, { chant: pack.answer.text + (/[!]$/.test(pack.answer.text) ? '' : '!'), marks: s.marks, reps: s.reps, verse: v, facts, single: !s.twoWitnesses });
   art.setAttribute('aria-label', `${count(s)}. ${t('lab.knots')}. ${t('lab.rays')}.`);
   await draw(null);
