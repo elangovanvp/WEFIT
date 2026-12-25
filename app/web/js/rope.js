@@ -174,7 +174,16 @@ export class Rope {
     const gone = (x, s) => missed.some((m) => Math.abs(x - m.x) < p * 0.27 && (m.why === 'nothing' || m.why === (s ? 'no-move' : 'no-voice') || (this.single && m.why !== 'apart')));
     this.strands(from, to, open, gone);
     this.marks.forEach((m, i) => { if (m.ok) this.knot(this.xOf(i + 0.5), m.pop.x); });
+    if (this.names && !this.single && this.marks.length < 3) this.tags();
   }
+  /** In the first moments each loose strand carries its name: the voice above, the body below. */
+  tags() {
+    const { g, W, D } = this, x = W - clamp(W * 0.05, 16, 64), y = this.yAt(x), G = D * 0.78 * this.gap.x + D * 0.36, size = clamp(D * 0.62, 16, 24);
+    g.font = `700 ${size}px Anek, system-ui, sans-serif`; g.textAlign = 'right';
+    g.textBaseline = 'alphabetic'; g.fillStyle = this.ink(this.top); g.fillText(this.names[0], x, y - G - size * 0.28);
+    g.textBaseline = 'top'; g.fillStyle = this.ink(this.low); g.fillText(this.names[1], x, y + G + size * 0.18);
+  }
+  ink([r, g, b]) { return r * 0.3 + g * 0.59 + b * 0.11 > 140 ? INK.ink : INK.body; }
   /** Two strands along the rope. `open` is 0 where they are twisted and 1 where they hang apart. */
   strands(from, to, open, gone = () => false) {
     const { g, D } = this, lam = D * 2.15, A = D * 0.25, wide = D * 0.56, G = D * 0.78 * this.gap.x, dx = lam / 14, back = [], front = [], ghost = [];

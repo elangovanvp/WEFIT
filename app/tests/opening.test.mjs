@@ -77,3 +77,41 @@ test('a second workout on the same day adds nothing', () => {
   assert.equal(o.why, 'again');
   assert.ok(o.reps <= 9 && o.sets === 2 && o.max === o.reps);
 });
+
+test('after pain there is no workout until tomorrow, and nothing grows on the next one', () => {
+  const past = [w(4, 3, 8, 10), w(2, 3, 9, 11), w(0, 1, 9, 9, { ended: 'pain', tries: 4 })], today = open(past);
+  assert.deepEqual([today.stay, today.why], [true, 'hurt-today']);
+  assert.equal(open([], { hurt: true }).stay, true, 'also when it hurt before the first rep');
+  const tomorrow = opening({ move: 'squat', past, now: NOW + DAY });
+  assert.ok(!tomorrow.stay && tomorrow.why === 'pain' && tomorrow.sets === 2 && tomorrow.max === tomorrow.reps, JSON.stringify(tomorrow));
+});
+test('legs need days: in one week a workout grows by about half at most, however easy the breath', () => {
+  for (const every of [1, 2]) for (const active of ['low', 'some', 'high']) {
+    const past = [];
+    for (let i = 0; i < 24; i += every) {
+      const now = NOW - (60 - i) * DAY, o = opening({ move: 'chair', past, active, now }), d = new Date(now).toISOString().slice(0, 10);
+      const before = past.filter((s) => (now - new Date(s.day).getTime()) / DAY > 6.5), week = before.length ? Math.max(...before.map((s) => s.tries)) : past[0]?.tries;
+      if (week) assert.ok(size(o) <= Math.max(week * 1.5, week + 6), `${active} day ${i}: ${week} to ${size(o)}`);
+      past.push({ day: d, move: 'chair', slow: o.slow, sets: o.sets, start: o.reps, next: Math.min(o.reps + 2, o.max), tries: size(o), reps: size(o), ended: 'done' });
+    }
+    assert.ok(past.at(-1).tries > past[0].tries, 'and it does grow');
+  }
+});
+test('sore legs make a short day in which no set grows', () => {
+  const o = open([w(4, 3, 8, 10), w(2, 3, 10, 12)], { sore: true });
+  assert.deepEqual([o.why, o.sets, o.reps, o.max], ['sore', 2, 7, 7]);
+});
+test('after a year away it starts small and does not jump back', () => {
+  const past = [w(400, 3, 12, 14, { slow: 2 }), w(398, 3, 13, 15, { slow: 2 }), w(396, 3, 14, 15, { slow: 2 })], first = open(past);
+  assert.ok(first.why === 'away' && first.sets === 2 && first.reps <= 7 && !first.slow && first.max === first.reps, JSON.stringify(first));
+  past.push({ ...w(0, first.sets, first.reps, first.reps), slow: first.slow });
+  const second = opening({ move: 'squat', past, now: NOW + 2 * DAY });
+  assert.ok(size(second) <= size(first) + 6 && !second.slow, `${size(first)} then ${size(second)}`);
+});
+test('"more" and "less" always move the number, and safety still has the last word', () => {
+  assert.equal(decide({ reps: 8, share: 0.5, feel: 'more' }).to, 9);
+  assert.deepEqual([decide({ reps: 8, share: 0.7, feel: 'more' }).to, decide({ reps: 8, share: 0.7, feel: 'more' }).by], [10, 'step']);
+  assert.equal(decide({ reps: 8, share: 0.5, plan: 6, feel: 'more' }).to, 7, 'one more than the plan for a hard day, not two');
+  assert.equal(decide({ reps: 8, share: 0.7, feel: 'less' }).to, 6);
+  assert.equal(decide({ reps: 8, share: 0.3, feel: 'less' }).to, 5);
+});

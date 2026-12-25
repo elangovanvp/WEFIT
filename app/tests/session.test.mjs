@@ -431,3 +431,12 @@ test('the button "something hurts" ends it as pain, also without a microphone', 
   const s = await runIn(io, { quiet: true });
   assert.equal(s.ended, 'pain');
 });
+test('"too much" during a set makes this set and the next ones smaller', async () => {
+  const run = (words) => { let sets = 0; const io = phone((o) => (words && o.kind === 'rep' && o.n > 5 && (sets++ % 7) === 1 ? { text: words } : {})); return go(io).then((s) => ({ s, io })); };
+  const calm = (await run(null)).s;
+  for (const w of ['बहुत ज़्यादा है', 'ரொம்ப கஷ்டமா இருக்கு', 'मैं थक गया हूँ']) {
+    const { s } = await run(w);
+    assert.ok(s.tries < calm.tries && s.next < calm.next, `${w}: ${s.tries} and ${s.next}, without it ${calm.tries} and ${calm.next}`);
+    assert.equal(s.feel, 'less');
+  }
+});

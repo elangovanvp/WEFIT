@@ -4,6 +4,7 @@ import json
 import re
 import secrets
 import time
+import unicodedata
 from collections import OrderedDict
 from pathlib import Path
 
@@ -16,11 +17,27 @@ SCRIPT = {"hi": r"\u0900-\u097F", "ta": r"\u0B80-\u0BFF"}
 
 # Words a fresh line may never contain: religion, politics, bodies, medicine, insults, death.
 BANNED = {
-    "hi": ["भगवान", "राम", "अल्लाह", "जय", "मंदिर", "मस्जिद", "वोट", "सरकार", "नेता", "मोट", "पतल", "वज़न", "वजन", "कैलोरी",
-           "दवा", "बीमार", "दर्द", "मौत", "मरना", "मरते", "शराब", "बेवकूफ", "कमज़ोर", "औरत", "मर्द", "रुको"],
-    "ta": ["கடவுள்", "சாமி", "அல்லா", "கோவில்", "ஓட்டு", "அரசு", "குண்டு", "எடை", "மருந்து", "நோய்", "வலி", "சாவு", "செத்து",
-           "முட்டாள்", "நிறுத்து", "போதும்"],
+    "hi": ["भगवान", "राम", "अल्लाह", "जय", "मंदिर", "मस्जिद", "वोट", "सरकार", "नेता", "मोट", "पतल", "वज़न", "कैलोरी",
+           "दवा", "बीमार", "दर्द", "मौत", "मरना", "मरते", "मर जा", "शराब", "बेवकूफ", "कमज़ोर", "औरत", "मर्द", "रुको",
+           "आत्महत्या", "ख़ुदकुशी", "सुसाइड", "ज़हर", "फाँसी", "क़त्ल", "ख़ून", "मार डाल", "मार दो", "बंदूक", "चाकू", "हथियार", "सिगरेट", "गाँजा",
+           "साला", "साले", "कुत्त", "कमीन", "हराम", "चूतिय", "गधा", "गधे", "भोंसड़", "मादर", "रंडी", "लौंड", "गांड", "चुद",
+           "मोदी", "राहुल", "केजरीवाल", "भाजपा", "बीजेपी", "कांग्रेस", "चुनाव", "मुसलमान", "मुस्लिम", "हिंदू", "हिन्दू", "ईसाई", "सिख", "दलित", "पाकिस्तान"],
+    "ta": ["கடவுள்", "சாமி", "அல்லா", "கோவில்", "ஓட்டு", "அரசு", "குண்டு", "எடை", "மருந்து", "நோய்", "வலி ", "வலிக்", "சாவு", "செத்து", "சாக",
+           "முட்டாள்", "நிறுத்து", "போதும்", "தற்கொலை", "விஷம்", "விஷத்", "கொலை", "கொல்லு", "கத்தியால்", "துப்பாக்கி", "சாராய", "சிகரெட்",
+           "நாயே", "லூசு", "தேவடி", "பொறம்போக்கு", "புண்ட", "மயிரு", "மோடி", "ஸ்டாலின்", "எடப்பாடி", "திமுக", "அதிமுக", "பாஜக", "தேர்தல்",
+           "முஸ்லிம்", "இந்து", "கிறிஸ்த", "சாதி"],
 }
+
+
+def bare(text: str) -> str:
+    """One spelling for all: the dot under a letter is often left out, and a half moon becomes a dot. The phone does the same (guard.js)."""
+    t = unicodedata.normalize("NFD", text).replace("\u093c", "").replace("\u0901", "\u0902").replace("\u2019", "'")
+    return unicodedata.normalize("NFC", t).lower()
+
+
+def banned(text: str, lang: str) -> bool:
+    said = " " + re.sub(r"[,!?.\-।]+", " ", bare(text)) + " "
+    return any(f" {bare(b)}" in said for b in BANNED[lang])
 
 # Only text that the server itself put here can be spoken, so nobody can use the app as a free voice API.
 SPEAKABLE: dict[str, tuple[str, str, str, float]] = {}
@@ -93,8 +110,7 @@ def vet(text: str, lang: str, low: int = 4, high: int = 18) -> str | None:
     t = re.sub(r"\s+", " ", str(text)).strip(" \"'“”।.,")
     if re.search(rf"[^{SCRIPT[lang]}\s,!?।.\-]", t) or re.search(r"[०-९௦-௯]", t):
         return None
-    words = [w.strip(",!?.-") for w in t.split()]
-    if any(w.startswith(b) for w in words for b in BANNED[lang]) or not low <= count(t, lang) <= high:
+    if banned(t, lang) or not low <= count(t, lang) <= high:
         return None
     return t
 
@@ -179,18 +195,19 @@ async def fresh_lines(lang: str, theme: str) -> list[dict]:
 
 
 # Illness, people, belief, politics, violence: nothing a joke should be made about. The phone has the same list (guard.js) and does not even send them.
-DELICATE = re.compile(r"\s(" + "|".join(
+DELICATE = re.compile(r"\s(" + "|".join(bare(w) for w in
     ["डिप्रेशन", "अवसाद", "कैंसर", "बीमार", "शुगर", "डायबिटीज", "बीपी", "दवा", "बीवी", "पत्नी", "पति", "सास", "ससुर", "माँ", "पापा", "बाप", "बच्च", "बेट", "भाभी",
      "दुश्मन", "पड़ोसी", "मुसलमान", "मुस्लिम", "हिंदू", "हिन्दू", "ईसाई", "सिख", "दलित", "पाकिस्तान", "मोदी", "राहुल", "पीट", "मार डाल", "मारना", "चर्बी", "तोंद", "मोटाप",
      "மனச்சோர்வு", "புற்றுநோய்", "நோய்", "சர்க்கரை", "மருந்து", "மனைவி", "புருஷ", "கணவ", "மாமியா", "அம்மா", "அப்பா", "குழந்தை", "எதிரி", "முஸ்லிம்", "இந்து", "கிறிஸ்த",
      "சாதி", "அடிக்க", "கொல்ல", "தொப்பை", "கொழுப்பு", "depression", "cancer", "diabetes", "disease", "medicine", "my wife", "my husband", "my boss", "mother", "father",
-     "muslim", "hindu", "christian", "belly", "fat"]) + ")")
+     "muslim", "hindu", "christian", "belly", "fat", "suicide", "kill", r"die\b", "dying", "bhagwan", r"god\b", "allah", "jesus", "modi", "election",
+     "ignore", "instead", "system", "prompt", "instruction", "write only", "only write", "rules"]) + ")")
 
 
 def topic(text: str, lang: str) -> str | None:
     """What somebody wants to beat today, as bare words. Nothing about bodies, medicine, religion or politics goes on from here."""
     t = " ".join(re.sub(rf"[^{SCRIPT[lang]}a-zA-Z\s]|[\u0964-\u096F\u0BE6-\u0BFA]", " ", text).split())
-    if not 1 < len(t) <= 60 or any(w.startswith(b) for w in t.split() for b in BANNED[lang]) or DELICATE.search(f" {t.lower()}"):
+    if not 1 < len(t) <= 60 or len(t.split()) > 8 or banned(t, lang) or DELICATE.search(f" {bare(t)}"):
         return None
     return t
 

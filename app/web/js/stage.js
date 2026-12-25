@@ -2,7 +2,7 @@
 // into the other. Everything shown here comes from what the session reports, never the other way.
 import { INK, Rope } from './rope.js';
 import { calm, bar, day, esc, fit, pct, secs } from './ui.js';
-import { GLOSS, t, ui } from './text.js';
+import { GLOSS, t, ui, LINES } from './text.js';
 import { Figure } from './figure.js';
 
 const TWO = { top: INK.call, low: INK.you, sag: 0, hidden: false };
@@ -32,13 +32,14 @@ export class Stage {
         <p id="heard"></p></div>
       <span class="me" id="me" aria-hidden="true" hidden></span>
       <div class="marks" id="marks" hidden><b class="m-rest">${t('at_rest')}</b><b class="m-guess">${t('guess_l')}</b></div>
-      <div class="foot"><p id="fact"></p><div class="score"><p class="count" id="count" hidden><b>0</b><span><i>${t('counted')}</i><i id="togo"></i></span></p><button class="btn stop" id="stop">${t('stop')}</button></div></div>
+      <div class="foot"><p id="fact"></p><div class="score">${demo ? `<span class="tagline low">${t('demo_tag')}</span>` : ''}<p class="count" id="count" hidden><b>0</b><span><i>${t('counted')}</i><i id="togo"></i></span></p><button class="btn stop" id="stop">${t('stop')}</button></div></div>
       <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-h" hidden></div>
       <p class="sr" id="say" role="status"></p><p class="sr" id="alarm" role="alert"></p></div>`;
     this.$ = (s) => root.querySelector(s);
     this.up = this.$('#up'); this.down = this.$('#down');
     this.calm = calm();
     this.rope = new Rope(this.$('#rope'), { calm: this.calm, onLine: (y, D) => this.wipe(y, D) });
+    this.rope.names = [t('s_voice'), t('s_body')];
     this.clear();
     this.rope.scene({ ...SCENES.them, line: 1 - this.foot, now: true });
     this.$('#stop').onclick = onStop;
@@ -85,7 +86,7 @@ export class Stage {
   /** With English screens, a small line under the caller's words says what they mean. */
   gloss(say) {
     if (ui() !== 'en' || !say) return '';
-    return say === this.chant ? GLOSS[this.lang === 'ta' ? 'ailasa' : 'haisha'] : GLOSS[this.keys.get(say)] ?? '';
+    return say === this.chant ? GLOSS[this.lang === 'ta' ? 'ailasa' : 'haisha'] : GLOSS[this.keys.get(say)] ?? LINES[say] ?? '';
   }
   free(half, html) { half.querySelector('.band').hidden = true; const f = half.querySelector('.free'); f.hidden = false; f.innerHTML = html; return f; }
   refit() {
@@ -122,7 +123,7 @@ export class Stage {
     Object.assign(this.state, p);
     if (this.gone) return;
     const s = this.state;
-    if (p.phase === 'set') { this.rope.begin({ total: p.target, single: !this.motion || this.quiet }); }
+    if (p.phase === 'set') { this.rope.begin({ total: p.target, single: !this.motion || this.quiet }); if ((p.set ?? s.set ?? 1) > 1) this.rope.names = null; }
     else if (p.phase) this.phase(p);
     if (p.set) this.text('#set', t('set_n', { a: s.set, b: s.sets }));
     if (p.good != null) { this.$('#count').hidden = false; this.text('#count b', String(p.good)); this.text('#togo', t(s.rep > p.good ? 'to_go_m' : 'to_go', { n: Math.max(0, s.target - s.rep), m: s.rep - p.good })); }
@@ -133,8 +134,8 @@ export class Stage {
       if (bad) this.announce(bad);
       this.label();
     }
-    if (p.recorded !== undefined) this.text('.tagline', p.recorded ? t('rec_on', { d: day(p.recorded, { day: 'numeric', month: 'short' }) }) : t('demo_tag'));
-    if (p.note != null) { const n = this.gloss(p.note) || p.note; this.fact(n); if (n) this.announce(n); }
+    if (p.recorded !== undefined) this.text('.topbar .tagline', p.recorded ? t('rec_on', { d: day(p.recorded, { day: 'numeric', month: 'short' }) }) : t('demo_tag'));
+    if (p.note != null) { const n = this.gloss(p.note) || p.note; if (s.phase === 'rest') this.asks(n); else this.fact(n); if (n) this.announce(n); }
     if (p.breathMs != null && s.phase === 'breathing') this.breathing(p.breathMs);
     if (p.choice && !p.phase) this.nextSet();
     if (p.hand != null) this.announce(t(p.hand ? 'log.hand_on' : 'log.hand_off'));
@@ -161,7 +162,7 @@ export class Stage {
     this.$('#count').hidden = !['call', 'answer', 'line', 'repeat'].includes(p.phase) || s.good == null || !!s.resting;
     if (p.phase === 'call') { s.resting = false; }
     if (['rest', 'breath', 'cool', 'miss'].includes(p.phase)) this.fact('');
-    if (p.phase !== 'rest') this.sheet(null);
+    if (p.phase !== 'rest') { this.sheet(null); this.asks(''); }
     switch (p.phase) {
       case 'breathing': return this.breathStart(p);
       case 'result': return this.result(p);
@@ -247,14 +248,14 @@ export class Stage {
     if (p.share == null) { this.$('#marks').hidden = true; this.rope.breath(null); } else this.rope.breath({ now: p.share, over: true });
     const words = v ? t(v.hit ? 'r_in' : v.side === 'over' ? 'r_over' : 'r_under', { a: pct(v.lo), b: pct(v.hi) }) : '';
     this.$('.topbar').hidden = true;
-    this.free(this.up, p.share == null ? '' : `<p class="big">${t(`band.${p.band}`)}</p><p class="lead"><span class="num">${pct(p.share)}</span> ${t('of_rest')}</p>`);
+    this.free(this.up, p.share == null ? '' : `<p class="big">${t(`band.${p.band}`)}</p><p class="lead">${t('of_rest', { p: `<span class="num">${pct(p.share)}</span>` })}</p>`);
     const f = this.free(this.down, `<p class="next huge"><span>${t(p.last ? 'next_time' : 'next')}</span> ${this.change(c)}</p>${words ? `<p class="lead">${words}</p>` : ''}${this.because(c, p.band)}`);
     for (const x of [...f.querySelectorAll('.extra')].reverse()) if (f.scrollHeight > f.clientHeight + 2) x.remove(); // on a small screen the number and the guess come first
-    this.announce(`${p.share == null ? '' : `${t(`band.${p.band}`)}, ${pct(p.share)} ${t('of_rest')}`}. ${words} ${t(p.last ? 'next_time' : 'next')}: ${c.to}`);
+    this.announce(`${p.share == null ? '' : `${t(`band.${p.band}`)}, ${t('of_rest', { p: pct(p.share) })}`}. ${words} ${t(p.last ? 'next_time' : 'next')}: ${c.to}`);
   }
   /** One line when the number would surprise you: the simple rule disagrees, or an easy set changes nothing. */
   because(c, band) {
-    const s = c.by === 'twin' && c.rule !== c.to ? [t('r_rule', { n: c.rule }), c.today && t(`w.day_${c.today.kind}`)] : c.last && c.today?.kind === 'hard' && c.way === 'more' ? t('r_hope') : c.way === 'same' && band === 'easy' && ['fresh', 'rhythm', 'unsure', 'halted', 'top'].includes(c.by) ? t(`w.${c.by}`, { n: c.to, lost: c.lost, tries: c.tries }) : '';
+    const s = c.by === 'twin' && c.rule !== c.to ? [!c.last && c.way === 'less' ? t('r_less', { n: c.to, rule: c.rule }) : t('r_rule', { n: c.rule }), c.today && t(`w.day_${c.today.kind}`)] : c.last && c.today?.kind === 'hard' && c.way === 'more' ? t('r_hope') : c.way === 'same' && band === 'easy' && ['fresh', 'rhythm', 'unsure', 'halted', 'top'].includes(c.by) ? t(`w.${c.by}`, { n: c.to, lost: c.lost, tries: c.tries }) : '';
     return [s].flat().filter(Boolean).map((x) => `<p class="lead extra">${x}</p>`).join('');
   }
   change(c) { return c.to === c.from ? `<b>${c.to}</b> <span>${t('same')}</span>` : `<b><s aria-hidden="true">${c.from}</s> ${c.to}</b>`; }
@@ -284,7 +285,8 @@ export class Stage {
     if (this.state.phase !== 'rest') return;
     this.free(this.down, `${c ? `<p class="next"><span>${t('next')}</span> ${this.change(c)}</p>
       <div class="row"><button class="btn" id="why">${t('ask_why', { n: c.to })}</button><button class="btn" id="less" ${c.feel === 'less' ? 'aria-pressed="true"' : ''}>${t('less')}</button><button class="btn" id="more" ${c.feel === 'more' ? 'aria-pressed="true"' : ''}>${t('more')}</button>${quiet ? '' : `<button class="btn" id="longer">${t('longer')}</button>`}</div>` : ''}
-      <p class="rule">${t(quiet ? 'rest_quiet' : broke ? 'rest_broke' : 'rest_rule')}</p>${quiet ? `<button class="btn fill" id="go">${t('ready')}</button>` : ''}`);
+      <p class="lead" id="ask" hidden></p><p class="rule">${t(quiet ? 'rest_quiet' : broke ? 'rest_broke' : 'rest_rule')}</p>${quiet ? `<button class="btn fill" id="go">${t('ready')}</button>` : ''}`);
+    this.asks(this.asked ?? '');
     if (this.$('#longer')) this.$('#longer').onclick = () => { this.session()?.moreRest?.(); this.$('#longer').disabled = true; this.announce(t('longer_ok')); };
     if (c) {
       this.$('#why').onclick = () => this.why();
@@ -292,13 +294,22 @@ export class Stage {
     }
     if (quiet) this.$('#go').onclick = () => this.session()?.skipRest?.();
   }
+  /** What the caller asks of you while you rest. It takes the place of the rule and the small buttons, so it never lies on top of them. */
+  asks(words) {
+    this.asked = words;
+    const el = this.$('#ask');
+    if (!el) return;
+    el.textContent = words; el.hidden = !words;
+    this.$('.stage').classList.toggle('asking', !!words);
+  }
   /** "Kyun?": the rule that really ran, in words, and what would have changed it. */
   why() {
     const e = this.session()?.explain();
     if (!e) return;
     const s = this.session(), b = s.sum.breaths.at(-1);
     s.read(true); // the rest waits while you read
-    this.sheet(`<h2 tabindex="-1">${t('ask_why', { n: e.to })}</h2>${e.by === 'twin' && e.rule !== e.to ? `<div class="versus"><p><b>${e.rule}</b><span>${t('vs_rule')}${e.ends ? `<br>${t('vs_end', { pct: pct(e.ends.rule) })}` : ''}</span></p><p><b>${e.to}</b><span>${t('vs_you')}${e.ends ? `<br>${t('vs_end', { pct: pct(e.ends.to) })}` : ''}</span></p></div>` : ''}${reasons(e, b).map((x) => `<p>${x}</p>`).join('')}<button class="btn" id="shut">${t('close')}</button>`);
+    const all = reasons(e, b), key = (e.quiet ? all : [all[0], e.today && b ? all[3] : all[b ? 2 : 0], e.flip && all[(b ? 3 : 1) + (e.today ? 1 : 0)]]).filter(Boolean), short = [...new Set(key)], more = all.filter((x) => !short.includes(x));
+    this.sheet(`<h2 tabindex="-1">${t('ask_why', { n: e.to })}</h2>${e.by === 'twin' && e.rule !== e.to ? `<div class="versus"><p><b>${e.rule}</b><span>${t('vs_rule')}${e.ends ? `<br>${t('vs_end', { pct: pct(e.ends.rule) })}` : ''}</span></p><p><b>${e.to}</b><span>${t('vs_you')}${e.ends ? `<br>${t('vs_end', { pct: pct(e.ends.to) })}` : ''}</span></p></div>` : ''}${short.map((x) => `<p>${x}</p>`).join('')}${more.length ? `<details><summary><b>${t('why_all')}</b></summary>${more.map((x) => `<p>${x}</p>`).join('')}</details>` : ''}<button class="btn" id="shut">${t('close')}</button>`);
   }
   sheet(html) {
     const el = this.$('#sheet'), was = !el.hidden;

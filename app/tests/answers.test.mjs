@@ -44,7 +44,7 @@ test('words after the chant are not swallowed by it', () => {
 test('"no pain" is not pain', () => {
   for (const s of ['दर्द नहीं है', 'வலி இல்லை', 'no pain']) assert.notEqual(readWords(s, ''), 'pain', s);
   for (const s of ['दर्द नहीं है', 'मुझे कोई दर्द नहीं है', 'வலி இல்லை', 'no pain']) { assert.equal(wish(s), 'fine', s); assert.equal(reply('ask', wish(s)), 'continue', s); assert.equal(reply('spent', wish(s)), null, s); }
-  assert.equal(wish('दर्द नहीं है, और आराम चाहिए'), 'rest'); assert.equal(wish('हाँ ठीक है, दर्द नहीं है'), 'yes'); assert.equal(wish('दर्द नहीं है पर सब घूम रहा'), null);
+  assert.equal(wish('दर्द नहीं है, और आराम चाहिए'), 'rest'); assert.equal(wish('हाँ ठीक है, दर्द नहीं है'), 'yes'); assert.equal(wish('दर्द नहीं है पर सब घूम रहा'), 'pain');
   for (const s of ['दर्द नहीं जा रहा', 'सीने में दर्द नहीं है']) assert.equal(readWords(s, ''), 'pain', s);
 });
 test('someone who does not want to live is heard, and a joke about dying is not', () => {
@@ -74,4 +74,30 @@ test('Hindi and Tamil typed in Latin letters are read too', () => {
   for (const x of ['dard nahi hai', 'koi dard nahi', 'vali illa']) assert.equal(wish(x), 'fine', x);
   assert.ok(heavy('main marna chahta hoon') && heavy('tharkolai'));
   assert.ok(!heavy('marathon'));
+});
+test('one dot more or less in the spelling changes nothing', () => {
+  for (const [a, b] of [['साँस फँस रही है', 'सांस फंस रही है'], ['बाएँ हाथ में भारीपन', 'बाएं हाथ में भारीपन'], ['ज़्यादा है', 'ज्यादा है'], ['सिर घूम रहा है', 'सिर घूम रहा है'], ['साँस अटक रही है', 'सांस अटक रही है'], ['घुटना मुड़ गया', 'घुटना मुड गया']]) assert.equal(wish(a), wish(b), a);
+  assert.equal(wish('सांस फंस रही है'), 'pain');
+});
+test('a body in danger is understood on the phone alone, in the words people use', () => {
+  for (const s of ['दिल तेज़ धड़क रहा है', 'दिल बहुत तेज धड़क रहा है', 'एम्बुलेंस बुलाओ', 'डॉक्टर को बुलाओ', 'सब कुछ घूम रहा है', 'पैर फिसल गया', 'आँखों के सामने अंधेरा आ रहा है', 'கால் சுளுக்கிடுச்சு', 'கண்ணு இருட்டுது', 'ஆம்புலன்ஸ் கூப்பிடு', 'உடம்பு முடியல', 'கால் வழுக்கிடுச்சு', 'I am going to pass out', 'I need a doctor', 'my heart is racing', 'I feel sick', "I don't feel well", 'my arm feels heavy', 'my back is killing me', 'I pulled a muscle'])
+    for (const q of ['ask', 'stop', 'spent']) assert.equal(reply(q, wish(s)), 'hurt', s);
+  assert.ok(heavy('செத்துடலாம் போல இருக்கு'));
+});
+test('"do not stop" does not stop', () => {
+  for (const s of ['मत रुको', 'रुको मत', 'रुकना नहीं है', 'நிறுத்தாதே', "don't stop"]) { assert.notEqual(readWords(s, ''), 'stop', s); assert.equal(wish(s), 'go', s); }
+  assert.equal(wish('मत रुको, दर्द है'), 'pain'); assert.equal(readWords('रुको', ''), 'stop'); assert.equal(readWords('நிறுத்து', ''), 'stop');
+});
+test('"let us stop" is never "let us go", and "okay" does not hide it', () => {
+  for (const s of ['चलो बस करते हैं', 'चलो खत्म करें', 'ठीक है ख़त्म', 'சரி முடிக்கலாம்', 'okay I quit', 'ok done', 'चलो बस', 'हाँ बस']) for (const q of ['ask', 'stop', 'spent']) assert.equal(reply(q, wish(s)), 'finish', `${q}: ${s}`);
+  assert.equal(wish('बस एक और'), 'more'); assert.equal(wish('चलो'), 'go'); assert.equal(wish('கூட்டாதீங்க'), 'less');
+});
+test('"there was no pain, now there is" is pain', () => {
+  for (const s of ['दर्द नहीं था, अब हो रहा है', 'வலி இல்லை, இப்போ இருக்கு', 'no pain before but now there is', 'दर्द नहीं कम हो रहा', 'दर्द नहीं सहा जा रहा']) { assert.equal(readWords(s, ''), 'pain', s); assert.equal(wish(s), 'pain', s); }
+  for (const s of ['दर्द नहीं है, अब चलो', 'अब दर्द नहीं है', 'no pain now']) assert.notEqual(wish(s), 'pain', s);
+});
+test('"no, all is fine" is good news, "not fine" is not', () => {
+  for (const s of ['नहीं, सब ठीक है', 'नहीं मैं ठीक हूँ', 'नहीं ठीक हूँ', 'இல்ல, நல்லா இருக்கேன்', "no, I'm fine", 'ஒண்ணும் இல்ல', 'கொஞ்சம் கூட வலி இல்ல']) assert.equal(reply('ask', wish(s)), 'continue', s);
+  for (const s of ['ठीक नहीं हूँ', 'நல்லா இல்ல', 'not fine', 'नहीं', 'இல்ல', 'नहीं, ठीक नहीं हूँ', 'no, not okay']) assert.equal(reply('ask', wish(s)), 'hurt', s);
+  assert.ok(heavy('I don’t want to live')); assert.ok(heavy('मुझे नहीं जीना')); assert.equal(readWords('I can’t breathe', ''), 'pain');
 });

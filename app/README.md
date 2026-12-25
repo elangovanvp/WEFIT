@@ -130,6 +130,8 @@ What this says, plainly: knowing your own breath is most of the gain, and even a
 - **What one rep costs** (5% of a breath for a squat) is our guess too. We found no study that measured it, and none with a chant, in Hindi or in Tamil.
 - **A day and a moment.** Planning when and where to exercise helps a little. One [review of randomized trials in adults](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6235272/) found a small effect (0.25) when the plan was repeated. In a [trial with 192 adults](https://pubmed.ncbi.nlm.nih.gov/33405284/), about food and not exercise, tying a new habit to a daily routine worked as well as a clock time. So we offer moments, and let your own record decide.
 
+**What is not new.** There are Hindi voice coaches, apps that count reps by voice, and cycling tools that check their own forecasts. [AktivTalk](https://arxiv.org/abs/2604.20302), a research app from 2026, runs the talk test on a phone. We found no app that makes voice and movement prove each rep, bets on your breath before you show it, and runs the real rule again when you ask why. We searched the web, not every store.
+
 We read these studies as summaries, not in full.
 
 ## How it fits together

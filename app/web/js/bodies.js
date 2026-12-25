@@ -1,5 +1,5 @@
-// The end of the demo: three MADE-UP bodies do six workouts each, worked out right now with the real twin and the real rules.
-// It shows in a few seconds what a real person would notice after two weeks: the same app, another workout.
+// The end of the demo: three MADE-UP bodies do nine workouts each, worked out right now with the real twin and the real rules.
+// It shows in a few seconds what a real person would notice after three weeks: the same app, another workout.
 import { Lungs } from './sim.js';
 import { Twin } from './twin.js';
 import { decide, mostNow, opening } from './why.js';
@@ -7,7 +7,7 @@ import { decide, mostNow, opening } from './why.js';
 export const BODIES = { slow: 0.45, middle: 1, fast: 2.1 }; // how much one rep costs them, against the person in the demo
 
 /** All reps of each workout, for one body. `tires` is hidden from the rules, just as it is with a real person. */
-export function future(tires, { move = 'squat', workouts = 6 } = {}) {
+export function future(tires, { move = 'squat', workouts = 9 } = {}) {
   const twin = new Twin(), past = [];
   for (let day = 0; day < workouts; day++) {
     const now = Date.UTC(2027, 0, 1 + day * 2), lungs = new Lungs(tires);

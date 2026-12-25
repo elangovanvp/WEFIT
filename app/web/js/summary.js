@@ -1,6 +1,6 @@
 // After the workout: the label, what was decided and why, and when to come back.
 import { dayOf } from './store.js';
-import { t } from './text.js';
+import { LINES, t, ui } from './text.js';
 import { $, day, esc, link, screen, secs } from './ui.js';
 import { INK } from './rope.js';
 import { drawLabel } from './label.js';
@@ -23,6 +23,7 @@ export function summary(s, { demo, pack, twin, past, active, id }) {
   const n = past.length + 1, pain = s.ended === 'pain', heavy = s.ended === 'heavy', missed = Object.entries(s.missedWhy), last = me.plan?.cue;
   let rec = null;
   if (!demo && s.tries) { rec = record(s, { id, n, lang: pack.lang }); me.sessions.push(rec); settle(me); keep(); }
+  if (!demo && pain) { me.hurt = dayOf(); me.okOn = null; keep(); } // no more today, and the health questions come again
   if (heavy) { // no numbers, no label, no cheering
     return screen(`<div class="after"><div class="page"><h1>${t('ended.heavy')}</h1><p>${t('heavy_p')}</p><a class="btn fill" href="tel:14416">${t('call_14416')}</a><button class="btn go" data-go="home">${t('home')}</button></div></div>`, { color: INK.you });
   }
@@ -32,12 +33,13 @@ export function summary(s, { demo, pack, twin, past, active, id }) {
     ${s.reps && !pain ? `<section class="stack"><canvas class="label-art" id="art" role="img"></canvas><p class="small" id="by" role="status">${t('writing')}</p>
       <div class="row"><button class="btn fill" id="share">${t('share')}</button><button class="btn" id="save">${t('save_img')}</button></div></section>` : ''}
     <section class="stack tight"><h2>${count(s)}</h2><p>${s.reps ? t(s.quiet ? 'by_body' : s.voiceOnly || !s.twoWitnesses ? 'by_voice' : 'by_both') : ''} ${missed.map(([why, k]) => t('missed', { n: k, why: t(`missed_w.${why}`) })).join(' ')}${s.writtenBySaaras ? ` ${t('saaras_n', { a: s.heardBySaaras, b: s.writtenBySaaras, w: `<span lang="${pack.lang}">${pack.answer.text}</span>` })}` : ''}</p>${s.ownMade ? `<p>${t('own_n', { w: `<span lang="${pack.lang}">${esc(s.topic)}</span>`, n: s.ownMade, k: s.ownSaid ?? 0 })}</p>` : ''}${!demo && !pain && n < 3 && s.reps ? `<p>${t('sore')}</p>` : ''}</section>
+    ${demo ? '<section class="stack" id="saywhat"></section>' : ''}
     ${pain || !(rec || demo) ? '' : '<section class="stack tight" id="plan"></section>'}
-    ${s.ledger.length > 1 ? `<section class="stack"><h2>${t('log_h')}</h2><ol class="log">${s.ledger.filter((e) => e.kind !== 'pace' || e.why === 'asked').map((e) => entry(e, s)).join('')}</ol></section>` : ''}
-    ${twin.guesses.length ? `<section class="stack tight">${demo ? `<p><b>${t('demo_day')}</b></p>` : ''}${reportCard(twin.guesses)}</section>` : ''}
-    ${demo ? '<section class="stack tight" id="three" hidden></section><section class="stack" id="saywhat"></section>' : ''}
     <section class="stack">${demo ? `<p>${t('demo_done')}</p><button class="btn go" data-go="start">${t('try_real')}</button><button class="btn wide" data-go="home">${t('home')}</button>`
       : `<button class="btn go" data-go="home">${t('home')}</button>`}</section>
+    ${s.ledger.length > 1 ? `<section class="stack"><h2>${t('log_h')}</h2><ol class="log">${s.ledger.filter((e) => e.kind !== 'pace' || e.why === 'asked').map((e) => entry(e, s)).join('')}</ol></section>` : ''}
+    ${twin.guesses.length ? `<section class="stack tight">${demo ? `<p><b>${t('demo_day')}</b></p>` : ''}${reportCard(twin.guesses)}</section>` : ''}
+    ${demo ? '<section class="stack tight" id="three" hidden></section>' : ''}
     <p class="small">${t('note')}</p></div></div>`, { color: INK.you });
   if (demo) Promise.all([import('./bodies.js'), import('./charts.js')]).then(([{ BODIES, future }, { threeLines }]) => { // worked out now, with the rules that just ran
     const el = $('#three'), rows = Object.entries(BODIES).map(([k, cost]) => [t(`body.${k}`), future(cost)]).sort((a, b) => b[1].at(-1) - a[1].at(-1));
@@ -94,7 +96,8 @@ async function verse(s, { pack, n, rec }) {
   if (!art.isConnected) return;
   await draw(v.lines);
   art.setAttribute('aria-label', `${art.getAttribute('aria-label')} ${v.lines.join(' ')}`);
-  $('#by').textContent = `${t(v.by === 'saved' ? 'by_saved' : 'by_ai')}. ${t('lab.knots')}.`;
+  const sense = ui() === 'en' && v.lines.every((l) => LINES[l]) ? ` “${v.lines.map((l) => LINES[l]).join('. ')}.”` : '';
+  $('#by').textContent = `${t(v.by === 'saved' ? 'by_saved' : 'by_ai')}.${sense} ${t('lab.knots')}.`;
 }
 
 export function download(blob, name) {

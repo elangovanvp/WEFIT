@@ -149,7 +149,7 @@ export class Session {
     if (heavy(said)) return this.interrupt('heavy');
     const feeling = mood(said), w = wish(feeling); // "nervousness" is a fine thing to beat. "A racing heart" is not
     if (w === 'pain' || w === 'stop') return this.interrupt(w);
-    if (w === 'why' || (w === 'no' && said.trim().split(/\s+/).length < 3)) return; // "nothing" is an answer too
+    if (w === 'why' || (['no', 'fine'].includes(w) && said.trim().split(/\s+/).length < 3)) return; // "nothing" is an answer too
     if (delicate(said)) return; // an illness, a person, a belief: nothing we should joke about, so it goes on with the songbook
     if (feeling === said) { // nothing is written before Prism has looked, too
       const m = await this.do(Promise.race([this.prism(said, ''), this.io.wait(3000)]));
@@ -180,7 +180,8 @@ export class Session {
       const key = this.move === 'seated' && this.pack.say.warm_sit ? 'warm_sit' : 'warm';
       this.io.show({ phase: 'warm', say: this.pack.say[key].text });
       await this.do(this.io.say(key));
-      for (let i = 0; i < 5; i++) {
+      const steps = Math.min(12, 5 + Math.floor(Math.max(0, this.target * this.plan.sets - 20) / 5)); // the bigger the day, the longer the warm-up
+      for (let i = 0; i < steps; i++) {
         const line = this.pick(this.pack.calls);
         this.io.show({ phase: 'warm', say: line.text });
         await this.do(this.io.call(line, 'slow'));
@@ -201,12 +202,12 @@ export class Session {
     if (this.hasMotion && this.move === 'chair' && !this.demo) await this.tell('hold');
     if (this.opening?.slow) await this.tell('slow');
     if (!this.demo) await this.tell(`cue_${this.move}`); // the one thing a trainer never leaves out
-    if (!this.quiet && !this.told.deaf && this.io.canHear?.() === false) { this.told.deaf = true; await this.tell('deaf', true); }
+    if (!this.quiet && !this.told.deaf && this.io.canHear?.() === false) { this.told.deaf = true; await this.tell('deaf'); }
     this.phase = 'work';
   }
 
   async work() {
-    if (this.rep === 0) { this.good = 0; this.marks = []; this.sum.marks.push(this.marks); this.io.show({ phase: 'set', set: this.set + 1, sets: this.plan.sets, target: this.target, rep: 0, good: 0 }); }
+    if (this.rep === 0) { this.good = 0; this.planned = this.target; this.eased = false; this.marks = []; this.sum.marks.push(this.marks); this.io.show({ phase: 'set', set: this.set + 1, sets: this.plan.sets, target: this.target, rep: 0, good: 0 }); }
     while (this.rep < this.target) {
       await this.oneRep();
       if (!this.quiet && this.rep % 4 === 0 && this.rep < this.target) await this.longLine();
@@ -308,7 +309,7 @@ export class Session {
     }
     const last = this.set >= this.plan.sets, restMs = this.restGuess(), how = { rest: restMs, max: mostNow(this.opening ?? {}, this.sum.tries, this.plan.sets - this.set), target: this.opening?.aim, fresh: last };
     const input = {
-      reps: this.target, share: s.share, sure, plan: verdict && this.twin.on ? this.twin.plan(how).reps : null,
+      reps: this.eased ? this.planned : this.target, share: s.share, sure, plan: verdict && this.twin.on ? this.twin.plan(how).reps : null,
       lost: this.target - this.good, tries: this.target, fresh: !!this.opening?.fresh, halted: this.halted, max: how.max,
       done: this.quiet && last && this.good >= this.target * 0.67,
     };
@@ -316,7 +317,8 @@ export class Session {
     const today = verdict && this.twin.record().last.length >= 4 ? this.twin.today : null; // it has to know your usual before it can say that a day is unusual
     const hands = !!this.twin && this.twin.on !== was; // never change who decides without saying so
     if (hands) this.ledger.add('hand', { on: this.twin.on, ...this.twin.trust });
-    const d = decide(input);
+    const d = decide({ ...input, feel: this.eased ? 'less' : null });
+    if (this.eased) this.sum.feel = 'less';
     this.choice = this.ledger.add('set', { ...d, set: this.set, last, band, quiet: this.quiet, trust: this.twin?.trust ?? null, ...(today?.kind ? { today } : {}), ...(d.by === 'twin' && d.rule !== d.to ? { ends: { rule: this.twin.ending(d.rule, how), to: this.twin.ending(d.to, how) } } : {}), ...(verdict ? { lo: verdict.lo, hi: verdict.hi, guess: verdict.share, hit: verdict.hit, side: verdict.side } : {}) });
     this.target = d.to;
     this.io.show({ phase: 'result', share: now ? s.share : null, band, nowMs: now?.ms, restMs: this.rest?.ms, by: s.by, verdict, choice: this.choice, last });
@@ -554,7 +556,7 @@ export class Session {
     if (read === 'chant') this.strange = 0;
     if (read !== 'unsure' || (this.phase === 'rests' && kind === 'line' && isChant(w.text, expected))) return;
     const rest = leftOver(w.text, [expected, ...near]) || (isChant(w.text, expected) ? '' : w.text), own = rest && this.phase !== 'rests' ? wish(rest) : null;
-    if ((own === 'cant' || own === 'rest') && !this.handling) { // "I can't any more" in the middle of a set. It stops first, and thinks then
+    if (['cant', 'rest', 'stop'].includes(own) && !this.handling) { // "I can't any more" in the middle of a set. It stops first, and thinks then
       this.interrupt('stop');
       const worse = strange(rest) ? await this.prism(w.text, expected) : null;
       if (worse === 'pain' || worse === 'despair') { this.takeBack(a); this.grave(worse === 'pain' ? 'pain' : 'heavy'); }
@@ -571,7 +573,14 @@ export class Session {
     if (m === 'despair') { this.takeBack(a); return this.grave('heavy'); }
     if (m === 'pain') { this.takeBack(a); return this.grave('pain'); }
     if (m === 'stop') { this.takeBack(a); return this.interrupt('stop'); }
-    if (m === 'less' || own === 'less') { this.caller.move('easier'); this.sum.easier++; this.sayEasier = true; }
+    if (m === 'less' || own === 'less') { this.caller.move('easier'); this.sum.easier++; this.sayEasier = true; this.tooMuch(); }
+  }
+  /** "Too much", said during a set. At most two more, and the next set gets smaller as well. */
+  tooMuch() {
+    if (this.phase === 'work' || this.phase === 'breath') this.eased = true; else if (this.phase === 'rests') this.feel('less');
+    if (this.phase !== 'work' || this.target <= this.rep + 2) return;
+    this.target = this.rep + 2;
+    this.io.show({ target: this.target });
   }
 
   /** A cry to stop is not a rep, even if it came while rising. */

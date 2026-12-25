@@ -29,7 +29,7 @@ export async function getPack(lang) {
 const nextOpening = () => {
   const twin = new Twin(me.twin ?? {});
   twin.begin({ move: me.move, days: daysSince(me.sessions.at(-1)?.day) });
-  return { twin, open: opening({ move: me.move, past: me.sessions, active: me.active, gentle: me.gentle, twin }) };
+  return { twin, open: opening({ move: me.move, past: me.sessions, active: me.active, gentle: me.gentle, sore: me.sore === dayOf(), hurt: me.hurt === dayOf(), twin }) };
 };
 
 // ---------- going from screen to screen ----------
@@ -61,7 +61,7 @@ function home(error = '') {
     <div class="ground"><div class="hero stack tight"><p class="shout" lang="${me.lang}" id="w2">${b}</p><p class="tag">${t('tag')}</p><p class="free-l">${t('free')}</p><div class="phone" id="phone" hidden></div></div>
       <div class="do stack">${error ? `<p class="err" role="alert">${esc(error)}</p>${error === t('mic_no') && canFeel() ? `<button class="btn wide" id="hushgo">${t('no_mic')}</button><p class="small">${t('no_mic_s')}</p>` : ''}` : ''}
         <fieldset><legend class="sr">${t('move_l')}</legend><div class="moves">${['squat', 'chair', 'seated'].map((m) => `<label><input type="radio" name="move" value="${m}" ${m === me.move ? 'checked' : ''}><span class="fig" data-fig="${m}"></span>${t(m)}</label>`).join('')}</div></fieldset>
-        <div class="stack tight">${standing(me.plan) ? `<p id="plan"><b>${t(`plan_${standing(me.plan)}`, { day: day(`${me.plan.day}T12:00`), cue: t(`cue.${me.plan.cue}`) })}</b></p>` : ''}<button class="btn go" data-go="start" id="start"></button><p class="small" id="whyopen"></p>${okRecently() ? `<p class="small">${t('today')}</p>` : ''}</div>
+        <div class="stack tight">${standing(me.plan) ? `<p id="plan"><b>${t(`plan_${standing(me.plan)}`, { day: day(`${me.plan.day}T12:00`), cue: t(`cue.${me.plan.cue}`) })}</b></p>` : ''}${open.stay ? '' : '<button class="btn go" data-go="start" id="start"></button>'}<p class="${open.stay ? 'lead' : 'small'}" id="whyopen"></p>${open.stay ? `<button class="btn wide" id="nohurt">${t('no_hurt')}</button>` : me.sessions.length && daysSince(me.sessions.at(-1).day) < 4 && !['pain', 'again'].includes(open.why) ? `<label class="check"><input type="checkbox" id="sore" ${me.sore === dayOf() ? 'checked' : ''}><span>${t('ache')}</span></label>` : ''}${okRecently() && !open.stay ? `<p class="small">${t('today')}</p>` : ''}</div>
         <div class="stack tight"><button class="btn wide" data-go="demo">${t('demo')}</button><p class="small">${t('demo_s')}</p></div></div></div>
     <div class="more"><div>${me.sessions.length ? `<section class="row between"><b>${w.done >= w.goal ? t('goal_met') : t('week_n', { a: w.done, b: w.goal })}</b><span class="week" aria-hidden="true">${Array.from({ length: w.goal }, (_, i) => `<i class="${i < w.done ? 'on' : ''}"></i>`).join('')}</span>${w.rest ? `<span>${t('rest_used')}</span>` : w.done < w.goal ? `<button class="link" id="pass">${t('rest_pass')}</button>` : ''}</section>` : ''}
       <label class="check"><input type="checkbox" id="quiet" ${me.quiet ? 'checked' : ''}><span><b>${t('quiet')}</b><br>${t('quiet_s')}</span></label>
@@ -70,7 +70,7 @@ function home(error = '') {
   if (matchMedia('(min-width: 900px)').matches && (location.protocol === 'https:' || url.has('qr'))) { // a phone cannot open "localhost"
     import('./qr.js').then(({ qrSvg }) => { const el = $('#phone'); if (el) { el.innerHTML = `${qrSvg(link(`?lang=${me.lang}`))}<p><b>${t('phone_h')}</b><br>${t('phone_p')}</p>`; el.hidden = false; } }).catch(() => {});
   }
-  const paintStart = (o) => { $('#start').textContent = `${t('start', { sets: o.sets, n: o.reps })} ${t(`start_l.${me.move}`)}`; $('#whyopen').textContent = t(`open.${o.why}`); };
+  const paintStart = (o) => { if ($('#start')) $('#start').textContent = `${t('start', { sets: o.sets, n: o.reps })} ${t(`start_l.${me.move}`)}`; $('#whyopen').textContent = t(`open.${o.why}`); };
   paintStart(open);
   // The same rope as in the workout, already tied with your own last set.
   const rope = new Rope($('#hrope'), { calm: calm() }), last = me.sessions.at(-1)?.marks?.at(-1) ?? ['both', 'both', 'both', 'both'];
@@ -85,8 +85,10 @@ function home(error = '') {
   app.onchange = ({ target }) => {
     if (target.name === 'lang') { me.lang = target.value; if (me.ui !== 'en') { me.ui = me.lang; setUi(me.ui); } keep(); go('home', { back: true }); $(`[name=lang][value=${me.lang}]`).focus(); }
     if (target.name === 'move') { figs[me.move].stop(); me.move = target.value; figs[me.move].play(calm()); keep(); paintStart(nextOpening().open); }
+    if (target.id === 'sore') { me.sore = target.checked ? dayOf() : null; keep(); paintStart(nextOpening().open); }
     if (target.id === 'quiet') { me.quiet = target.checked; keep(); }
   };
+  if ($('#nohurt')) $('#nohurt').onclick = () => { for (const s of me.sessions) if (s.ended === 'pain' && s.day === dayOf()) s.ended = 'stopped'; me.hurt = me.okOn = null; keep(); go('home', { back: true }); }; // the health questions come again
   if ($('#hushgo')) $('#hushgo').onclick = () => { me.quiet = true; keep(); begin({}); };
   if ($('#pass')) $('#pass').onclick = () => { me.restPass = dayOf(); keep(); go('home', { back: true }); };
   getPack(me.lang).catch(() => {});
@@ -100,14 +102,19 @@ function safety() {
   screen(`${mast(t('safe_h'))}<div class="page"><ul class="plain">${t('safe_l').map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
     <div class="stack" id="ans"><button class="btn wide" id="yes">${t('safe_yes')}</button><button class="btn wide" id="no">${t('safe_no')}</button></div>
     <p class="small soft">${t('safe_keep')} ${t('note')}</p></div>`, NAVY); drawMast();
-  $('#yes').onclick = () => { me.okOn = null; keep(); $('#ans').innerHTML = `<p class="err" role="alert">${t('safe_stop')}</p><button class="btn wide" data-go="demo">${t('demo')}</button><button class="btn wide" id="doc">${t('doctor')}</button><p class="small">${t('doctor_s')}</p>`; $('#doc').onclick = () => { Object.assign(me, { okOn: dayOf(), okAt: Date.now(), gentle: true, active: 'low' }); if (me.move === 'squat') me.move = 'chair'; keep(); begin({}); }; };
-  $('#no').onclick = () => {
-    screen(`${mast(t('act_h'))}<div class="page"><p>${t('act_s')}</p>
-      <label class="check"><input type="checkbox" id="sway" ${me.sway ? 'checked' : ''}><span>${t('sway')}</span></label>
-      <div class="stack">${['low', 'some', 'high'].map((k) => `<button class="btn wide" data-act="${k}">${t(`act.${k}`)}</button>`).join('')}</div><p>${t('mic_why')}</p></div>`, NAVY); drawMast();
-    for (const x of app.querySelectorAll('[data-act]')) x.onclick = () => { Object.assign(me, { okOn: dayOf(), okAt: Date.now(), gentle: false, active: x.dataset.act }); if (me.active === 'low' && me.move === 'squat' && !me.sessions.length) me.move = 'chair';
-      const sway = $('#sway').checked; if (sway && !me.sway) Object.assign(me, { move: 'seated', taught: [] }); // sitting comes first, and every other move is explained again
-      me.sway = sway; keep(); begin({}); };
+  $('#yes').onclick = () => { me.okOn = null; keep(); $('#ans').innerHTML = `<p class="err" role="alert">${t('safe_stop')}</p><button class="btn wide" data-go="demo">${t('demo')}</button><button class="btn wide" id="doc">${t('doctor')}</button><p class="small">${t('doctor_s')}</p>`; $('#doc').onclick = () => moves(true); };
+  $('#no').onclick = () => moves(false);
+}
+/** How much they move, and whether they lose their balance. With a doctor's word only the balance is left to ask, and everything stays light. */
+function moves(doctor) {
+  screen(`${mast(t(doctor ? 'sway_h' : 'act_h'))}<div class="page">${doctor ? '' : `<p>${t('act_s')}</p>`}
+    <label class="check"><input type="checkbox" id="sway" ${me.sway ? 'checked' : ''}><span>${t('sway')}</span></label>
+    <div class="stack">${doctor ? `<button class="btn go" data-act="low">${t('teach_go')}</button>` : ['low', 'some', 'high'].map((k) => `<button class="btn wide" data-act="${k}">${t(`act.${k}`)}</button>`).join('')}</div><p>${t('mic_why')}</p></div>`, NAVY); drawMast();
+  for (const x of app.querySelectorAll('[data-act]')) x.onclick = () => {
+    Object.assign(me, { okOn: dayOf(), okAt: Date.now(), gentle: doctor, active: x.dataset.act });
+    if (me.active === 'low' && me.move === 'squat' && (doctor || !me.sessions.length)) me.move = 'chair';
+    const sway = $('#sway').checked; if (sway && !me.sway) Object.assign(me, { move: 'seated', taught: [] }); // sitting comes first, and every other move is explained again
+    me.sway = sway; keep(); begin({});
   };
 }
 
@@ -127,6 +134,7 @@ function teach() {
 // ---------- workout ----------
 
 async function begin({ demo = false }) {
+  if (!demo && nextOpening().open.stay) return go('home', { back: true }); // pain today: no way around it
   if (!demo && !okRecently()) return safety();
   if (!demo && !me.taught.includes(me.move)) return teach();
   if (!globalThis.isSecureContext) return go('home', { error: t('insecure'), back: true });

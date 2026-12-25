@@ -30,7 +30,7 @@ class Budget:
         "sockets": 20, "couplets": 8, "meanings": 12, "requests": 1500,  # at the same moment. Sarvam lists 20 live lines for "Pay as you go"
     }
 
-    SHARE, SMALL = 1 / 3, {"writes": 0.1, "voice_chars": 0.2}  # 60 writes are lines for about 15 workouts
+    SHARE, SMALL = 1 / 3, {"writes": 0.1, "decisions": 0.15, "voice_chars": 0.2, "sockets": 0.2}  # 60 writes are lines for about 15 workouts
     MINUTE = {"writes": 12, "decisions": 30}  # for one visitor
 
     def __init__(self):

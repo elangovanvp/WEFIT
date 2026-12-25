@@ -92,7 +92,7 @@ ul.plain, ol.plain { padding-left: 1.2em; display: grid; gap: var(--s2); }
   .home .ground { grid-template-columns: minmax(0, 1.5fr) minmax(20rem, 1fr); column-gap: var(--s8); }
   .home .more > div { margin: 0; } .home .hero { align-self: start; } .home .do { align-self: center; }
   .page, .mast > div { max-width: 44rem; }
-  .after .page:has(.label-art) { max-width: 68rem; grid-template-columns: minmax(0, 27rem) minmax(0, 1fr); column-gap: 64px; align-items: start; } .after .page > * { grid-column: 2; } .after .page > h1 { grid-column: 1 / -1; } .after .page > section:has(.label-art) { grid-column: 1; grid-row: 2 / span 8; }
+  .after .page:has(.label-art) { max-width: 68rem; grid-template-columns: minmax(0, 27rem) minmax(0, 1fr); column-gap: 64px; align-items: start; } .after .page > * { grid-column: 2; } .after .page > h1 { grid-column: 1 / -1; } .after .page > section:has(.label-art) { grid-column: 1; grid-row: 2 / span 12; position: sticky; top: var(--s5); }
 }
 
 @media (max-height: 700px) and (orientation: portrait) { .home .ground { padding-top: var(--s5); gap: var(--s3); } .home .do { gap: var(--s3); } .moves .fig { height: 62px; } .home .lead { padding: 0 0 32px; } .home .sky { padding-top: 2px; } .moves label { padding: var(--s1); } .home .free-l { display: none; } .home .btn.go { min-height: 52px; padding-block: 6px; } }
@@ -126,6 +126,8 @@ ul.plain, ol.plain { padding-left: 1.2em; display: grid; gap: var(--s2); }
 [data-side=miss] .down .free { top: calc(var(--edge) + var(--off) + 4px); }
 .two { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); font-size: 1.375rem; } .strand { display: inline-flex; align-items: center; gap: var(--s2); opacity: .75; } .strand.on { opacity: 1; }
 .strand::before { content: ''; width: 44px; height: 18px; border-radius: 9px; border: 3px solid var(--ink); border-style: dashed; } .strand.on::before { background: var(--c); border-style: solid; } .strand.on { font-weight: 700; }
+.tagline.low { display: none; font-size: 1rem; max-width: 12rem; line-height: 1.3; align-self: center; } .topbar[hidden] ~ .foot .tagline.low { display: block; }
+#ask[hidden] { display: none; } .asking[data-side=rest] :is(#why, #less, #more, .rule) { display: none; }
 .strand.v { --c: #e63329; } .strand.b { --c: #fffaf0; }
 .foot { position: absolute; left: var(--side); right: var(--side); bottom: max(var(--s5), env(safe-area-inset-bottom)); }
 #fact { font-size: clamp(1.1875rem, 3.2vmin, 1.875rem); font-weight: 700; line-height: 1.3; margin-bottom: var(--s2); max-width: 40rem; }
@@ -158,12 +160,12 @@ ul.plain, ol.plain { padding-left: 1.2em; display: grid; gap: var(--s2); }
 
 /* ---------- after the workout ---------- */
 .after { --bar: var(--paper); background: var(--you); min-height: 100svh; }
-summary { cursor: pointer; min-height: 32px; } summary b { display: inline !important; } details p { padding: var(--s1) 0 var(--s2); }
+summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: var(--s4); } summary::after { content: '+'; font-weight: 800; font-size: 1.5rem; line-height: 1; flex: none; } [open] > summary::after { content: '\2013'; } summary::-webkit-details-marker { display: none; } summary b { display: inline !important; } details p { padding: var(--s1) 0 var(--s2); }
 .label-art { width: 100%; max-width: 27rem; height: auto; display: block; margin: 0 auto; }
 .says { display: flex; flex-wrap: wrap; gap: var(--s2); } .says .btn { display: grid; padding: var(--s2) var(--s4); text-align: left; justify-items: start; } .says small { font-size: .875rem; font-weight: 500; }
 #sayf { align-items: flex-end; flex-wrap: nowrap; } #sayf label { flex: 1; min-width: 0; }
 .means { display: grid; border-top: 2.5px solid var(--ink); margin: var(--s2) 0; } .means div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 0 var(--s4); padding: var(--s3) 0; border-bottom: 1.5px solid var(--ink); } .means dd { margin: 0; font-weight: 700; }
-.log { list-style: none; padding: 0; display: grid; gap: var(--s4); } .log b { display: block; } .log summary { min-height: 44px; display: flex; align-items: center; gap: var(--s2); }
+.log { list-style: none; padding: 0; display: grid; gap: var(--s4); } .log b { display: block; }
 .chart { width: 100%; height: auto; display: block; overflow: visible; } .chart text { font: 500 13px var(--font); fill: var(--ink); }
 .labels { display: grid; gap: var(--s6); }
 .teach { display: grid; grid-template-columns: clamp(64px, 28vw, 116px) 1fr; gap: var(--s4); align-items: center; } .teach .fig svg { width: 100%; height: auto; } .teach ol { padding-left: 1.2em; }

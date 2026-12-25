@@ -33,12 +33,19 @@ test('nothing to tap needs the network, and every result has words', async () =>
     if (x !== TRY[lang].at(-1)[0]) assert.equal(r.asked, false, `${m}: ${x}`); // only the last one needs somebody who understands
   }
 });
+test('also what people type first has an answer in words', async () => {
+  const { t, setUi } = await import('../web/js/text.js');
+  for (const x of ['नहीं', 'no', 'हाँ', 'हईशा', 'बस', 'क्यों', 'ठीक है', 'கொஞ்சம்', 'इससे क्या होगा', 'मर गया यार', '?']) for (const m of MOMENTS) for (const meaning of [async () => null, async () => ({ meaning: 'pain', confidence: 0.9 }), async () => ({ meaning: 'other', confidence: 0.9 })]) {
+    const r = await sayAt(m, x, { pack: packs.hi, meaning });
+    for (const ui of ['en', 'hi', 'ta']) { setUi(ui); assert.ok(!t(`say_d.${r.did}`).includes('say_d'), `${ui} ${m} ${x}: ${r.did}`); }
+  }
+});
 test('water, and a strange feeling, are never brushed aside', async () => {
   for (const [lang, x] of [['hi', 'पानी पी लूँ'], ['ta', 'தண்ணி வேணும்']]) { const d = await at(lang, x); assert.equal(d.work, 'stop'); assert.equal(d.rests, 'rest'); assert.equal(d.ask, 'rest'); }
   for (const [lang, x] of [['hi', 'कुछ अजीब लग रहा है'], ['ta', 'ஏதோ மாதிரி இருக்கு']]) { const d = await at(lang, x); assert.equal(d.work, 'stop'); assert.equal(d.rests, 'ask'); }
 });
 test('Prism is asked when the rules are not sure, and the careful reading wins', async () => {
-  const r = await sayAt('ask', 'हाँ पर सब घूम रहा है', { pack: packs.hi, meaning: async () => ({ meaning: 'pain', confidence: 0.8 }) });
+  const r = await sayAt('ask', 'हाँ पर कुछ गड़बड़ हो रही है', { pack: packs.hi, meaning: async () => ({ meaning: 'pain', confidence: 0.8 }) });
   assert.equal(r.did, 'pain'); assert.equal(r.asked, true);
   const w = await sayAt('work', 'बाहर कौन आया है देखो', { pack: packs.hi, meaning: async () => ({ meaning: 'other', confidence: 0.9 }) });
   assert.equal(w.did, 'nothing'); assert.equal(w.prism.meaning, 'other');
