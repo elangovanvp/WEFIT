@@ -5,12 +5,12 @@
 // fast. The app is never told these numbers. It has to find them out, as it does with a real person.
 import { Twin, Usual } from './twin.js';
 
-const REFRAINS = 6; // rested, they say the refrain six times on one breath
+const VOICE = 1.12, REFRAINS = 6; // rested, they say the refrain six times on one breath
 /** These lungs do not follow the app's own formula, or its good guesses would prove nothing: later reps cost more, and breath comes back fast at first, then slowly. */
 export class Lungs {
   constructor() { this.fast = 0; this.slow = 0; this.k = 0; }
   get debt() { return Math.min(0.97, this.fast + this.slow); }
-  rep(n = 1) { while (n--) { const add = (1 - this.debt) * (0.1 + 0.008 * this.k++); this.fast += add * 0.62; this.slow += add * 0.38; } }
+  rep(n = 1) { while (n--) { const add = (1 - this.debt) * (0.075 + 0.008 * this.k++); this.fast += add * 0.62; this.slow += add * 0.38; } }
   rest(s) { this.fast *= Math.exp(-s / 32); this.slow *= Math.exp(-s / 170); if (s > 5) this.k = 0; }
 }
 
@@ -54,10 +54,10 @@ export class PretendPerson {
   }
   voice(clip, at, { seconds = Infinity, gain = 0.5 } = {}) {
     const s = this.ctx.createBufferSource(), g = this.ctx.createGain(), n = Math.min(clip.to - clip.from, seconds);
-    s.buffer = clip.buffer; g.gain.value = gain;
+    s.buffer = clip.buffer; s.playbackRate.value = VOICE; // the same AI voice as the caller, but higher, so you hear two people g.gain.value = gain;
     s.connect(g).connect(this.out); g.connect(this.loud);
     s.start(at, clip.from, n);
-    return at + n;
+    return at + n / VOICE;
   }
   pant(at, n = 3) {
     for (let i = 0; i < n; i++) {
@@ -68,7 +68,7 @@ export class PretendPerson {
     }
   }
   /** How long this person says the refrain when rested, in ms. */
-  async restMs() { const c = await this.player.load(this.pack.refrain.clips.normal); return REFRAINS * ((c.to - c.from) * 1000 + 50); }
+  async restMs() { const c = await this.player.load(this.pack.refrain.clips.normal); return REFRAINS * (((c.to - c.from) * 1000) / VOICE + 50); }
   rest(now) { if (this.at != null) this.lungs.rest((now - this.at) / 1000); this.at = now; }
   onCall(now, ms) {
     this.calls++;

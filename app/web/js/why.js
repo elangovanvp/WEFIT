@@ -57,6 +57,8 @@ const BASE = { squat: 7, chair: 6, seated: 8 };
 const DAY = 864e5, GENTLE = 8;
 /** How many tries a whole workout may hold: about a third more than the biggest of your last three, never a leap. */
 const roomFor = (mine) => { const best = Math.max(...mine.slice(-3).map((s) => s.tries ?? s.reps)); return Math.floor(Math.max(best * 1.3, best + 4)); };
+/** The most reps for the next set: what is left for today, shared by the sets that are left. */
+export const mostNow = ({ max = LIMITS.max, room = Infinity }, tries, setsLeft) => (setsLeft > 0 && Number.isFinite(room) ? Math.min(max, Math.max(LIMITS.min, Math.floor((room - tries) / setsLeft))) : max);
 /** The same move, but down slowly and a stop at the bottom. It comes after 15 reps were fine twice in a row. */
 const readyForSlow = (mine) => mine.at(-1)?.slow || (mine.length > 1 && mine.slice(-2).every((s) => s.ended === 'done' && s.next >= LIMITS.max));
 /**

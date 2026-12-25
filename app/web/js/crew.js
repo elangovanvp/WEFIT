@@ -38,13 +38,13 @@ export class Crew {
 }
 
 /**
- * One shout out of a voice note: the loudest stretch without a gap, at most 2.2 seconds of it.
+ * One shout out of a voice note: the loudest stretch without a gap, about 2.2 seconds at most.
  * Works on 16 kHz sound. Gives null when nobody speaks.
  */
 export function firstShout(pcm) {
   const W = 160, n = Math.floor(pcm.length / W), level = new Float32Array(n);
   for (let i = 0; i < n; i++) { let e = 0; for (let k = i * W; k < (i + 1) * W; k++) e += pcm[k] * pcm[k]; level[i] = Math.sqrt(e / W); }
-  const top = Math.max(0, ...level), quiet = [...level].sort((a, b) => a - b)[Math.floor(n / 5)] ?? 0;
+  const top = Math.max(0, ...level), quiet = n < 300 ? 0 : [...level].sort((a, b) => a - b)[Math.floor(n / 20)]; // under 3 seconds it may be nothing but the shout
   if (top < 0.01 || top < quiet * 3) return null; // silence, or one even noise
   const loud = Math.max(top * 0.12, quiet * 2.5);
   let best = null, from = -1, last = -1, sum = 0;

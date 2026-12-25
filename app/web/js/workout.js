@@ -91,8 +91,8 @@ export async function workout({ ctx, motionAsk, demo, quiet }) {
     if (open.slow) twin.begin({ move: `${move}_slow`, days });
     if (closed) return;
     let session = null;
-    stage = new Stage(app, { lang: me.lang, pack, motion: hasMotion, quiet, press: move === 'seated', demo, session: () => session, onStop: () => session?.interrupt('stop') });
-    coach.onVoice = (x) => stage.voice(x); coach.onBody = (x) => stage.body(x);
+    stage = new Stage(app, { lang: me.lang, pack, motion: hasMotion, quiet, press: move === 'seated', move, demo, session: () => session, onStop: () => session?.interrupt('stop') });
+    coach.onVoice = (x) => stage.voice(x); coach.onBody = (speed, lift) => stage.body(speed, lift);
     show({ ear: ear?.status });
     ctx.onstatechange = () => { if (!closed) stage.paused(ctx.state === 'running' ? null : () => ctx.resume()); };
     if (room.tooNoisy) { show({ phase: 'intro', say: t('noisy') }); await coach.say('noisy'); }

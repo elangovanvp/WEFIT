@@ -129,7 +129,7 @@ export class Rope {
     for (const s of [this.line, this.sag, this.gap, this.front, this.slide, this.rays]) s.step(dt);
     for (const m of this.marks) m.pop.step(dt);
     if (this.glide) { const q = this.glide; q.at += dt; this.line.jump(mix(q.from, q.to, soft(q.at / q.over))); if (q.at >= q.over) this.glide = null; }
-    this.spin += dt * this.voice * 0.5; // the sun turns only while you are heard
+    if (!this.calm) this.spin += dt * this.voice * 0.5; // the sun turns only while you are heard
     this.voice = mix(this.voice, this.live.voice, 1 - Math.exp(-dt * (this.live.voice > this.voice ? 30 : 9)));
     this.lift = mix(this.lift, clamp(this.live.lift, -1, 1), 1 - Math.exp(-dt * 14));
     // The rope itself: every point is pulled by its neighbours and by its own place.
@@ -184,7 +184,7 @@ export class Rope {
         const o = open(x), a = ((x + this.slide.x) / lam) * 2 * Math.PI + s * Math.PI;
         let off = mix(this.single ? 0 : A * Math.sin(a), s ? G : -G, o);
         if (o > 0.02) {
-          if (s === 0) off -= o * this.voice * D * 0.62 * Math.sin(x * 0.115 - this.t * 46) * soft((to - x) / 60);
+          if (s === 0) off -= o * this.voice * D * 0.62 * (this.calm ? 1 : Math.sin(x * 0.115 - this.t * 46)) * soft((to - x) / 60);
           else off -= o * this.lift * D * 1.5;
         }
         const kind = gone(x, s) ? ghost : o > 0.5 || this.single || Math.cos(a) > 0 ? front : back;

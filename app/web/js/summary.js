@@ -26,7 +26,7 @@ export function summary(s, { demo, pack, twin, past, active, id }) {
     ${pain ? `<p>${t('pain_p')}</p><a class="btn fill" href="tel:112">${t('call_112')}</a>` : ''}
     ${s.reps && !pain ? `<section class="stack"><canvas class="label-art" id="art" role="img"></canvas><p class="small" id="by" role="status">${t('writing')}</p>
       <div class="row"><button class="btn fill" id="share">${t('share')}</button><button class="btn" id="save">${t('save_img')}</button></div></section>` : ''}
-    <section class="stack tight"><h2>${t('n_reps', { n: s.reps })}</h2><p>${s.reps ? t(s.quiet ? 'by_body' : s.voiceOnly || !s.twoWitnesses ? 'by_voice' : 'by_both') : ''} ${missed.map(([why, k]) => t('missed', { n: k, why: t(`missed_w.${why}`) })).join(' ')}${s.writtenBySaaras ? ` ${t('saaras_n', { a: s.heardBySaaras, b: s.writtenBySaaras, w: `<span lang="${pack.lang}">${pack.answer.text}</span>` })}` : ''}</p></section>
+    <section class="stack tight"><h2>${count(s)}</h2><p>${s.reps ? t(s.quiet ? 'by_body' : s.voiceOnly || !s.twoWitnesses ? 'by_voice' : 'by_both') : ''} ${missed.map(([why, k]) => t('missed', { n: k, why: t(`missed_w.${why}`) })).join(' ')}${s.writtenBySaaras ? ` ${t('saaras_n', { a: s.heardBySaaras, b: s.writtenBySaaras, w: `<span lang="${pack.lang}">${pack.answer.text}</span>` })}` : ''}</p></section>
     ${s.ledger.length > 1 ? `<section class="stack"><h2>${t('log_h')}</h2><ol class="log">${s.ledger.filter((e) => e.kind !== 'pace' || e.why === 'asked').map((e) => entry(e, s)).join('')}</ol></section>` : ''}
     ${twin.guesses.length ? `<section class="stack tight">${demo ? `<p class="small"><b>${t('demo_tag')}</b></p>` : ''}${reportCard(twin.guesses)}</section>` : ''}
     <section class="stack">${demo ? `<p>${t('demo_done')}</p><button class="btn go" data-go="start">${t('try_real')}</button><button class="btn wide" data-go="home">${t('home')}</button>`
@@ -36,11 +36,14 @@ export function summary(s, { demo, pack, twin, past, active, id }) {
   if ($('#art')) verse(s, { pack, n, rec });
 }
 
+/** Without a motion sensor we heard answers. We did not see squats, so we do not say so. */
+const count = (s) => t(s.twoWitnesses || s.quiet ? 'n_reps' : 'n_says', { n: s.reps });
+
 /** One decision as a heading and its reasons, straight from the ledger. */
 function entry(e, s) {
   const k = (x, v) => t(`log.${x}`, v), li = (b, more = '') => `<li>${more ? `<details><summary><b>${b}</b></summary><p>${more}</p></details>` : `<b>${b}</b>`}</li>`;
   if (e.kind === 'open') return li(k('open', e), t(`open.${e.why}`));
-  if (e.kind === 'set') return li(k(e.last ? 'last' : 'set', e), reasons(e, s.breaths.find((b) => b.set === e.set)).join(' '));
+  if (e.kind === 'set') return li(k(e.last ? 'last' : e.from === e.to ? 'same' : 'set', e), reasons(e, s.breaths.find((b) => b.set === e.set)).join(' '));
   if (e.kind === 'hand') return li(k(e.on ? 'hand_on' : 'hand_off'), t('w.trust', { r: e.right, n: e.scored }));
   if (e.kind === 'rest') return li(k(e.quiet ? 'rest_q' : 'rest', { set: e.set, s: e.seconds }));
   if (e.kind === 'more-rest') return li(k('more_rest', e));
@@ -50,11 +53,21 @@ function entry(e, s) {
 
 async function verse(s, { pack, n, rec }) {
   const art = $('#art'), b = s.breaths.at(-1);
-  const facts = [day(Date.now(), { day: 'numeric', month: 'short' }), `${t(s.move)}`, ...(b ? [`${secs(b.ms)}`] : [])];
+  const facts = [day(Date.now(), { day: 'numeric', month: 'short' }), s.twoWitnesses || s.quiet ? t(s.move) : t('by_voice').replace(/[.।]$/, ''), ...(b ? [`${secs(b.ms)}`] : [])];
   const draw = (v) => drawLabel(art, { chant: pack.answer.text + (/[!]$/.test(pack.answer.text) ? '' : '!'), marks: s.marks, reps: s.reps, verse: v, facts, single: !s.twoWitnesses });
-  art.setAttribute('aria-label', `${t('n_reps', { n: s.reps })}. ${t('lab.knots')}. ${t('lab.rays')}.`);
+  art.setAttribute('aria-label', `${count(s)}. ${t('lab.knots')}. ${t('lab.rays')}.`);
   await draw(null);
-  let v;
+  const picture = () => new Promise((ok) => art.toBlob(ok, 'image/png')), link = `${location.origin}/?lang=${pack.lang}`; // both buttons work at once, with or without the verse
+  let v = null;
+  $('#save').onclick = async () => download(await picture(), 'wefit.png');
+  $('#share').onclick = async () => {
+    const files = [new File([await picture()], 'wefit.png', { type: 'image/png' })], text = [...(v?.lines ?? []), t('share_t', { n: s.reps }), link].join('\n');
+    try {
+      if (navigator.canShare?.({ files })) await navigator.share({ files, text });
+      else if (navigator.share) await navigator.share({ text });
+      else { await navigator.clipboard.writeText(text); $('#share').textContent = t('copied'); }
+    } catch { /* closed the share sheet */ }
+  };
   try {
     const r = await fetch(`/api/couplet/${pack.lang}`, { method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(25000),
       body: JSON.stringify({ move: s.move, reps: s.reps, day: n, easier: s.easier > 0, longest: s.longest?.text ?? '' }) });
@@ -66,17 +79,6 @@ async function verse(s, { pack, n, rec }) {
   await draw(v.lines);
   art.setAttribute('aria-label', `${art.getAttribute('aria-label')} ${v.lines.join(' ')}`);
   $('#by').textContent = `${t(v.by === 'saved' ? 'by_saved' : 'by_ai')}. ${t('lab.knots')}.`;
-  const picture = () => new Promise((ok) => art.toBlob(ok, 'image/png'));
-  const link = `${location.origin}/?lang=${pack.lang}`, text = `${v.lines.join('\n')}\n${t('share_t', { n: s.reps })}\n${link}`;
-  $('#save').onclick = async () => download(await picture(), 'wefit.png');
-  $('#share').onclick = async () => {
-    const files = [new File([await picture()], 'wefit.png', { type: 'image/png' })];
-    try {
-      if (navigator.canShare?.({ files })) await navigator.share({ files, text });
-      else if (navigator.share) await navigator.share({ text });
-      else { await navigator.clipboard.writeText(text); $('#share').textContent = t('copied'); }
-    } catch { /* closed the share sheet */ }
-  };
 }
 
 export function download(blob, name) {

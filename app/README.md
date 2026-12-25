@@ -18,14 +18,16 @@ Someone who works out alone at home, thinks in Hindi or Tamil, and quits because
 |---|---|
 | Rise and shout **हईशा!** | Counts the rep only if your voice **and** your movement arrive together. On screen they are two strands of one rope, and a counted rep is a knot |
 | Finish a set, then chant on one breath | Shows its **guess first**, then measures you against it |
-| Rest | Lets you go on when a whole line comes out on one breath, not when a timer ends |
+| Rest | Waits longer after a harder set, and until Humdum expects most of your breath back. Then you go on when a whole line comes out on one breath |
 | Ask **"Kyun?"** (why?) | Shows the rule that really ran, and which breath would have changed the answer |
-| Say "too much" or "a bit more" | Changes the next set at once |
+| Say "too much", "a bit more" or "I need more rest" | Changes the next set, or the rest, at once |
 | Say रुको, दर्द, or nothing at all | Stops, and asks if you are okay. It listens for the answer too |
 
 At the end you get a **matchbox label**: one knot and one sun ray for each counted rep, a loose strand where voice or body was missing, and two lines of verse about today.
 
-There is also a **quiet mode**. It counts movement alone and never opens the microphone.
+Before each new move there is one short page: a moving figure, three safety tips and the start button. There is also a **quiet mode**. It counts movement alone and never opens the microphone.
+
+**Your crew answers with you.** Your own earlier shouts, a friend who records on this phone, or a friend far away who sends you a voice note.
 
 ## Humdum, the breath twin
 
@@ -34,7 +36,9 @@ Humdum learns one thing about you: how long you can chant on one breath, compare
 - **It learns on your phone.** It keeps a small table of what one rep may cost you and how fast you may recover, and each breath updates that table (Bayes' rule). No training run, no cloud, no account.
 - **It must commit first.** Before each breath check it shows a range that should hold 8 of 10 results.
 - **It has to earn control.** A simple rule sizes your sets until Humdum has made 5 guesses with at most 1 miss, and has beaten the lazy guess "same as last time". Two misses in a row and the simple rule is back. It tells you both times.
-- **Safety speaks last.** Never more than 2 extra reps at once. Nothing is added on your first day, after a stop, or when answers miss the beat. After two breathless minutes it asks if you want to end.
+- **Safety speaks last.** Never more than 2 extra reps at once, and a whole workout never grows by more than about a third. Nothing is added on your first day, in a set where you stopped, or when answers miss the beat. After two breathless minutes it asks if you want to end.
+- **A bad day makes the next day smaller.** If a workout ended with pain, without breath or without an answer, the next one starts lower and says why. If you stopped early, nothing is added.
+- **After 15 easy reps it goes slower, not longer.** The same move, fewer times, with a stop at the bottom.
 
 It is not a heart rate and not a medical measure.
 
@@ -80,8 +84,9 @@ node tests/recovery_check.cjs http://localhost:8321       # a phone call, a miss
 |---|---|---|
 | Voice without movement, movement without voice | Not counted, in both cases | Real browser, a robot at the microphone and motion sensor |
 | Reps of 25 cm or more, fast and slow | 96.6% counted once and at the right time (59.1% before 25 December) | 2,250 **made-up** movements |
-| Sets that ended in the aimed breath zone, from the fourth workout on | Always 8 reps: 19 to 36%. Simple rule: 32 to 56%. With Humdum: 45 to 70% | 3 groups of 60 **made-up** people in 4 kinds of body (`node tests/twin.study.mjs`) |
-| Humdum's range held the result (it aims for 80%) | 74 to 80% | The same made-up people |
+| Sets that ended in the aimed breath zone, from the fourth workout on | Always 8 reps: 19 to 39%. Simple rule: 32 to 54%. With Humdum: 43 to 66%, better than the rule in 11 of 12 comparisons | 3 groups of 60 **made-up** people in 4 kinds of body (`node tests/twin.study.mjs`) |
+| The same, for people who find a squat much easier than we assumed | Always 8 reps: 7 to 24%. Simple rule: 17 to 45%. With Humdum: 26 to 49%, better in 7 of 8. Most sets are too easy for them, because we grow slowly on purpose | 2 groups of 60 **made-up** people (`node tests/twin.study.mjs 60 7 0.03`) |
+| Humdum's range held the result (it aims for 80%) | 75 to 79% | The same made-up people |
 | Spoken answers recognised by Saaras in the demo | 10 of 10 in Hindi, 10 of 10 in Tamil (24 December) | Live Saaras, recorded voice |
 | "घुटने में दर्द है" during a set | Workout stopped, that cry was not counted (24 December) | Live Saaras, recorded voice |
 
@@ -106,7 +111,9 @@ Saaras ───── server/main.py ─ guard.js   what did you say? ───
 
 - Your answers pass through this server to Sarvam AI to be written down. The server does not keep them.
 - While you rest, only speech is sent. Silence is not.
-- Your workouts, breath model, labels and crew clips stay in your browser. Settings deletes them all.
+- Your workouts, breath model, labels and crew clips are saved only in your browser. Settings deletes them all.
+- For your two lines of verse, the server gets the move, the number of reps, which workout it is and the longest line you answered, and sends them to Sarvam 105B. No name, and it keeps nothing.
+- Crew clips leave the phone only if you send one yourself.
 - It never scores how loud you are. A soft voice works.
 
 ## Honest limits

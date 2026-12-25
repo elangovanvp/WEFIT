@@ -3,35 +3,37 @@
 import { INK, Rope } from './rope.js';
 import { calm, bar, esc, fit, pct, secs } from './ui.js';
 import { GLOSS, t, ui } from './text.js';
+import { Figure } from './figure.js';
 
 const TWO = { top: INK.call, low: INK.you, sag: 0, hidden: false };
 const SCENES = {
   them: { ...TWO, rays: 0, gap: 0.8 },
   you: { ...TWO, rays: 1, gap: 0.8 },
+  miss: { top: INK.call, low: INK.body, sag: 0, hidden: false, rays: 0, gap: 1 },
   breath: { ...TWO, line: 0.38, rays: 0, gap: 0.8 },
   rest: { top: INK.rest, low: INK.deep, line: 0.4, rays: 0, gap: 0.5, sag: 0.05, hidden: false },
   alert: { top: INK.alert, low: INK.alert, line: 0, rays: 0, sag: 0, hidden: true },
 };
 const SIDE = {
   intro: 'them', practice: 'them', warm: 'them', start: 'them', call: 'them', line: 'them', breath: 'them', cool: 'rest', 'cool-in': 'rest', 'cool-out': 'rest',
-  try: 'you', 'warm-answer': 'you', answer: 'you', hold: 'them', repeat: 'you', done: 'you', breathing: 'breath', result: 'breath', rest: 'rest', ask: 'alert', pain: 'alert',
+  try: 'you', 'warm-answer': 'you', answer: 'you', hold: 'them', repeat: 'you', done: 'you', breathing: 'breath', result: 'breath', miss: 'miss', rest: 'rest', ask: 'alert', pain: 'alert',
 };
-const LOW_TEXT = { them: 'ink', you: 'ink', breath: 'ink', rest: 'cream', alert: 'cream' };
+const LOW_TEXT = { them: 'ink', you: 'ink', miss: 'ink', breath: 'ink', rest: 'cream', alert: 'cream' };
 
 export class Stage {
   /** `session` is a function, because the screen exists a little before the session does. */
-  constructor(root, { lang, pack, motion = true, quiet = false, press = false, demo = false, session = () => null, onStop }) {
+  constructor(root, { lang, pack, motion = true, quiet = false, press = false, move = 'squat', demo = false, session = () => null, onStop }) {
     Object.assign(this, { root, lang, motion, quiet, press, demo, session, state: {} });
     this.keys = new Map(Object.entries(pack.say).map(([k, v]) => [v.text, k])); this.chant = pack.answer.text;
-    root.innerHTML = `<div class="stage" data-side="them"><h1 class="sr">WEFIT</h1><canvas id="rope" role="img" aria-label=""></canvas>
+    root.innerHTML = `<div class="stage" data-side="them"><h1 class="sr" tabindex="-1">WEFIT</h1><canvas id="rope" role="img" aria-label="${t('s_rope')}"></canvas>
       <div class="half up" id="up"><div class="band"><p class="cue"></p><p class="word" lang="${lang}"></p><p class="gloss"></p></div><div class="free" hidden></div></div>
       <div class="half down" id="down"><div class="band"><p class="cue"></p><p class="word shout" lang="${lang}"></p><p class="gloss"></p></div><div class="free" hidden></div></div>
       <div class="topbar"><div class="facts"><b id="set"></b>${demo ? `<span class="tagline">${t('demo_tag')}</span>` : ''}</div>
-        <div class="two" ${quiet ? 'hidden' : ''}><span class="strand v" id="w-voice">${t('s_voice')}</span><span class="strand b" id="w-body" ${motion ? '' : 'hidden'}>${t('s_body')}</span></div>
         <p id="heard"></p></div>
+      <span class="me" id="me" aria-hidden="true" hidden></span>
       <div class="marks" id="marks" hidden><b class="m-rest">${t('at_rest')}</b><b class="m-guess">${t('guess_l')}</b></div>
       <div class="foot"><p id="fact"></p><div class="score"><p class="count" id="count" hidden><b>0</b><span><i>${t('counted')}</i><i id="togo"></i></span></p><button class="btn stop" id="stop">${t('stop')}</button></div></div>
-      <div class="sheet" id="sheet" role="dialog" aria-label="${t('close')}" hidden></div>
+      <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-h" hidden></div>
       <p class="sr" id="say" role="status"></p><p class="sr" id="alarm" role="alert"></p></div>`;
     this.$ = (s) => root.querySelector(s);
     this.up = this.$('#up'); this.down = this.$('#down');
@@ -39,8 +41,20 @@ export class Stage {
     this.rope = new Rope(this.$('#rope'), { calm: this.calm, onLine: (y, D) => this.wipe(y, D) });
     this.rope.scene({ ...SCENES.them, line: 1 - this.edge, now: true });
     this.$('#stop').onclick = onStop;
+    this.figure = new Figure(this.$('#me'), press ? 'seated' : move); this.low = 0; this.pose(0);
+    root.querySelector('h1').focus({ preventScroll: true });
+    this.onKey = (e) => { // while the dialog is open the keyboard stays in it, and Escape is the same as its last button
+      const el = this.$('#sheet');
+      if (!el || el.hidden || !['Escape', 'Tab'].includes(e.key)) return;
+      e.preventDefault();
+      if (e.key === 'Escape') return this.$('#shut').click();
+      const all = [...el.querySelectorAll('button, a')], i = all.indexOf(document.activeElement);
+      all.at(e.shiftKey ? Math.max(0, i) - 1 : (i + 1) % all.length).focus();
+    };
+    document.addEventListener('keydown', this.onKey);
     this.watch = new ResizeObserver(() => this.refit());
     this.watch.observe(this.$('.stage'));
+    this.$('.stage').classList.toggle('large', parseFloat(getComputedStyle(document.documentElement).fontSize) > 23); // very large letters: only what matters stays
     if (!motion && !quiet) this.fact(t('one_voice'));
     bar(INK.call);
   }
@@ -81,15 +95,15 @@ export class Stage {
   get edge() { return this.rope.W > this.rope.H ? 0.23 : 0.28; }
   scene(name, more = {}) {
     if (name === 'them') more = { line: 1 - this.edge, ...more };
-    if (name === 'you') more = { line: this.edge, ...more };
+    if (name === 'you' || name === 'miss') more = { line: this.edge, ...more };
     const el = this.$('.stage');
     el.dataset.side = name; el.dataset.low = LOW_TEXT[name];
     this.rope.scene({ ...SCENES[name], ...more });
     bar(name === 'you' ? INK.call : SCENES[name].top);
   }
   cue(phase) {
-    if (!this.motion && ['call', 'answer'].includes(phase)) return t(`cue.${phase}_v`);
-    if (this.press && ['call', 'answer'].includes(phase)) return t(`cue.${phase}_press`);
+    if (!this.motion && this.press && ['call', 'answer'].includes(phase)) return t(`cue.${phase}_v`);
+    if (this.press && this.motion && ['call', 'answer'].includes(phase)) return t(`cue.${phase}_press`);
     if (this.quiet && phase === 'answer') return t('cue.answer_q');
     if (this.press && phase.startsWith('warm')) return t(`cue.${phase === 'warm' ? 'warm_sit' : 'warm_sit_a'}`);
     return t(`cue.${phase}`);
@@ -100,15 +114,14 @@ export class Stage {
     Object.assign(this.state, p);
     if (this.gone) return;
     const s = this.state;
-    if (p.phase === 'set') { this.rope.begin({ total: p.target, single: !this.motion || this.quiet }); this.lit(null); }
+    if (p.phase === 'set') { this.rope.begin({ total: p.target, single: !this.motion || this.quiet }); }
     else if (p.phase) this.phase(p);
     if (p.set) this.text('#set', t('set_n', { a: s.set, b: s.sets }));
     if (p.good != null) { this.$('#count').hidden = false; this.text('#count b', String(p.good)); this.text('#togo', t('to_go', { n: Math.max(0, s.target - s.rep) })); }
     if (p.why) {
       this.rope.tie(p.why);
-      this.lit(p.why);
       const bad = p.counted ? '' : t(`why.${p.why}`);
-      this.fact(bad);
+      this.fact(p.why === 'nothing' ? bad : ''); // the others get a scene of their own
       if (bad) this.announce(bad);
       this.label();
     }
@@ -121,10 +134,6 @@ export class Stage {
     if (p.saaras) this.$('#heard').innerHTML = `Saaras: <q lang="${this.lang}">${esc(p.saaras)}</q>${p.saarasMs ? ` ${secs(p.saarasMs)}` : ''}`;
     if (p.prism) this.$('#heard').insertAdjacentHTML('beforeend', `. Prism: ${esc(p.prism)}`);
   }
-  lit(why) {
-    this.$('#w-voice').classList.toggle('on', ['both', 'voice-only', 'no-move', 'apart'].includes(why));
-    this.$('#w-body').classList.toggle('on', ['both', 'body-only', 'no-voice', 'apart'].includes(why));
-  }
   /** The picture in words, for people who do not see it. */
   label() {
     const s = this.state;
@@ -134,17 +143,20 @@ export class Stage {
   phase(p) {
     const s = this.state, side = SIDE[p.phase];
     clearInterval(this.clock);
-    if (side !== 'breath' && side !== 'rest') this.free(this.up, ''), this.free(this.down, '');
+    // The word that leaves stays where it is, and the rope wipes it away.
+    if (side !== 'breath' && side !== 'rest') for (const h of [this.up, this.down]) if (h.querySelector('.band').hidden) this.free(h, '');
+    this.guide(p.phase);
     if (side !== 'breath') { this.$('#marks').hidden = true; if (this.rope.mode === 'breath') this.rope.breath(null); }
     this.$('.foot').hidden = side === 'alert';
     this.$('.topbar').hidden = side === 'alert' || side === 'rest';
     this.$('#count').hidden = !['call', 'answer', 'line', 'repeat'].includes(p.phase) || s.good == null || !!s.resting;
-    if (p.phase === 'call') { this.lit(null); s.resting = false; }
-    if (['rest', 'breath', 'cool'].includes(p.phase)) { this.fact(''); }
+    if (p.phase === 'call') { s.resting = false; }
+    if (['rest', 'breath', 'cool', 'miss'].includes(p.phase)) this.fact('');
     if (p.phase !== 'rest') this.sheet(null);
     switch (p.phase) {
       case 'breathing': return this.breathStart(p);
       case 'result': return this.result(p);
+      case 'miss': return this.miss(p.missed);
       case 'rest': s.resting = true; return this.rest(p);
       case 'cool-in': case 'cool-out': {
         this.scene('rest', { line: p.phase === 'cool-in' ? 0.3 : 0.62, over: p.phase === 'cool-in' ? 3800 : 5800, sag: 0.02 });
@@ -154,9 +166,33 @@ export class Stage {
       case 'ask': case 'pain': this.scene('alert'); return;
       default:
     }
-    this.scene(side);
+    this.scene(side); this.keepPlace();
     const talk = ['intro', 'practice', 'warm', 'start', 'breath', 'done'].includes(p.phase) && (p.say ?? '').length > 14;
     this.word(side === 'you' ? this.down : this.up, this.cue(p.phase), p.say, talk);
+  }
+  /** Why the last one did not count: as large as the word it replaces, and the sun goes out. */
+  miss(why) {
+    const voice = why !== 'no-voice', body = why !== 'no-move';
+    this.scene('miss');
+    this.free(this.down, `<p class="miss">${t(`why.${why}`)}</p><p class="two" aria-hidden="true"><span class="strand v${voice ? ' on' : ''}">${t('s_voice')}</span><span class="strand b${body ? ' on' : ''}">${t('s_body')}</span></p>`);
+  }
+  /** After a button has gone, the reader's place would fall back to the start of the page. */
+  keepPlace() { if (!document.activeElement || document.activeElement === document.body) this.root.querySelector('h1')?.focus({ preventScroll: true }); }
+
+  // ---------- the small figure ----------
+  /** 0 is up, 1 is down. With a motion sensor it copies you: it is what the phone feels. */
+  pose(k) { this.low = k; this.figure.pose(k); }
+  /** Without a sensor it shows the way instead: down on the call, up on the answer. */
+  guide(phase) {
+    const on = ['start', 'call', 'answer', 'hold', 'miss', 'warm', 'warm-answer'].includes(phase);
+    this.$('#heard').hidden = on && phase !== 'start' && this.$('#heard').textContent === t('offline'); // said once is enough while you move
+    this.$('#me').hidden = !on; this.$('.stage').classList.toggle('with-me', on);
+    if (this.motion) return;
+    cancelAnimationFrame(this.raf);
+    const to = this.press ? (phase === 'answer' ? 0 : 1) : phase === 'call' || phase === 'hold' ? 1 : 0;
+    if (this.calm) return this.pose(to);
+    const from = this.low, t0 = performance.now(), go = (now) => { const p = Math.min(1, (now - t0) / 900); this.pose(from + (to - from) * p * p * (3 - 2 * p)); if (p < 1) this.raf = requestAnimationFrame(go); };
+    this.raf = requestAnimationFrame(go);
   }
   /** Your voice, as loud as the microphone hears it: the strand shakes and the word grows wider. */
   voice(level) {
@@ -165,7 +201,10 @@ export class Stage {
     const w = Math.round((82 + 18 * Math.min(1, level * 1.3)) / 3) * 3;
     if (w !== this.wide) { this.wide = w; this.root.style.setProperty('--wide', `${Math.min(100, w)}%`); }
   }
-  body(speed) { this.rope.live.lift = Math.max(-1, Math.min(1, speed * 1.4)); if (Math.abs(speed) > 0.05) this.rope.wake(); }
+  body(speed, lift = 0) {
+    const k = Math.min(1, Math.max(0, this.press ? 1 - lift / 0.3 : -lift / 0.3));
+    if (Math.abs(k - this.low) > 0.02 && !this.$('#me').hidden) this.pose(k);
+    this.rope.live.lift = Math.max(-1, Math.min(1, speed * 1.4)); if (Math.abs(speed) > 0.05) this.rope.wake(); }
 
   // ---------- breath ----------
   breathStart(p) {
@@ -174,7 +213,8 @@ export class Stage {
     this.rope.breath({ now: 0, lo: g?.lo ?? null, hi: g?.hi ?? null, over: false });
     this.free(this.down, `<p class="cue">${t('cue.breathing')}</p><p class="word" lang="${this.lang}">${esc(p.say)}</p>`);
     const w = this.down.querySelector('.free .word');
-    fit(w, { w: w.parentElement.clientWidth, h: this.rope.H * 0.3, max: 170 });
+    const box = w.parentElement;
+    fit(w, { w: box.clientWidth, h: Math.max(60, box.clientHeight - box.querySelector('.cue').offsetHeight - 28), max: 170 });
     this.free(this.up, `<p class="big num"><span id="now">0.0</span><small>\u00A0s</small></p>`);
     this.$('.topbar').hidden = true;
     this.$('#marks').hidden = false;
@@ -199,7 +239,7 @@ export class Stage {
     const words = v ? t(v.hit ? 'r_in' : v.side === 'over' ? 'r_over' : 'r_under', { a: pct(v.lo), b: pct(v.hi) }) : '';
     this.$('.topbar').hidden = true;
     this.free(this.up, p.share == null ? '' : `<p class="big">${t(`band.${p.band}`)}</p><p class="lead"><span class="num">${pct(p.share)}</span> ${t('of_rest')}</p>`);
-    this.free(this.down, `${p.share == null ? '' : `<p class="lead">${secs(p.nowMs)} ${t('r_now')}. ${t('r_rest', { s: secs(p.restMs) })}</p><p>${words}</p>`}<p class="next"><span>${t(p.last ? 'next_time' : 'next')}</span> ${this.change(c)}</p>`);
+    this.free(this.down, `<p class="next huge"><span>${t(p.last ? 'next_time' : 'next')}</span>${this.change(c)}</p>${words ? `<p class="lead">${words}</p>` : ''}`);
     this.announce(`${p.share == null ? '' : `${t(`band.${p.band}`)}, ${pct(p.share)} ${t('of_rest')}`}. ${words} ${t(p.last ? 'next_time' : 'next')}: ${c.to}`);
   }
   change(c) { return c.to === c.from ? `<b>${c.to}</b> <span>${t('same')}</span>` : `<b><s>${c.from}</s> ${c.to}</b>`; }
@@ -207,7 +247,7 @@ export class Stage {
   // ---------- rest ----------
   rest(p) {
     this.scene('rest', this.rope.H < 700 ? { line: 0.32 } : {});
-    this.free(this.up, `<p class="cue">${t('cue.rest')}</p><p class="big" id="back"></p><p class="small" id="est"></p>`);
+    this.free(this.up, `<p class="cue">${t('cue.rest')}</p><p class="big" id="back"></p><p id="est"></p>`);
     this.nextSet(p.broke);
     const twin = this.session()?.twin, from = p.restFrom ?? this.state.restFrom, now = () => this.session()?.io.now() ?? 0;
     const tick = () => {
@@ -215,7 +255,8 @@ export class Stage {
       if (!se || !this.$('#back')) return;
       if (twin && !this.quiet) {
         const g = twin.guess({ ms: Math.max(0, now() - (se.lastRep ?? now())) });
-        this.text('#back', t('rest_back', { n: Math.round(Math.min(1, g.share) * 100) })); this.text('#est', t('rest_est'));
+        const left = Math.ceil(((se.restUntil ?? now()) - now()) / 5000) * 5; // a whole line follows, so this is honest: about
+        this.text('#back', left > 0 ? t('rest_left', { s: left }) : t('rest_line')); this.text('#est', t('rest_back', { n: Math.round(Math.min(1, g.share) * 100) }));
         this.rope.scene({ sag: 0.015 + 0.09 * Math.max(0, 1 - g.share) });
       } else { this.text('#back', `${Math.max(0, Math.round((now() - from) / 1000))}\u00A0s`); }
     };
@@ -225,9 +266,9 @@ export class Stage {
     const c = this.session()?.choice, quiet = this.quiet;
     if (this.state.phase !== 'rest') return;
     this.free(this.down, `${c ? `<p class="next"><span>${t('next')}</span> ${this.change(c)}</p>
-      <div class="row"><button class="btn" id="why">${t('ask_why', { n: c.to })}</button><button class="btn" id="less" ${c.feel === 'less' ? 'aria-pressed="true"' : ''}>${t('less')}</button><button class="btn" id="more" ${c.feel === 'more' ? 'aria-pressed="true"' : ''}>${t('more')}</button></div>` : ''}
-      <p>${t(quiet ? 'rest_quiet' : broke ? 'rest_broke' : 'rest_rule')}</p>${quiet ? `<button class="btn fill" id="go">${t('ready')}</button>` : `<button class="btn" id="longer" style="justify-self:start">${t('longer')}</button>`}`);
-    if (!quiet) this.$('#longer').onclick = () => { this.session()?.moreRest?.(); this.$('#longer').disabled = true; this.announce(t('longer_ok')); };
+      <div class="row"><button class="btn" id="why">${t('ask_why', { n: c.to })}</button><button class="btn" id="less" ${c.feel === 'less' ? 'aria-pressed="true"' : ''}>${t('less')}</button><button class="btn" id="more" ${c.feel === 'more' ? 'aria-pressed="true"' : ''}>${t('more')}</button>${quiet ? '' : `<button class="btn" id="longer">${t('longer')}</button>`}</div>` : ''}
+      <p class="rule">${t(quiet ? 'rest_quiet' : broke ? 'rest_broke' : 'rest_rule')}</p>${quiet ? `<button class="btn fill" id="go">${t('ready')}</button>` : ''}`);
+    if (this.$('#longer')) this.$('#longer').onclick = () => { this.session()?.moreRest?.(); this.$('#longer').disabled = true; this.announce(t('longer_ok')); };
     if (c) {
       this.$('#why').onclick = () => this.why();
       for (const w of ['less', 'more']) this.$(`#${w}`).onclick = () => { this.session().feel(w); this.announce(`${t('next')}: ${this.session().choice.to}`); this.$(`#${w}`)?.focus(); };
@@ -244,11 +285,12 @@ export class Stage {
   sheet(html) {
     const el = this.$('#sheet'), was = !el.hidden;
     el.hidden = !html;
-    if (!html) { if (was) this.$('#why')?.focus(); return; }
+    for (const x of ['.half.up', '.half.down', '.topbar', '.foot']) this.$(x).inert = !!html;
+    if (!html) { if (was) (this.$('#why') ?? this.root.querySelector('h1')).focus({ preventScroll: true }); return; }
     el.innerHTML = html;
+    el.querySelector('h2').id = 'sheet-h';
     el.querySelector('h2').focus();
     this.$('#shut').onclick = () => this.sheet(null);
-    el.onkeydown = (ev) => { if (ev.key === 'Escape') this.sheet(null); };
   }
 
   // ---------- are you okay? ----------
@@ -257,7 +299,7 @@ export class Stage {
       const pain = kind === 'pain', spent = kind === 'spent';
       this.scene('alert');
       const head = t(pain ? 'cue.pain' : spent ? 'cue.spent' : kind === 'stop' ? 'paused' : 'cue.ask');
-      const f = this.free(this.down, `<h2 class="big" tabindex="-1">${head}</h2><p>${pain ? t('pain_p') : spent ? t('spent_p') : t('say_too')}</p>
+      const f = this.free(this.down, `<h2 class="big" tabindex="-1">${head}</h2><p>${pain ? t('pain_p') : spent ? t('spent_p') : this.session()?.io.canHear?.() ? t('say_too') : t('tap_too')}</p>
         <div class="stack">${pain ? `<a class="btn fill" href="tel:112">${t('call_112')}</a>` : `<button class="btn fill" id="ok">${t('im_ok')}</button>`}${pain || spent ? '' : `<button class="btn" id="hold">${t('rest_first')}</button>`}<button class="btn" id="end">${t('finish')}</button></div>${ms ? `<p class="small">${t('auto')}</p>` : ''}`);
       this.text('#alarm', `${head}. ${pain ? t('pain_p') : ''}`);
       if (this.$('#ok')) this.$('#ok').onclick = () => done('continue');
@@ -273,7 +315,7 @@ export class Stage {
     this.sheet(`<h2 tabindex="-1">${t('paused')}</h2><p>${t('paused_p')}</p><button class="btn fill" id="shut">${t('resume')}</button>`);
     this.$('#shut').onclick = resume;
   }
-  close() { this.gone = true; clearInterval(this.clock); this.watch.disconnect(); this.rope.close(); this.root.style.removeProperty('--wide'); }
+  close() { this.gone = true; clearInterval(this.clock); cancelAnimationFrame(this.raf); document.removeEventListener('keydown', this.onKey); this.watch.disconnect(); this.rope.close(); this.root.style.removeProperty('--wide'); }
 }
 
 /** One decision, told as short sentences. Used on the stage and again on the summary. */

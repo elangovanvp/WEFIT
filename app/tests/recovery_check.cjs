@@ -1,4 +1,4 @@
-// What happens when things go wrong: a phone call, a missing file, a bad link, no network, a dead page.
+// What happens when things go wrong: a phone call, a missing file, a bad link, no network, a dead page, a friend's voice note.
 // Needs Playwright and a running server. About 30 seconds.  node tests/recovery_check.cjs http://localhost:8321
 const { chromium } = require('playwright');
 const B = process.argv[2] || 'http://localhost:8321', out = [];
@@ -35,6 +35,14 @@ const phase = (p, x, t = 25000) => p.waitForFunction((x) => window.wefit?.state.
     await c.setOffline(true); const t0 = Date.now(); await p.reload().catch(() => {}); await p.waitForSelector('[data-go=demo]', { timeout: 8000 }).catch(() => {});
     const fonts = await p.evaluate(async () => { await document.fonts.ready; return [...document.fonts].filter((f) => f.status === 'loaded').length; }).catch(() => 0);
     say(await p.isVisible('[data-go=demo]'), 'opens without network', JSON.stringify({ kept, ms: Date.now() - t0, fonts }));
+  })();
+  await (async () => { // a friend's voice note: a bad file, a good one, sent on, and deleted
+    const p = await page(), pack = await (await fetch(`${B}/api/pack/hi`)).json(), note = { name: 'note.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from(await (await fetch(B + pack.answer.clips.normal)).arrayBuffer()) };
+    await p.goto(`${B}/?lang=hi&ui=en#crew`); await p.fill('#name', 'A friend'); await p.check('#agree');
+    await p.setInputFiles('#file', { name: 'bad.ogg', mimeType: 'audio/ogg', buffer: Buffer.from('no sound') }); await p.waitForFunction(() => document.querySelector('#msg').textContent.includes('no clear'), null, { timeout: 8000 });
+    await p.setInputFiles('#file', note); await p.waitForSelector('[data-play]', { timeout: 8000 }).catch(() => {}); const kept = await p.locator('[data-play]').count();
+    await p.click('[data-del]').catch(() => {}); await p.waitForFunction(() => !document.querySelector('[data-play]'), null, { timeout: 4000 }).catch(() => {});
+    say(kept === 1 && !(await p.locator('[data-play]').count()) && !p.errs.length, "a friend's voice note is taken in and deleted", p.errs.join());
   })();
   await (async () => { // the page dies after a set, and comes back later
     const p = await page(); await p.goto(`${B}/?lang=hi&ui=en`);

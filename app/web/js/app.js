@@ -35,7 +35,7 @@ let turn = 0; // which screen we are on, so a page that loads late never opens o
 export const now = { live: null }; // the running workout, for the back button and for tests
 const page = (name) => async () => {
   const my = turn;
-  try { const p = await import('./pages.js'); if (my === turn) tidy = p[name]() ?? null; } catch (e) { console.error(e); if (my === turn) go('home', { error: t('pack_no'), back: true }); }
+  try { const p = await import('./pages.js'); if (my !== turn) return; const end = p[name](); tidy = typeof end === 'function' ? end : null; } catch (e) { console.error(e); if (my === turn) go('home', { error: t('pack_no'), back: true }); }
 };
 const routes = { home, start: () => begin({}), demo: () => begin({ demo: true }), rope: page('rope'), breath: page('breath'), crew: page('crew'), settings: page('settings') };
 /** Opens a screen. The phone's own back button works too, and it never throws a workout away. */
@@ -55,7 +55,7 @@ function home(error = '') {
     <div class="sky"><div class="nav"><b>WEFIT</b><div class="langs" role="radiogroup" aria-label="${t('voice_l')}">${Object.entries(LANGS).map(([k, v]) => `<label lang="${k}"><input type="radio" name="lang" value="${k}" ${k === me.lang ? 'checked' : ''}>${v}</label>`).join('')}</div></div>
       <p class="lead" lang="${me.lang}" id="w1">${a}</p></div>
     <canvas id="hrope" aria-hidden="true"></canvas>
-    <div class="ground"><div class="hero stack tight"><p class="shout" lang="${me.lang}" id="w2">${b}</p><p class="tag">${t('tag')}</p><p>${t('free')}</p></div>
+    <div class="ground"><div class="hero stack tight"><p class="shout" lang="${me.lang}" id="w2">${b}</p><p class="tag">${t('tag')}</p><p>${t('free')}</p><div class="phone" id="phone" hidden></div></div>
       <div class="do stack">${error ? `<p class="err" role="alert">${esc(error)}</p>${error === t('mic_no') && typeof DeviceMotionEvent !== 'undefined' ? `<button class="btn wide" id="hushgo">${t('no_mic')}</button><p class="small">${t('no_mic_s')}</p>` : ''}` : ''}
         <fieldset><legend class="sr">${t('move_l')}</legend><div class="moves">${['squat', 'chair', 'seated'].map((m) => `<label><input type="radio" name="move" value="${m}" ${m === me.move ? 'checked' : ''}><span class="fig" data-fig="${m}"></span>${t(m)}</label>`).join('')}</div></fieldset>
         <div class="stack tight"><button class="btn go" data-go="start" id="start"></button><p class="small" id="whyopen"></p>${okRecently() ? `<p class="small">${t('today')}</p>` : ''}</div>
@@ -64,6 +64,9 @@ function home(error = '') {
       <label class="check"><input type="checkbox" id="quiet" ${me.quiet ? 'checked' : ''}><span><b>${t('quiet')}</b><br>${t('quiet_s')}</span></label>
       <nav class="links">${['rope', 'breath', 'crew', 'settings'].map((x) => `<button class="btn" data-go="${x}">${t(x)}</button>`).join('')}</nav><p class="small">${t('note')}</p></div></div></div>`, { color: INK.call });
 
+  if (matchMedia('(min-width: 900px)').matches && (location.protocol === 'https:' || url.has('qr'))) { // a phone cannot open "localhost"
+    import('./qr.js').then(({ qrSvg }) => { const el = $('#phone'); if (el) { el.innerHTML = `${qrSvg(`${location.origin}/?lang=${me.lang}`)}<p><b>${t('phone_h')}</b><br>${t('phone_p')}</p>`; el.hidden = false; } }).catch(() => {});
+  }
   const paintStart = (o) => { $('#start').textContent = `${t('start', { sets: o.sets, n: o.reps })} ${t(`start_l.${me.move}`)}`; $('#whyopen').textContent = t(`open.${o.why}`); };
   paintStart(open);
   // The same rope as in the workout, already tied with your own last set.

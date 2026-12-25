@@ -34,7 +34,10 @@ export class Coach {
     this.moved = true;
     const r = this.rise.push(t, x, y, z);
     if (r != null) { this.rises.push(r); this.rises = this.rises.slice(-6); }
-    this.onBody?.(this.rise.speed ?? 0);
+    const v = this.rise.speed ?? 0, dt = Math.min(0.1, Math.max(0, (t - (this.felt ?? t)) / 1000));
+    const moving = Math.abs(v) > 0.08; // below that it is only noise
+    this.felt = t; this.lift = Math.max(-0.6, Math.min(0.6, (this.lift ?? 0) + (moving ? v * dt : 0))) * Math.exp(-dt / (moving ? 5 : 2.5)); // metres above or below where you stand, only drawn
+    this.onBody?.(v, this.lift);
   }
   /** True when the phone has not moved for a while, so it is probably lying on a table. */
   still() { return !!this.rise.still; }

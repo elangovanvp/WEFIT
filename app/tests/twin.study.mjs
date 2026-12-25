@@ -1,12 +1,13 @@
 // Does the twin size sets better than a simple rule? A study on MADE-UP people, for our own choices.
-// It says nothing about real bodies. Run it with:  node tests/twin.study.mjs [people] [seed]
+// It says nothing about real bodies. Run it with:  node tests/twin.study.mjs [people] [seed] [typical cost of one rep]
+// The twin starts from the belief that one squat costs about 5% of a breath. Give 0.03 or 0.08 to see people for whom that is wrong.
 //
 // Every person has a hidden cost for one rep and a hidden recovery time. The app never sees them.
 // In three of the four worlds the body does NOT follow the twin's own formula, to be fair to the rule.
 import { Twin } from '../web/js/twin.js';
-import { decide, opening } from '../web/js/why.js';
+import { decide, mostNow, opening } from '../web/js/why.js';
 
-const [, , PEOPLE = '60', SEED = '7'] = process.argv, SESSIONS = 9, LATE = 3;
+const [, , PEOPLE = '60', SEED = '7', CENTRE = '0.05'] = process.argv, SESSIONS = 9, LATE = 3;
 let s;
 const rand = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32), normal = () => Math.sqrt(-2 * Math.log(rand() + 1e-12)) * Math.cos(2 * Math.PI * rand());
 const WORLDS = {
@@ -20,30 +21,31 @@ function run(world, policy) {
   s = SEED * 7919;
   const W = WORLDS[world], out = { sets: 0, zone: 0, hard: 0, easy: 0, guesses: 0, hits: 0, miss: 0, led: 0 };
   for (let p = 0; p < +PEOPLE; p++) {
-    const cost = 0.05 * Math.exp(0.6 * normal()), back = 75 * Math.exp(0.5 * normal()), twin = new Twin(), past = [];
+    const cost = +CENTRE * Math.exp(0.6 * normal()), back = 75 * Math.exp(0.5 * normal()), twin = new Twin(), past = [];
     for (let day = 0; day < SESSIONS; day++) {
       const now = Date.UTC(2027, 0, 1 + day * 2), date = new Date(now).toISOString().slice(0, 10);
       twin.begin({ move: 'squat', days: day ? 2 : 0 });
       const open = opening({ move: 'squat', past, twin: policy === 'twin' ? twin : null, now });
-      let debt = 0, reps = policy === 'fixed' ? 8 : open.reps;
+      let debt = 0, tries = 0, reps = policy === 'fixed' ? 8 : open.reps;
+      const start = reps;
       for (let set = 1; set <= open.sets; set++) {
         for (let k = 1; k <= reps; k++) debt = W.rep(debt, cost, k);
-        twin.did(reps); debt = W.rest(debt, 7, back); twin.rested(7000);
+        tries += reps; twin.did(reps); debt = W.rest(debt, 7, back); twin.rested(7000);
         const share = 1 - debt, read = rand() < 0.04 ? Math.max(0.1, share * 0.5) : Math.max(0.05, share + 0.1 * normal()); // breaths vary, and some readings are nonsense
-        const guess = twin.guess(), verdict = twin.learn(read, guess), last = set === open.sets, pause = 30 + 30 * rand();
+        const guess = twin.guess(), verdict = twin.learn(read, guess), last = set === open.sets, max = mostNow(open, tries, open.sets - set), pause = 30 + 30 * rand();
         out.guesses++; out.hits += verdict.hit; out.miss += Math.abs(guess.share - read);
         if (day >= LATE) { out.sets++; out[share < 0.4 ? 'hard' : share < 0.6 ? 'zone' : 'easy']++; out.led += twin.on; }
-        const plan = policy === 'twin' && twin.on ? twin.plan({ rest: 45000, max: open.max, target: open.aim, fresh: last }).reps : null;
-        if (policy !== 'fixed') reps = decide({ reps, share: read, plan, fresh: open.fresh, max: open.max }).to;
+        const plan = policy === 'twin' && twin.on ? twin.plan({ rest: 45000, max, target: open.aim, fresh: last }).reps : null;
+        if (policy !== 'fixed') reps = decide({ reps, share: read, plan, fresh: open.fresh, max }).to;
         debt = W.rest(debt, pause, back); twin.rested(pause * 1000);
       }
-      past.push({ day: date, move: 'squat', next: reps, ended: 'done' });
+      past.push({ day: date, move: 'squat', start, tries, reps: tries, next: reps, ended: 'done' });
     }
   }
   return out;
 }
 const pc = (a, b) => `${((100 * a) / b).toFixed(0)}%`.padStart(5);
-console.log(`MADE-UP people: ${PEOPLE}, ${SESSIONS} workouts each. Sets from workout ${LATE + 1} on. The aim is a breath between 40% and 60% of rest.\n`);
+console.log(`MADE-UP people: ${PEOPLE}, one rep costs them about ${(CENTRE * 100).toFixed(0)}% of a breath, ${SESSIONS} workouts each. Sets from workout ${LATE + 1} on. The aim is a breath between 40% and 60% of rest.\n`);
 console.log('world'.padEnd(28), 'who decides'.padEnd(13), 'in zone', 'too hard', 'too easy', '| range held', 'mean miss', 'twin led');
 for (const w of Object.keys(WORLDS)) for (const policy of ['fixed', 'rule', 'twin']) {
   const r = run(w, policy);

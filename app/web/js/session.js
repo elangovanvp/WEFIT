@@ -2,7 +2,7 @@
 // `io`, so complete workouts can be tested without a phone.
 import { Caller, BANDS, bandOf, breathShare, judgeRep, median, readyToGo, syllablesBefore } from './engine.js';
 import { SilenceGuard, isChant, readWords, strange, wish } from './guard.js';
-import { Ledger, decide, flip } from './why.js';
+import { Ledger, decide, flip, mostNow } from './why.js';
 
 export const PLANS = {
   squat: { sets: 3, reps: 8, start: 'start_squat' },
@@ -40,7 +40,7 @@ export class Session {
     this.phase = 'intro';
     this.set = 0; this.rep = 0; this.good = 0; this.target = this.plan.reps;
     this.lag = 0; // delay of this phone and headset, learned in the practice round
-    this.used = new Map(); this.rest = usual; this.known = !!usual; this.told = {}; this.halted = false;
+    this.used = new Map(); this.rest = usual; this.known = !!usual; this.told = {}; this.halted = false; this.explained = new Set();
     this.ledger = new Ledger();
     this.sum = {
       move, reps: 0, voiceOnly: 0, tries: 0, heardBySaaras: 0, writtenBySaaras: 0, missedWhy: {}, breaths: [], rests: [], marks: [],
@@ -68,6 +68,7 @@ export class Session {
   }
 
   async run() {
+    const from = this.io.now();
     while (this.phase !== 'end') {
       try { await this[this.phase](); }
       catch (e) {
@@ -77,7 +78,7 @@ export class Session {
     }
     this.over = true;
     this.io.overhear?.(null);
-    this.sum.sets = this.set + (this.halfSet ? 1 : 0);
+    this.sum.sets = this.set + (this.halfSet ? 1 : 0); this.sum.seconds = Math.round((this.io.now() - from) / 1000);
     this.sum.next = this.ledger.last('set')?.to ?? this.target;
     if (this.twin) this.sum.facts = this.twin.facts();
     return this.sum;
@@ -150,7 +151,7 @@ export class Session {
 
   async start() {
     if (this.rest) this.io.show({ restMs: this.rest.ms });
-    const key = this.move === 'seated' && this.hasMotion ? 'start_press' : this.plan.start;
+    const key = this.move === 'seated' && this.hasMotion ? 'start_press' : this.move === 'squat' && !this.hasMotion && this.pack.say.start_free ? 'start_free' : this.plan.start; // without a motion sensor nobody has to hold the phone
     this.io.show({ phase: 'start', say: this.pack.say[key].text, target: this.target, sets: this.plan.sets });
     await this.do(this.io.say(key));
     if (this.hasMotion && this.move === 'chair' && !this.demo) await this.tell('hold');
@@ -190,6 +191,7 @@ export class Session {
     this.io.hit(j.counted);
     this.io.show({ rep: this.rep, good: this.good, counted: j.counted, why: j.why, total: this.sum.reps });
 
+    if (!j.counted) await this.missed(j.why);
     const g = this.guard.answer({ heard: a.heard, moved: a.riseAt != null });
     if (g === 'ask') throw new Interrupt('ask');
     if (g === 'nudge' && !this.quiet && this.rep - (this.told.nudge ?? -9) >= 4) { this.told.nudge = this.rep; await this.tell('nudge'); }
@@ -204,6 +206,16 @@ export class Session {
     await this.do(this.io.wait(this.caller.gapMs));
   }
 
+  /** A rep that did not count gets a moment of its own, or nobody would know why. The first of its kind in a set is also said aloud. */
+  async missed(why) {
+    const key = { 'no-move': 'miss_move', 'no-voice': 'miss_voice', apart: 'miss_apart' }[why], from = this.io.now(), id = `${this.set}${why}`;
+    if (!key) return; // nothing at all came: the silence guard takes care of that
+    const first = !this.explained.has(id);
+    this.explained.add(id);
+    this.io.show({ phase: 'miss', missed: why });
+    if (first && this.pack.say[key]) await this.do(this.io.say(key));
+    await this.do(this.io.wait((first ? 2600 : 1500) - (this.io.now() - from)));
+  }
   async longLine() {
     const line = this.lineNear(this.caller.rung);
     if (!this.told.repeat) { this.told.repeat = true; await this.tell('repeat'); }
@@ -243,7 +255,7 @@ export class Session {
       this.sum.breaths.push({ set: this.set, ms: Math.round(now.ms), restMs: Math.round(this.rest.ms), share: s.share, band, by: s.by, ...(guess ? { lo: guess.lo, hi: guess.hi, guess: guess.share } : {}) });
       if (guess && sure) verdict = this.twin.learn(s.share, guess, this.day);
     }
-    const last = this.set >= this.plan.sets, restMs = this.restGuess(), how = { rest: restMs, max: this.mostNow(last), target: this.opening?.aim, fresh: last };
+    const last = this.set >= this.plan.sets, restMs = this.restGuess(), how = { rest: restMs, max: mostNow(this.opening ?? {}, this.sum.tries, this.plan.sets - this.set), target: this.opening?.aim, fresh: last };
     const input = {
       reps: this.target, share: s.share, sure, plan: verdict && this.twin.on ? this.twin.plan(how).reps : null,
       lost: this.target - this.good, tries: this.target, fresh: !!this.opening?.fresh, halted: this.halted, max: how.max,
@@ -285,11 +297,6 @@ export class Session {
     this.sum.feel = way;
     this.io.show({ choice: this.choice });
     return this.choice;
-  }
-  /** The most reps for the next set. What is left for today is shared by the sets that are left. */
-  mostNow(last) {
-    const max = this.opening?.max, room = this.opening?.room;
-    return last || !Number.isFinite(room) ? max : Math.min(max, Math.max(4, Math.floor((room - this.sum.tries) / (this.plan.sets - this.set))));
   }
   /** How long you usually rest, so the plan counts on your rest and not on a made-up one. */
   restGuess() { return (this.sum.rests.length ? median(this.sum.rests) : 40) * 1000; }
