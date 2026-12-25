@@ -105,3 +105,21 @@ export class SilenceGuard {
     return this.missed >= 2 ? 'ask' : 'ok';
   }
 }
+
+// What someone may say while resting, or when asked "all okay?". Single words match from their start.
+const WISH = {
+  no: ['नहीं', 'नही', 'मत', 'இல்ல', 'வேண்டாம்', 'முடியா', 'no', 'not', 'नो'],
+  why: ['क्यों', 'क्यूँ', 'क्यूं', 'ஏன்', 'why', 'kyun', 'kyon'],
+  less: ['कम', 'आसान', 'थक', 'थका', 'धीरे', 'मुश्किल', 'भारी', 'और नहीं', 'ज़्यादा है', 'ज्यादा है', 'ज़्यादा हो', 'குறை', 'கஷ்ட', 'மெதுவா', 'சோர்', 'less', 'easier', 'tired', 'slower', 'too much'],
+  more: ['और', 'ज़्यादा', 'ज्यादा', 'बढ़ा', 'இன்னும்', 'கூட்ட', 'அதிக', 'more', 'harder'],
+  yes: ['हाँ', 'हां', 'ठीक', 'चलो', 'चलें', 'ओके', 'ஆமா', 'சரி', 'நல்லா', 'நலம்', 'போகலாம்', 'ஓகே', 'yes', 'okay', 'ok', 'fine'],
+};
+/** 'pain', 'stop', 'no', 'why', 'less', 'more', 'yes' or null. The safe meaning always wins. */
+export function wish(text) {
+  const said = tidy(text), words = said.split(' ');
+  const read = readWords(text, '');
+  if (read === 'pain' || read === 'stop') return read;
+  const has = (list) => list.some((w) => (tidy(w).includes(' ') ? said.includes(tidy(w)) : words.some((x) => x.startsWith(tidy(w)))));
+  if (has(WISH.less)) return 'less';
+  return ['why', 'no', 'more', 'yes'].find((k) => has(WISH[k])) ?? null;
+}

@@ -1,0 +1,108 @@
+// The pages you read when you are not moving: your rope, your breath twin, your crew, settings.
+import { Coach } from './coach.js';
+import { Crew } from './crew.js';
+import { Player } from './player.js';
+import { Rope } from './rope.js';
+import { Twin, ZONE } from './twin.js';
+import { clips, dayOf, daysSince, wipe } from './store.js';
+import { UI, phoneUi, setUi, t, ui } from './text.js';
+import { $, LANGS, app, esc, pct, screen } from './ui.js';
+import { day } from './summary.js';
+import { curve, reportCard } from './charts.js';
+import { getPack, go, keep, me } from './app.js';
+
+const PAPER = { color: '#fff0cf' };
+const page = (h, body) => screen(`<div class="page"><div class="nav"><button class="link" data-go="home">${t('back')}</button></div><h1>${h}</h1>${body}</div>`, PAPER);
+const near = (s) => (s < 90 ? `${Math.round(s / 5) * 5}\u00A0s` : `${(s / 60).toFixed(1)}\u00A0min`);
+
+/** All workouts on one long rope. It never breaks and never starts again. */
+export function rope() {
+  const all = me.sessions, knots = all.reduce((a, s) => a + s.reps, 0), f = all.filter((s) => s.facts && s.breaths?.length), a = f.at(-1)?.facts.perRep.mid, b = f[0]?.facts.perRep.mid;
+  page(knots ? t('rope_h', { n: knots }) : t('rope'), `<p>${t(knots ? 'rope_p' : 'rope_0')}</p>
+    ${f.length ? `<p class="lead">${t('cost_h', { a: pct(a) })} ${f.length > 2 ? t('cost_b', { b: pct(b) }) : ''}</p>` : ''}
+    <ol class="log labels">${all.map((s, i) => `<li><p class="small">${t('day_n', { n: s.n ?? i + 1 })}, ${day(s.day, { day: 'numeric', month: 'short' })}. ${t(s.move)}, ${t('n_reps', { n: s.reps })}</p>${s.marks?.length ? `<canvas data-i="${i}" style="width:100%;height:56px;display:block" role="img" aria-label="${t('n_reps', { n: s.reps })}"></canvas>` : ''}${s.verse ? `<p class="lead" lang="${s.lang}">${s.verse.map(esc).join('<br>')}</p>` : ''}</li>`).reverse().join('')}</ol>
+    ${knots ? '' : `<button class="btn go" data-go="start">${t('try_real')}</button>`}`);
+  for (const c of app.querySelectorAll('canvas[data-i]')) { const m = all[+c.dataset.i].marks.flat(), d = Math.min(2, devicePixelRatio || 1); c.width = c.clientWidth * d; c.height = 56 * d; const g = c.getContext('2d'); g.scale(d, d); Rope.print(g, { x: 0, y: 28, w: c.clientWidth, marks: m, total: Math.max(8, m.length), thick: 26 }); }
+}
+
+/** Humdum: what it believes about your breath, how often it was right, and "what if?". */
+export function breath() {
+  const twin = new Twin(me.twin ?? {}), move = me.move;
+  twin.begin({ move, days: daysSince(me.sessions.at(-1)?.day) });
+  const f = twin.facts(), g = twin.guesses.filter((x) => x.move === move), last = me.sessions.findLast((s) => s.move === move), range = (r, how) => t('tw_likely', { a: how(r.lo), b: how(r.hi) });
+  const state = twin.on ? 'tw_on' : twin.trust.scored >= 5 ? 'tw_lost' : 'tw_off';
+  page(t('tw_h'), `<p>${t('tw_mean')}</p>
+    ${g.length ? `<section class="stack tight">${reportCard(g)}<p><b>${t(state)}</b></p></section>
+      <section class="stack tight"><h2>${t(move)}</h2><p class="lead">${t('tw_cost', { a: pct(f.perRep.mid) })}</p><p class="small">${range(f.perRep, pct)}</p><p class="lead">${t('tw_back', { s: near(f.halfBack.mid) })}</p><p class="small">${range(f.halfBack, near)}</p></section>` : `<p class="lead">${t('tw_0')}</p>`}
+    <section class="stack tight"><h2>${t('tw_try')}</h2>
+      <label>${t('tw_reps')}: <b id="nr"></b><input type="range" id="r" min="4" max="15" value="${last?.next ?? 8}"></label>
+      <label>${t('tw_rest')}: <b id="ns"></b><input type="range" id="s" min="15" max="120" step="5" value="40"></label>
+      <p><b>${t('tw_line', { sets: 3 })}</b></p><div id="curve"></div><p id="end" role="status"></p></section>
+    <p class="small">${t('tw_people')} ${t('tw_not')}</p>`);
+  const draw = () => {
+    const c = twin.curve({ sets: 3, reps: +$('#r').value, restMs: +$('#s').value * 1000 }), e = c.at(-1);
+    $('#nr').textContent = $('#r').value; $('#ns').textContent = $('#s').value;
+    $('#curve').innerHTML = curve(c, 3);
+    $('#end').textContent = `${t('tw_end', { a: pct(e.share), b: pct(e.lo), c: pct(e.hi) })} ${t(e.share < ZONE.low ? 'w.low' : e.share >= ZONE.high ? 'w.high' : 'w.mid')}`;
+  };
+  $('#r').oninput = draw; $('#s').oninput = draw; draw();
+}
+
+export async function crew() {
+  page(t('crew'), `<p>${t('crew_p')}</p>
+    <div><label class="check"><input type="checkbox" id="on" ${me.crewOn ? 'checked' : ''}><span>${t('crew_on')}</span></label><label class="check"><input type="checkbox" id="savev" ${me.saveVoice ? 'checked' : ''}><span>${t('crew_save')}</span></label></div>
+    <div id="who"></div>
+    <section class="stack"><h2>${t('friend')}</h2><label class="stack tight"><span>${t('friend_n')}</span><input class="field" id="name" maxlength="24" autocomplete="off"></label>
+    <label class="check"><input type="checkbox" id="agree"><span>${t('friend_ok')}</span></label><button class="btn wide" id="rec">${t('rec')}</button><p id="msg" role="status"></p></section>`);
+  $('#on').onchange = (e) => { me.crewOn = e.target.checked; keep(); };
+  $('#savev').onchange = (e) => { me.saveVoice = e.target.checked; keep(); };
+  $('#rec').onclick = () => { const name = $('#name').value.trim(); if (!name || !$('#agree').checked) { $('#msg').textContent = t('rec_need'); return; } record(name); };
+  const all = await clips.all();
+  if (!$('#who')) return;
+  $('#who').innerHTML = all.length ? `<ul class="log">${all.map((c) => `<li class="row between"><span><b>${c.name ? esc(c.name) : t('me')}</b>${esc(c.day)}, ${LANGS[c.lang]}</span><span class="row"><button class="btn" data-play="${c.id}">${t('play')}</button><button class="btn" data-del="${c.id}">${t('del')}</button></span></li>`).join('')}</ul>` : `<p>${t('crew_0')}</p>`;
+  for (const b of app.querySelectorAll('[data-play]')) b.onclick = () => {
+    const ctx = new AudioContext(), p = new Player(ctx);
+    p.start(new Crew(p, {}).toClip(all.find((c) => c.id === +b.dataset.play).pcm));
+    setTimeout(() => ctx.close(), 3000);
+  };
+  for (const b of app.querySelectorAll('[data-del]')) b.onclick = async () => { await clips.remove(+b.dataset.del); go('crew', { back: true }); };
+}
+async function record(name) {
+  const say = (x) => { if ($('#msg')) $('#msg').textContent = x; }, ctx = new AudioContext();
+  $('#rec').disabled = true;
+  let stream;
+  try {
+    const pack = await getPack(me.lang);
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } });
+    const coach = new Coach({ ctx, player: new Player(ctx), ear: null, pack, show() {}, choose() {} });
+    await coach.openMic(ctx.createMediaStreamSource(stream));
+    say(t('hush'));
+    await coach.calibrate(900);
+    say(`${t('rec_now')}: ${pack.answer.text}!`);
+    const a = await coach.listen({ kind: 'rep', line: pack.answer, patient: true });
+    coach.close();
+    if (!a.heard) { say(t('rec_no')); return; }
+    await clips.add({ lang: me.lang, day: dayOf(), name, pcm: a.pcm });
+    go('crew', { back: true });
+  } catch { say(t('mic_no')); } finally { if ($('#rec')) $('#rec').disabled = false; stream?.getTracks().forEach((x) => x.stop()); ctx.close().catch(() => {}); }
+}
+
+export function settings() {
+  const pick = (name, list, now) => `<div class="pick">${list.map(([k, v]) => `<label ${name === 'ui' ? `lang="${k}"` : ''}><input type="radio" name="${name}" value="${k}" ${String(k) === String(now) ? 'checked' : ''}>${v}</label>`).join('')}</div>`;
+  page(t('settings'), `<fieldset><legend>${t('screen')}</legend>${pick('ui', Object.entries(UI), ui())}</fieldset>
+    <fieldset><legend>${t('goal')}</legend>${pick('goal', [2, 3, 4, 5].map((n) => [n, n]), me.goal)}</fieldset>
+    <section class="stack"><h2>${t('priv_h')}</h2><ul class="plain">${t('priv').map((x) => `<li>${esc(x)}</li>`).join('')}</ul></section>
+    <button class="btn wide" id="wipe">${t('wipe')}</button><p class="small soft">${t('made')} ${t('note')}</p>`);
+  app.onchange = ({ target }) => {
+    if (target.name === 'ui') { me.ui = target.value; setUi(me.ui); keep(); go('settings', { back: true }); $(`[name=ui][value=${me.ui}]`).focus(); }
+    if (target.name === 'goal') { me.goal = +target.value; keep(); }
+  };
+  let armed = false;
+  $('#wipe').onclick = async ({ target }) => {
+    if (!armed) { armed = true; target.textContent = t('sure'); return; }
+    await wipe();
+    for (const k of Object.keys(me)) if (!['lang', 'ui', 'move'].includes(k)) delete me[k];
+    Object.assign(me, { goal: 3, active: 'some', crewOn: true, sessions: [], ui: me.ui ?? phoneUi() });
+    target.textContent = t('wiped'); target.disabled = true;
+  };
+}

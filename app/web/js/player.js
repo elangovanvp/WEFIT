@@ -5,7 +5,7 @@ export class Player {
     this.ctx = ctx;
     this.out = ctx.createDynamicsCompressor();
     this.out.connect(ctx.destination);
-    this.cache = new Map(); this.playing = new Set();
+    this.cache = new Map(); this.playing = new Set(); this.loaded = new Set();
     this.noise = ctx.createBuffer(1, ctx.sampleRate * 0.3, ctx.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -18,7 +18,7 @@ export class Player {
         for (let i = 0; i < 3; i++) {
           try {
             const r = await fetch(url, { signal: AbortSignal.timeout(9000) });
-            if (r.ok) return trim(await this.ctx.decodeAudioData(await r.arrayBuffer()));
+            if (r.ok) { const clip = trim(await this.ctx.decodeAudioData(await r.arrayBuffer())); this.loaded.add(url); return clip; }
             if (r.status === 404 || r.status === 503) break; // the server already retried
           } catch { /* weak network, try again */ }
           await new Promise((ok) => setTimeout(ok, 600 * (i + 1)));

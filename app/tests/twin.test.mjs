@@ -1,0 +1,145 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { MODEL, TRUST, Twin, Usual, ZONE } from '../web/js/twin.js';
+import { LIMITS, byRule, decide, flip, opening } from '../web/js/why.js';
+
+let seed = 11;
+const rand = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
+const normal = () => Math.sqrt(-2 * Math.log(rand() + 1e-12)) * Math.cos(2 * Math.PI * rand());
+
+/** A made-up person: `cost` of one rep, seconds to recover, and a breath that is never twice the same. */
+function live(twin, { cost, back, sessions, noise = 0.08, reps = 8 }) {
+  const seen = [];
+  for (let d = 0; d < sessions; d++) {
+    let debt = 0;
+    twin.begin({ move: 'squat', days: d ? 2 : 0 });
+    for (let s = 0; s < 3; s++) {
+      debt = 1 - (1 - debt) * Math.exp(-cost * reps); twin.did(reps);
+      debt *= Math.exp(-7 / back); twin.rested(7000);
+      seen.push(twin.learn(Math.max(0.05, 1 - debt + noise * normal())));
+      debt *= Math.exp(-40 / back); twin.rested(40000);
+    }
+  }
+  return seen;
+}
+
+test('it learns two very different people apart', () => {
+  const strong = new Twin(), tired = new Twin();
+  live(strong, { cost: 0.03, back: 40, sessions: 6 }); live(tired, { cost: 0.12, back: 120, sessions: 6 });
+  strong.begin({}); tired.begin({});
+  assert.ok(tired.facts().perRep.mid > strong.facts().perRep.mid * 2, `${tired.facts().perRep.mid} ${strong.facts().perRep.mid}`);
+  assert.ok(strong.plan().reps > tired.plan().reps + 3, `${strong.plan().reps} ${tired.plan().reps}`);
+});
+
+test('its range keeps its promise: about 8 in 10 breaths land inside', () => {
+  let hit = 0, n = 0;
+  for (let i = 0; i < 25; i++) for (const r of live(new Twin(), { cost: 0.05 * Math.exp(0.5 * normal()), back: 75 * Math.exp(0.5 * normal()), sessions: 3, noise: 0.1 })) { n++; hit += r.hit; }
+  assert.ok(hit / n > 0.7 && hit / n < 0.9, `${((100 * hit) / n).toFixed(0)}%`);
+});
+
+test('more reps always mean a lower guess, and rest a higher one', () => {
+  const t = new Twin();
+  let last = 2;
+  for (const reps of [0, 4, 8, 12, 16]) { const g = t.guess({ reps }); assert.ok(g.share < last && g.lo <= g.share && g.share <= g.hi); last = g.share; }
+  t.did(10);
+  assert.ok(t.guess({ ms: 60000 }).share > t.guess({ ms: 5000 }).share);
+});
+
+test('it may not size sets until it has been right often enough', () => {
+  const t = new Twin();
+  t.begin({ move: 'squat' });
+  let k = 0;
+  const right = () => { t.debt.fill(k++ % 2 ? 0.3 : 0.6); const g = t.guess(); return t.learn(g.share + 0.01, { ...g, lo: g.share - 0.15, hi: g.share + 0.15 }); };
+  for (let i = 1; i < TRUST.first; i++) { right(); assert.equal(t.on, false, `after ${i}`); }
+  right();
+  assert.equal(t.on, true);
+  const wrong = () => { const g = t.guess(); return t.learn(0.1, { ...g, share: 0.7, lo: 0.6, hi: 0.8 }); };
+  wrong(); assert.equal(t.on, true, 'one miss is allowed');
+  wrong(); assert.equal(t.on, false, 'two in a row and the simple rule is back');
+});
+
+test('a coin-flip forecaster is rarely trusted', () => {
+  let ever = 0;
+  for (let i = 0; i < 1500; i++) {
+    const t = Object.assign(Object.create(Twin.prototype), { trusted: {}, move: 'squat', guesses: [] });
+    let on = false;
+    for (let k = 0; k < 9; k++) {
+      const hit = rand() < 0.5, got = 0.3 + 0.4 * rand();
+      t.guesses.push({ share: got + (hit ? 0.1 : 0.25), lo: 0.1, hi: 0.4, got, hit, move: 'squat', last: 0.5 });
+      on ||= t.judge();
+    }
+    ever += on;
+  }
+  assert.ok(ever / 1500 < 0.3, `${((ever / 1500) * 100).toFixed(0)}%`);
+});
+
+test('it survives being saved, broken data, and a new movement', () => {
+  const t = new Twin();
+  live(t, { cost: 0.09, back: 60, sessions: 4 });
+  const again = new Twin(JSON.parse(JSON.stringify(t)));
+  again.begin({ move: 'squat' }); t.begin({ move: 'squat' });
+  assert.ok(Math.abs(again.guess({ reps: 8 }).share - t.guess({ reps: 8 }).share) < 0.01);
+  assert.equal(again.on, t.on);
+  assert.doesNotThrow(() => new Twin({ moves: { squat: [1, 2] }, guesses: [] }).guess({ reps: 5 }));
+  again.begin({ move: 'chair' });
+  assert.equal(again.on, false, 'trust in squats is not trust in chair stands');
+  assert.ok(JSON.stringify(t).length < 12000);
+});
+
+test('"what if" answers never change what it believes', () => {
+  const t = new Twin();
+  t.begin({}); t.did(8); t.rested(7000); t.learn(0.5);
+  const before = t.guess({ reps: 5 }).share;
+  const low = t.ifBreath(0.25, 40000).reps, high = t.ifBreath(0.9, 40000).reps;
+  assert.ok(high >= low, `${high} ${low}`);
+  assert.equal(t.guess({ reps: 5 }).share, before);
+});
+
+test('the usual resting breath is steadied by earlier days, and an unusually short one is noticed', () => {
+  const u = new Usual();
+  for (const ms of [9000, 9600, 8800, 9200, 9100]) u.add(ms, 2);
+  const today = u.add(5200, 2);
+  assert.equal(today.odd, 'short');
+  assert.ok(today.ms > 5200 && today.ms < 9200);
+  assert.equal(new Usual(JSON.parse(JSON.stringify(u))).n, 6);
+});
+
+// ---------- decisions ----------
+test('safety beats you, you beat the twin, the twin beats the rule', () => {
+  assert.deepEqual([decide({ reps: 8, share: 0.7 }).to, decide({ reps: 8, share: 0.7 }).by], [10, 'rule']);
+  assert.deepEqual([decide({ reps: 8, share: 0.7, plan: 9 }).to, decide({ reps: 8, share: 0.7, plan: 9 }).by], [9, 'twin']);
+  assert.deepEqual([decide({ reps: 8, share: 0.7, plan: 9, feel: 'less' }).to, decide({ reps: 8, share: 0.7, plan: 9, feel: 'less' }).by], [6, 'you']);
+  const spent = decide({ reps: 10, share: 0.2, plan: 14, feel: 'more' });
+  assert.deepEqual([spent.to, spent.by], [6, 'spent']);
+});
+
+test('no path adds more than two reps, or grows after a lost beat, a doubtful breath, a stop, or on day one', () => {
+  for (let share = 0; share <= 1.2; share += 0.1) for (const plan of [null, 4, 9, 15]) for (const feel of [null, 'less', 'more']) for (const reps of [4, 8, 14, 15]) {
+    const d = decide({ reps, share, plan, feel });
+    assert.ok(d.to >= LIMITS.min && d.to <= Math.min(reps + 2, LIMITS.max), JSON.stringify(d));
+    for (const hold of [{ sure: false }, { fresh: true }, { halted: true }, { lost: 4, tries: 8 }]) assert.ok(decide({ reps, share, plan, feel, ...hold }).to <= reps);
+  }
+});
+
+test('"what would have changed it" is the same rule run again', () => {
+  const input = { reps: 8, share: 0.5 }, f = flip(input);
+  assert.notEqual(decide({ ...input, share: f.share }).to, decide(input).to);
+  assert.ok(Math.abs(f.share - 0.5) <= 0.15);
+});
+
+test('a workout opens from your own last time, gently after pain or a long break', () => {
+  const now = new Date('2026-12-25').getTime(), at = (day, more) => ({ day, move: 'squat', reps: 20, next: 11, ended: 'done', ...more });
+  const open = (past, more) => opening({ move: 'squat', past, now, ...more });
+  assert.equal(open([]).why, 'first');
+  assert.equal(open([], { active: 'low' }).reps, 5);
+  assert.deepEqual([open([at('2026-12-23')]).reps, open([at('2026-12-23')]).why], [11, 'last']);
+  assert.deepEqual([open([at('2026-11-01')]).reps, open([at('2026-11-01')]).why], [8, 'away']);
+  const hurt = open([at('2026-12-23', { ended: 'pain' })]);
+  assert.ok(hurt.reps <= 5 && hurt.sets === 2 && hurt.why === 'pain');
+  assert.equal(open([at('2026-12-23')], { move: 'chair' }).why, 'new-move');
+});
+
+test('the simple rule and the zones agree with each other', () => {
+  assert.equal(byRule(8, ZONE.high), 10); assert.equal(byRule(8, ZONE.aim), 8); assert.equal(byRule(10, 0.2), 7);
+  assert.ok(MODEL.cost.seated.mid < MODEL.cost.chair.mid && MODEL.cost.chair.mid < MODEL.cost.squat.mid);
+});

@@ -141,7 +141,7 @@ test('one bad answer changes nothing, two out of three make it easier', () => {
 test('quick strong answers make it harder, and limits hold', () => {
   const c = new Caller({ rungs: [4, 6, 8], step: 0 });
   for (let i = 0; i < 40; i++) c.answer({ heard: true, broke: false, delayMs: 300, long: true });
-  assert.equal(c.rung, 8); assert.equal(c.gapMs, 300);
+  assert.equal(c.rung, 8); assert.equal(c.gapMs, 600, 'harder is a longer line, never a rush');
   for (let i = 0; i < 60; i++) c.answer({ heard: false });
   assert.equal(c.rung, 4); assert.equal(c.gapMs, 1500);
 });
@@ -154,11 +154,7 @@ test('short shouts alone never make it harder', () => {
   assert.equal(c.rung, 6);
 });
 
-test('next set grows when easy and shrinks when hard', () => {
-  const c = new Caller({ rungs: [4, 6, 8], step: 1 });
-  assert.equal(c.nextSet(10, 0.8), 12);
-  assert.equal(c.nextSet(10, 0.5), 10);
-  assert.equal(c.nextSet(10, 0.2), 7);
+test('a slow answer scores as struggling', () => {
   assert.equal(answerScore({ heard: true, broke: false, delayMs: 1500 }), -1);
 });
 

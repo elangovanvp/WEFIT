@@ -1,10 +1,12 @@
 // Everything personal stays on this phone. Nothing here is sent to a server.
 const KEY = 'wefit.v1';
-const blank = () => ({ lang: 'hi', ui: null, move: 'squat', goal: 3, okOn: null, saveVoice: false, crewOn: true, sessions: [] });
+const blank = () => ({ lang: null, ui: null, move: 'squat', goal: 3, okOn: null, active: 'some', quiet: false, saveVoice: false, crewOn: true, twin: null, usual: null, usualSyl: null, sessions: [] });
 
 export function load() {
   try { return { ...blank(), ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return blank(); }
 }
+/** Whole days since the last workout. */
+export const daysSince = (day, now = Date.now()) => (day ? Math.max(0, Math.round((new Date(dayOf(new Date(now))).getTime() - new Date(day).getTime()) / 864e5)) : 0);
 export function save(data) { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* private mode */ } }
 export function wipe() { try { localStorage.removeItem(KEY); } catch { /* private mode */ } return clips.clear(); }
 
@@ -14,7 +16,7 @@ export function mondayOf(d = new Date()) {
   m.setDate(m.getDate() - ((m.getDay() + 6) % 7));
   return m;
 }
-/** This week's workout days. The ballad never resets, and one rest pass a week counts as a day. */
+/** This week's workout days. The rope never resets, and one rest pass a week counts as a day. */
 export function week(data, today = new Date()) {
   const from = dayOf(mondayOf(today)), upto = dayOf(today);
   const days = new Set(data.sessions.filter((s) => s.day >= from && s.day <= upto && !s.demo).map((s) => s.day));

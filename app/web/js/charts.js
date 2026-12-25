@@ -1,0 +1,23 @@
+// Two pictures of the breath twin. One measure each, zero at the bottom, every value also in words.
+import { esc, pct } from './ui.js';
+import { t } from './text.js';
+
+const W = 360, L = 40, R = 8;
+const axis = (y, ticks) => ticks.map((v) => `<path d="M${L} ${y(v)}H${W - R}" stroke="var(--ink)" stroke-opacity=".18"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v * 100}%</text>`).join('');
+
+/** Each bar is a guess, made before you spoke. Each dot is what you did: filled inside the bar, hollow outside. */
+export function reportCard(guesses) {
+  const g = guesses.slice(-12), H = 190, B = 14, y = (v) => 10 + (1 - Math.min(1.1, v) / 1.1) * (H - 10 - B), step = (W - L - R) / Math.max(6, g.length), w = Math.min(20, step - 8);
+  const right = g.filter((x) => x.hit).length;
+  const marks = g.map((x, i) => { const cx = L + step * (i + 0.5); return `<g><title>${pct(x.lo)}–${pct(x.hi)}: ${pct(x.got)}</title><rect x="${cx - step / 2}" y="0" width="${step}" height="${H}" fill="transparent"/><rect x="${cx - w / 2}" y="${y(x.hi)}" width="${w}" height="${y(x.lo) - y(x.hi)}" rx="4" fill="var(--bar)" stroke="var(--ink)" stroke-width="2"/><circle cx="${cx}" cy="${y(x.got)}" r="5.5" fill="${x.hit ? 'var(--ink)' : 'var(--paper)'}" stroke="${x.hit ? 'var(--paper)' : 'var(--ink)'}" stroke-width="${x.hit ? 2 : 3}"/></g>`; }).join('');
+  return `<h3>${t('tw_score', { r: right, n: g.length })}</h3><svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(g.map((x) => `${pct(x.lo)}–${pct(x.hi)}: ${pct(x.got)}`).join('; '))}">${axis(y, [0, 0.5, 1])}${marks}</svg><p class="small">${t('tw_score_s')}</p>`;
+}
+
+/** Breath through a whole workout, as the twin expects it: the line is its best guess, the band holds 8 in 10. */
+export function curve(points, sets) {
+  const H = 190, B = 20, end = points.at(-1).t, x = (ms) => L + (ms / end) * (W - L - R), y = (v) => 10 + (1 - Math.min(1.1, v) / 1.1) * (H - 10 - B);
+  const line = (k) => points.map((p) => `${x(p.t).toFixed(1)} ${y(p[k]).toFixed(1)}`);
+  const names = Array.from({ length: sets }, (_, i) => { const s = points.filter((p) => p.set === i + 1 && p.kind === 'rep'); return `<text x="${(x(s[0].t) + x(s.at(-1).t)) / 2}" y="${H - 3}" text-anchor="middle">${i + 1}</text>`; }).join('');
+  const e = points.at(-1);
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('tw_end', { a: pct(e.share), b: pct(e.lo), c: pct(e.hi) }))}">${axis(y, [0, 0.5, 1])}<path d="M${line('hi').join('L')}L${line('lo').reverse().join('L')}Z" fill="var(--you)"/><path d="M${line('share').join('L')}" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round"/><circle cx="${x(e.t)}" cy="${y(e.share)}" r="5.5" fill="var(--ink)" stroke="var(--paper)" stroke-width="2"/>${names}</svg>`;
+}

@@ -1,0 +1,279 @@
+// The workout screen. The caller's word and yours stand in the same place, and the rope wipes one
+// into the other. Everything shown here comes from what the session reports, never the other way.
+import { INK, Rope } from './rope.js';
+import { calm, bar, esc, fit, pct, secs } from './ui.js';
+import { GLOSS, t, ui } from './text.js';
+
+const TWO = { top: INK.call, low: INK.you, sag: 0, hidden: false };
+const SCENES = {
+  them: { ...TWO, rays: 0, gap: 0.8 },
+  you: { ...TWO, rays: 1, gap: 0.8 },
+  breath: { ...TWO, line: 0.38, rays: 0, gap: 0.8 },
+  rest: { top: INK.rest, low: INK.deep, line: 0.4, rays: 0, gap: 0.5, sag: 0.05, hidden: false },
+  alert: { top: INK.alert, low: INK.alert, line: 0, rays: 0, sag: 0, hidden: true },
+};
+const SIDE = {
+  intro: 'them', practice: 'them', warm: 'them', start: 'them', call: 'them', line: 'them', breath: 'them', cool: 'rest', 'cool-in': 'rest', 'cool-out': 'rest',
+  try: 'you', 'warm-answer': 'you', answer: 'you', repeat: 'you', done: 'you', breathing: 'breath', result: 'breath', rest: 'rest', ask: 'alert', pain: 'alert',
+};
+const LOW_TEXT = { them: 'ink', you: 'ink', breath: 'ink', rest: 'cream', alert: 'cream' };
+
+export class Stage {
+  /** `session` is a function, because the screen exists a little before the session does. */
+  constructor(root, { lang, pack, motion = true, quiet = false, press = false, demo = false, session = () => null, onStop }) {
+    Object.assign(this, { root, lang, motion, quiet, press, demo, session, state: {} });
+    this.keys = new Map(Object.entries(pack.say).map(([k, v]) => [v.text, k])); this.chant = pack.answer.text;
+    root.innerHTML = `<div class="stage" data-side="them"><h1 class="sr">WEFIT</h1><canvas id="rope" role="img" aria-label=""></canvas>
+      <div class="half up" id="up"><div class="band"><p class="cue"></p><p class="word" lang="${lang}"></p><p class="gloss"></p></div><div class="free" hidden></div></div>
+      <div class="half down" id="down"><div class="band"><p class="cue"></p><p class="word shout" lang="${lang}"></p><p class="gloss"></p></div><div class="free" hidden></div></div>
+      <div class="topbar"><div class="facts"><b id="set"></b>${demo ? `<span class="tagline">${t('demo_tag')}</span>` : ''}</div>
+        <div class="two" ${quiet ? 'hidden' : ''}><span class="strand v" id="w-voice">${t('s_voice')}</span><span class="strand b" id="w-body" ${motion ? '' : 'hidden'}>${t('s_body')}</span></div>
+        <p id="heard"></p></div>
+      <div class="marks" id="marks" hidden><b class="m-rest">${t('at_rest')}</b><b class="m-guess">${t('guess_l')}</b></div>
+      <div class="foot"><p id="fact"></p><div class="score"><p class="count" id="count" hidden><b>0</b><span><i>${t('counted')}</i><i id="togo"></i></span></p><button class="btn stop" id="stop">${t('stop')}</button></div></div>
+      <div class="sheet" id="sheet" role="dialog" aria-label="${t('close')}" hidden></div>
+      <p class="sr" id="say" role="status"></p><p class="sr" id="alarm" role="alert"></p></div>`;
+    this.$ = (s) => root.querySelector(s);
+    this.up = this.$('#up'); this.down = this.$('#down');
+    this.calm = calm();
+    this.rope = new Rope(this.$('#rope'), { calm: this.calm, onLine: (y, D) => this.wipe(y, D) });
+    this.rope.scene({ ...SCENES.them, line: 1 - this.edge, now: true });
+    this.$('#stop').onclick = onStop;
+    this.watch = new ResizeObserver(() => this.refit());
+    this.watch.observe(this.$('.stage'));
+    if (!motion && !quiet) this.fact(t('one_voice'));
+    bar(INK.call);
+  }
+  /** The rope's edge is the only wipe in the app: above it you see one word, below it the other. */
+  wipe(y) {
+    this.up.style.clipPath = `inset(0 0 ${Math.max(0, this.rope.H - y).toFixed(1)}px 0)`;
+    this.down.style.clipPath = `inset(${Math.max(0, y).toFixed(1)}px 0 0 0)`;
+  }
+  text(sel, v) { const el = typeof sel === 'string' ? this.$(sel) : sel; if (el && el.textContent !== v) el.textContent = v; }
+  fact(v) { this.text('#fact', v); }
+  announce(v) { this.text('#say', v); }
+
+  /** The word fills its place. The same word always gets the same size. */
+  word(half, cue, say, talk) {
+    const box = half.querySelector('.band'), w = box.querySelector('.word'), c = box.querySelector('.cue');
+    half.querySelector('.free').hidden = true; box.hidden = false;
+    const g = this.gloss(say), chant = g && say === this.chant;
+    this.text(c, chant ? `${cue} ${g}` : cue); this.text(w, say ?? '');
+    this.text(box.querySelector('.gloss'), chant ? '' : g);
+    w.classList.toggle('talk', !!talk);
+    this.fill(box);
+  }
+  fill(box) {
+    const w = box.querySelector('.word'), used = box.querySelector('.cue').offsetHeight + box.querySelector('.gloss').offsetHeight;
+    fit(w, { w: box.clientWidth, h: Math.max(60, box.clientHeight - used - 8), max: w.classList.contains('talk') ? 52 : 340 });
+  }
+  /** With English screens, a small line under the caller's words says what they mean. */
+  gloss(say) {
+    if (ui() !== 'en' || !say) return '';
+    return say === this.chant ? GLOSS[this.lang === 'ta' ? 'ailasa' : 'haisha'] : GLOSS[this.keys.get(say)] ?? '';
+  }
+  free(half, html) { half.querySelector('.band').hidden = true; const f = half.querySelector('.free'); f.hidden = false; f.innerHTML = html; return f; }
+  refit() {
+    for (const h of [this.up, this.down]) { const b = h.querySelector('.band'), w = b.querySelector('.word'); if (!b.hidden && w.textContent) this.fill(b); }
+    if (!this.$('#marks').hidden) this.labels();
+  }
+  /** How far from the edge the rope stops. A wide screen gives more room to the word. */
+  get edge() { return this.rope.W > this.rope.H ? 0.23 : 0.28; }
+  scene(name, more = {}) {
+    if (name === 'them') more = { line: 1 - this.edge, ...more };
+    if (name === 'you') more = { line: this.edge, ...more };
+    const el = this.$('.stage');
+    el.dataset.side = name; el.dataset.low = LOW_TEXT[name];
+    this.rope.scene({ ...SCENES[name], ...more });
+    bar(name === 'you' ? INK.call : SCENES[name].top);
+  }
+  cue(phase) {
+    if (!this.motion && ['call', 'answer'].includes(phase)) return t(`cue.${phase}_v`);
+    if (this.press && ['call', 'answer'].includes(phase)) return t(`cue.${phase}_press`);
+    if (this.quiet && phase === 'answer') return t('cue.answer_q');
+    return t(`cue.${phase}`);
+  }
+
+  // ---------- news from the session ----------
+  show(p) {
+    Object.assign(this.state, p);
+    if (this.gone) return;
+    const s = this.state;
+    if (p.phase === 'set') { this.rope.begin({ total: p.target, single: !this.motion || this.quiet }); this.lit(null); }
+    else if (p.phase) this.phase(p);
+    if (p.set) this.text('#set', t('set_n', { a: s.set, b: s.sets }));
+    if (p.good != null) { this.$('#count').hidden = false; this.text('#count b', String(p.good)); this.text('#togo', t('to_go', { n: Math.max(0, s.target - s.rep) })); }
+    if (p.why) {
+      this.rope.tie(p.why);
+      this.lit(p.why);
+      const bad = p.counted ? '' : t(`why.${p.why}`);
+      this.fact(bad);
+      if (bad) this.announce(bad);
+      this.label();
+    }
+    if (p.note != null) { const n = this.gloss(p.note) || p.note; this.fact(n); if (n) this.announce(n); }
+    if (p.breathMs != null && s.phase === 'breathing') this.breathing(p.breathMs);
+    if (p.choice && !p.phase) this.nextSet();
+    if (p.hand != null) this.announce(t(p.hand ? 'log.hand_on' : 'log.hand_off'));
+    if (p.asksWhy) this.why();
+    if (p.ear === 'offline') this.text('#heard', this.quiet ? '' : t('offline')); else if (p.ear === 'ready' && this.$('#heard').textContent === t('offline')) this.text('#heard', '');
+    if (p.saaras) this.$('#heard').innerHTML = `Saaras: <q lang="${this.lang}">${esc(p.saaras)}</q>${p.saarasMs ? ` ${secs(p.saarasMs)}` : ''}`;
+    if (p.prism) this.$('#heard').insertAdjacentHTML('beforeend', `. Prism: ${esc(p.prism)}`);
+  }
+  lit(why) {
+    this.$('#w-voice').classList.toggle('on', ['both', 'voice-only', 'no-move', 'apart'].includes(why));
+    this.$('#w-body').classList.toggle('on', ['both', 'body-only', 'no-voice', 'apart'].includes(why));
+  }
+  /** The picture in words, for people who do not see it. */
+  label() {
+    const s = this.state;
+    this.$('#rope').setAttribute('aria-label', `${t('counted')}: ${s.good ?? 0} / ${s.target ?? ''}. ${s.why && !s.counted ? t(`why.${s.why}`) : ''}`);
+  }
+
+  phase(p) {
+    const s = this.state, side = SIDE[p.phase];
+    clearInterval(this.clock);
+    if (side !== 'breath' && side !== 'rest') this.free(this.up, ''), this.free(this.down, '');
+    if (side !== 'breath') { this.$('#marks').hidden = true; if (this.rope.mode === 'breath') this.rope.breath(null); }
+    this.$('.foot').hidden = side === 'alert';
+    this.$('.topbar').hidden = side === 'alert' || side === 'rest';
+    this.$('#count').hidden = !['call', 'answer', 'line', 'repeat'].includes(p.phase) || s.good == null || !!s.resting;
+    if (p.phase === 'call') { this.lit(null); s.resting = false; }
+    if (['rest', 'breath', 'cool'].includes(p.phase)) { this.fact(''); }
+    if (p.phase !== 'rest') this.sheet(null);
+    switch (p.phase) {
+      case 'breathing': return this.breathStart(p);
+      case 'result': return this.result(p);
+      case 'rest': s.resting = true; return this.rest(p);
+      case 'cool-in': case 'cool-out': {
+        this.scene('rest', { line: p.phase === 'cool-in' ? 0.3 : 0.62, over: p.phase === 'cool-in' ? 3800 : 5800, sag: 0.02 });
+        this.free(this.up, ''); return void this.free(this.down, `<p class="big" style="margin-top:18vh">${t(`cue.${p.phase}`)}</p>`);
+      }
+      case 'cool': this.scene('rest', { line: 0.72 }); return this.word(this.up, t('cue.cool'), p.say, true);
+      case 'ask': case 'pain': this.scene('alert'); return;
+      default:
+    }
+    this.scene(side);
+    const talk = ['intro', 'practice', 'warm', 'start', 'breath', 'done'].includes(p.phase) && (p.say ?? '').length > 14;
+    this.word(side === 'you' ? this.down : this.up, this.cue(p.phase), p.say, talk);
+  }
+  /** Your voice, as loud as the microphone hears it: the strand shakes and the word grows wider. */
+  voice(level) {
+    this.rope.live.voice = level; this.rope.wake();
+    if (this.calm) return;
+    const w = Math.round((82 + 18 * Math.min(1, level * 1.3)) / 3) * 3;
+    if (w !== this.wide) { this.wide = w; this.root.style.setProperty('--wide', `${Math.min(100, w)}%`); }
+  }
+  body(speed) { this.rope.live.lift = Math.max(-1, Math.min(1, speed * 1.4)); if (Math.abs(speed) > 0.05) this.rope.wake(); }
+
+  // ---------- breath ----------
+  breathStart(p) {
+    const g = p.guess;
+    this.scene('breath');
+    this.rope.breath({ now: 0, lo: g?.lo ?? null, hi: g?.hi ?? null, over: false });
+    this.free(this.down, `<p class="cue">${t('cue.breathing')}</p><p class="word" lang="${this.lang}">${esc(p.say)}</p>`);
+    const w = this.down.querySelector('.free .word');
+    fit(w, { w: w.parentElement.clientWidth, h: this.rope.H * 0.3, max: 170 });
+    this.free(this.up, `<p class="big num"><span id="now">0.0</span><small>\u00A0s</small></p>`);
+    this.$('.topbar').hidden = true;
+    this.$('#marks').hidden = false;
+    this.$('.m-guess').hidden = !g; this.$('.m-rest').hidden = !p.restMs;
+    this.labels();
+  }
+  labels() {
+    const y = this.rope.H * SCENES.breath.line, r = this.$('.m-rest'), g = this.$('.m-guess'), m = this.state.guess, D = this.rope.D;
+    const put = (el, x, up) => { const w = el.offsetWidth; el.style.transform = `translate(${Math.min(this.rope.W - w - 12, Math.max(12, x - w / 2))}px, ${y - up - el.offsetHeight}px)`; };
+    put(r, this.rope.xAt(1), D * 1.9);
+    if (m) put(g, this.rope.xAt((m.lo + m.hi) / 2), D * 1.9 + (Math.abs(this.rope.xAt(1) - this.rope.xAt((m.lo + m.hi) / 2)) < (r.offsetWidth + g.offsetWidth) / 2 + 12 ? r.offsetHeight + 4 : 0));
+  }
+  breathing(ms) {
+    const rest = this.state.restMs;
+    this.text('#now', (ms / 1000).toFixed(1));
+    this.rope.breath({ now: rest ? ms / rest : Math.min(1.1, ms / 12000) });
+  }
+  result(p) {
+    const v = p.verdict, c = p.choice;
+    this.scene('breath');
+    if (p.share == null) { this.$('#marks').hidden = true; this.rope.breath(null); } else this.rope.breath({ now: p.share, over: true });
+    const words = v ? t(v.hit ? 'r_in' : v.side === 'over' ? 'r_over' : 'r_under', { a: pct(v.lo), b: pct(v.hi) }) : '';
+    this.$('.topbar').hidden = true;
+    this.free(this.up, p.share == null ? '' : `<p class="big num">${pct(p.share)}</p><p class="lead">${t('of_rest')}</p>`);
+    this.free(this.down, `${p.share == null ? '' : `<p class="lead">${secs(p.nowMs)} ${t('r_now')}. ${t('r_rest', { s: secs(p.restMs) })}</p><p>${words}</p>`}<p class="next"><span>${t(p.last ? 'next_time' : 'next')}</span> ${this.change(c)}</p>`);
+    this.announce(`${p.share == null ? '' : pct(p.share)}. ${words} ${t(p.last ? 'next_time' : 'next')}: ${c.to}`);
+  }
+  change(c) { return c.to === c.from ? `<b>${c.to}</b> <span>${t('same')}</span>` : `<b><s>${c.from}</s> ${c.to}</b>`; }
+
+  // ---------- rest ----------
+  rest(p) {
+    this.scene('rest', this.rope.H < 700 ? { line: 0.32 } : {});
+    this.free(this.up, `<p class="cue">${t('cue.rest')}</p><p class="big" id="back"></p><p class="small" id="est"></p>`);
+    this.nextSet(p.broke);
+    const twin = this.session()?.twin, from = p.restFrom ?? this.state.restFrom, now = () => this.session()?.io.now() ?? 0;
+    const tick = () => {
+      const se = this.session();
+      if (!se || !this.$('#back')) return;
+      if (twin && !this.quiet) {
+        const g = twin.guess({ ms: Math.max(0, now() - (se.lastRep ?? now())) });
+        this.text('#back', t('rest_back', { n: Math.round(Math.min(1, g.share) * 100) })); this.text('#est', t('rest_est'));
+        this.rope.scene({ sag: 0.015 + 0.09 * Math.max(0, 1 - g.share) });
+      } else { this.text('#back', `${Math.max(0, Math.round((now() - from) / 1000))}\u00A0s`); }
+    };
+    tick(); this.clock = setInterval(tick, 1000);
+  }
+  nextSet(broke = false) {
+    const c = this.session()?.choice, quiet = this.quiet;
+    if (this.state.phase !== 'rest') return;
+    this.free(this.down, `${c ? `<p class="next"><span>${t('next')}</span> ${this.change(c)}</p>
+      <div class="row"><button class="btn" id="why">${t('ask_why', { n: c.to })}</button><button class="btn" id="less" ${c.feel === 'less' ? 'aria-pressed="true"' : ''}>${t('less')}</button><button class="btn" id="more" ${c.feel === 'more' ? 'aria-pressed="true"' : ''}>${t('more')}</button></div>` : ''}
+      <p>${t(quiet ? 'rest_quiet' : broke ? 'rest_broke' : 'rest_rule')}</p>${quiet ? `<button class="btn fill" id="go">${t('ready')}</button>` : ''}`);
+    if (c) {
+      this.$('#why').onclick = () => this.why();
+      for (const w of ['less', 'more']) this.$(`#${w}`).onclick = () => { this.session().feel(w); this.announce(`${t('next')}: ${this.session().choice.to}`); this.$(`#${w}`)?.focus(); };
+    }
+    if (quiet) this.$('#go').onclick = () => this.session()?.skipRest?.();
+  }
+  /** "Kyun?": the rule that really ran, in words, and what would have changed it. */
+  why() {
+    const e = this.session()?.explain();
+    if (!e) return;
+    const s = this.session(), b = s.sum.breaths.at(-1);
+    this.sheet(`<h2 tabindex="-1">${t('ask_why', { n: e.to })}</h2>${reasons(e, b).map((x) => `<p>${x}</p>`).join('')}<button class="btn" id="shut">${t('close')}</button>`);
+  }
+  sheet(html) {
+    const el = this.$('#sheet'), was = !el.hidden;
+    el.hidden = !html;
+    if (!html) { if (was) this.$('#why')?.focus(); return; }
+    el.innerHTML = html;
+    el.querySelector('h2').focus();
+    this.$('#shut').onclick = () => this.sheet(null);
+    el.onkeydown = (ev) => { if (ev.key === 'Escape') this.sheet(null); };
+  }
+
+  // ---------- are you okay? ----------
+  choose(kind, ms, wait) {
+    return new Promise((done) => {
+      const pain = kind === 'pain', spent = kind === 'spent';
+      this.scene('alert');
+      const head = t(pain ? 'cue.pain' : spent ? 'cue.spent' : 'cue.ask');
+      const f = this.free(this.down, `<h2 class="big" tabindex="-1">${head}</h2><p>${pain ? t('pain_p') : spent ? t('spent_p') : t('say_too')}</p>
+        <div class="stack">${pain ? `<a class="btn fill" href="tel:112">${t('call_112')}</a>` : `<button class="btn fill" id="ok">${t('im_ok')}</button>`}<button class="btn" id="end">${t('finish')}</button></div>${ms ? `<p class="small">${t('auto')}</p>` : ''}`);
+      this.text('#alarm', `${head}. ${pain ? t('pain_p') : ''}`);
+      if (this.$('#ok')) this.$('#ok').onclick = () => done('continue');
+      this.$('#end').onclick = () => done('finish');
+      f.querySelector('h2').focus();
+      if (ms) wait(ms).then(() => done(null));
+    });
+  }
+  close() { this.gone = true; clearInterval(this.clock); this.watch.disconnect(); this.rope.close(); this.root.style.removeProperty('--wide'); }
+}
+
+/** One decision, told as short sentences. Used on the stage and again on the summary. */
+export function reasons(e, breath = null) {
+  const w = (k, v) => t(`w.${k}`, v), out = [];
+  if (e.quiet) return [w('none')];
+  if (breath) out.push(w('now', { now: secs(breath.ms), rest: secs(breath.restMs), pct: pct(e.share) }), w(e.share < 0.4 ? 'low' : e.share >= 0.6 ? 'high' : 'mid'));
+  out.push(w(e.by, { n: e.to, lost: e.lost, tries: e.tries }));
+  if (e.flip) out.push(w('flip', { pct: pct(e.flip.share), n: e.flip.to }));
+  if (e.by === 'twin' && e.trust) out.push(w('trust', { r: e.trust.right, n: e.trust.scored }));
+  return out.map(esc);
+}

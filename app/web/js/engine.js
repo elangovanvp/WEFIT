@@ -1,8 +1,12 @@
 // The rules of WEFIT. No sound, screen or network in here, so every rule can be tested.
 
-/** Do Gawah: a rep needs two witnesses, a voice and a rise, close together in time. */
-export function judgeRep({ voiceAt, riseAt, hasMotion, windowMs = 1100 }) {
+/**
+ * Do Gawah: a rep needs two witnesses, a voice and a rise, close together in time.
+ * Without a motion sensor the voice counts alone, and in quiet mode the movement counts alone.
+ */
+export function judgeRep({ voiceAt, riseAt, hasMotion, quiet = false, windowMs = 1100 }) {
   const voice = voiceAt != null, rise = riseAt != null;
+  if (quiet) return { counted: rise, why: rise ? 'body-only' : 'nothing' };
   if (!hasMotion) return { counted: voice, why: voice ? 'voice-only' : 'nothing' };
   if (voice && rise) {
     const gap = voiceAt - riseAt;
@@ -61,7 +65,7 @@ export class Caller {
     this.proof = false; // short shouts alone never make it harder: a long line must be answered first
   }
   get rung() { return this.rungs[this.step]; }
-  get speed() { return this.gapMs <= 450 ? 'fast' : this.gapMs <= 950 ? 'normal' : 'slow'; }
+  get speed() { return this.gapMs <= 950 ? 'normal' : 'slow'; }
 
   answer(a) {
     this.recent = [...this.recent, answerScore(a)].slice(-3);
@@ -76,21 +80,17 @@ export class Caller {
   move(way) {
     const d = way === 'harder' ? 1 : -1;
     this.step = clamp(this.step + d, 0, this.rungs.length - 1);
-    this.gapMs = clamp(this.gapMs - d * 150, 300, 1500);
+    this.gapMs = clamp(this.gapMs - d * 150, 600, 1500); // harder means a longer line, never a rush
     this.change = way;
     this.proof = false;
     this.recent = [];
   }
-  /** After a breath check, size the next set. */
-  nextSet(reps, share) {
-    const band = bandOf(share);
-    if (band === 'easy') { this.move('harder'); return clamp(reps + 2, 4, 20); }
-    if (band === 'hard') { this.move('easier'); return clamp(Math.round(reps * 0.7), 4, 20); }
-    return reps;
-  }
 }
 
-/** Rest ends when you can answer a long line unbroken and promptly, not when a timer rings. */
+/**
+ * Rest ends when you can answer a long line unbroken and promptly, not when a timer rings.
+ * After two minutes of broken answers it is 'long-rest', and that never starts the next set.
+ */
 export function readyToGo({ heard, broke, delayMs, restMs, minMs = 15000, maxMs = 120000 }) {
   if (restMs >= maxMs) return 'long-rest';
   if (restMs < minMs) return 'wait';

@@ -30,6 +30,12 @@ def clip_url(text: str, lang: str, pace: float = 1.0) -> str:
     return f"/clips/{cid}.mp3"
 
 
+def spoken(text: str, lang: str) -> str | None:
+    """The clip's address, or None when it does not exist and cannot be made here. The app then shows the words."""
+    url = clip_url(text, lang)
+    return url if sarvam.KEY or (sarvam.CLIPS / url.rsplit("/", 1)[1]).exists() else None
+
+
 def line(text: str, lang: str, paces=("normal",)) -> dict:
     return {"text": text, "syl": count(text, lang), "clips": {k: clip_url(text, lang, PACE[k]) for k in paces}}
 
@@ -43,7 +49,7 @@ def pack(lang: str) -> dict:
         "calls": [line(t, lang, ("slow", "normal", "fast")) for t in p["calls"]],
         "ladder": sorted((line(t, lang) for t in p["ladder"]), key=lambda x: x["syl"]),
         "couplets": p["couplets"],
-        "say": {k: {"text": t, "url": clip_url(t, lang)} for k, t in p["say"].items()},
+        "say": {k: {"text": t, "url": spoken(t, lang)} for k, t in p["say"].items()},
     }
 
 
