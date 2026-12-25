@@ -1,7 +1,7 @@
 // One whole workout, from hello to the last word. Sound, sensors and screen come in through
 // `io`, so complete workouts can be tested without a phone.
 import { Caller, BANDS, bandOf, breathShare, judgeRep, median, readyToGo, syllablesBefore } from './engine.js';
-import { FROM_PRISM, SilenceGuard, careful, delicate, heavy, isChant, leftOver, mood, readWords, reply, strange, wish } from './guard.js';
+import { FROM_PRISM, SilenceGuard, careful, delicate, heavy, isChant, leftOver, newWords, mood, readWords, reply, strange, wish } from './guard.js';
 import { HOLD, Ledger, decide, easeOff, flip, mostNow, shortDay } from './why.js';
 
 export const PLANS = {
@@ -309,17 +309,17 @@ export class Session {
     }
     const last = this.set >= this.plan.sets, restMs = this.restGuess(), how = { rest: restMs, max: mostNow(this.opening ?? {}, this.sum.tries, this.plan.sets - this.set), target: this.opening?.aim, fresh: last };
     const input = {
-      reps: this.eased ? this.planned : this.target, share: s.share, sure, plan: verdict && this.twin.on ? this.twin.plan(how).reps : null,
+      reps: this.eased ? this.planned : this.target, share: s.share, sure, plan: verdict ? this.twin.plan(how).reps : null, trusted: !!this.twin?.on,
       lost: this.target - this.good, tries: this.target, fresh: !!this.opening?.fresh, halted: this.halted, max: how.max,
       done: this.quiet && last && this.good >= this.target * 0.67,
     };
-    this.ask = { input, planFor: verdict ? (share) => this.twin.ifBreath(share, restMs, { ...how, rest: 0 })?.reps ?? null : null };
+    this.ask = { input, planFor: verdict ? (share) => { const p = this.twin.ifBreath(share, restMs, { ...how, rest: 0 }); return { plan: p.reps, trusted: p.trusted }; } : null };
     const today = verdict && this.twin.record().last.length >= 4 ? this.twin.today : null; // it has to know your usual before it can say that a day is unusual
-    const hands = !!this.twin && this.twin.on !== was; // never change who decides without saying so
+    const hands = !!this.twin && this.twin.on !== was; // never change how much it may do without saying so
     if (hands) this.ledger.add('hand', { on: this.twin.on, ...this.twin.trust });
     const d = decide({ ...input, feel: this.eased ? 'less' : null });
     if (this.eased) this.sum.feel = 'less';
-    this.choice = this.ledger.add('set', { ...d, set: this.set, last, band, quiet: this.quiet, trust: this.twin?.trust ?? null, ...(today?.kind ? { today } : {}), ...(d.by === 'twin' && d.rule !== d.to ? { ends: { rule: this.twin.ending(d.rule, how), to: this.twin.ending(d.to, how) } } : {}), ...(verdict ? { lo: verdict.lo, hi: verdict.hi, guess: verdict.share, hit: verdict.hit, side: verdict.side } : {}) });
+    this.choice = this.ledger.add('set', { ...d, set: this.set, last, band, quiet: this.quiet, trust: this.twin?.trust ?? null, ...(today?.kind ? { today } : {}), ...(d.by === 'twin' && d.rule !== d.to ? { odds: { rule: this.twin.odds(d.rule, how), to: this.twin.odds(d.to, how) } } : {}), ...(verdict ? { lo: verdict.lo, hi: verdict.hi, guess: verdict.share, hit: verdict.hit, side: verdict.side } : {}) });
     this.target = d.to;
     this.io.show({ phase: 'result', share: now ? s.share : null, band, nowMs: now?.ms, restMs: this.rest?.ms, by: s.by, verdict, choice: this.choice, last });
     if (now && s.share < BANDS.working) { this.caller.move('easier'); this.sum.easier++; }
@@ -334,6 +334,8 @@ export class Session {
     this.after();
   }
   after() {
+    if (this.eased && this.choice?.set === this.set && this.choice.feel !== 'less') this.feel('less'); // the words came only after the choice
+    this.eased = false;
     this.rep = 0; this.halted = false; this.flat = 0; this.told = { repeat: this.told.repeat, deaf: this.told.deaf };
     this.phase = this.set >= this.plan.sets ? 'cool' : 'rests';
   }
@@ -555,7 +557,7 @@ export class Session {
     if (kind === 'rep') { this.sum.writtenBySaaras++; if (isChant(w.text, expected)) this.sum.heardBySaaras++; }
     if (read === 'chant') this.strange = 0;
     if (read !== 'unsure' || (this.phase === 'rests' && kind === 'line' && isChant(w.text, expected))) return;
-    const rest = leftOver(w.text, [expected, ...near]) || (isChant(w.text, expected) ? '' : w.text), own = rest && this.phase !== 'rests' ? wish(rest) : null;
+    const rest = leftOver(w.text, [expected, ...near]) || (isChant(w.text, expected) ? '' : w.text), own = rest && this.phase !== 'rests' ? wish(rest) ?? wish(newWords(w.text, [expected, ...near])) : null;
     if (['cant', 'rest', 'stop'].includes(own) && !this.handling) { // "I can't any more" in the middle of a set. It stops first, and thinks then
       this.interrupt('stop');
       const worse = strange(rest) ? await this.prism(w.text, expected) : null;

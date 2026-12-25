@@ -45,7 +45,7 @@ test('more reps always mean a lower guess, and rest a higher one', () => {
   assert.ok(t.guess({ ms: 60000 }).share > t.guess({ ms: 5000 }).share);
 });
 
-test('it may not size sets until it has been right often enough', () => {
+test('it may not add two until it has been right often enough', () => {
   const t = new Twin();
   t.begin({ move: 'squat' });
   let k = 0;
@@ -55,7 +55,7 @@ test('it may not size sets until it has been right often enough', () => {
   assert.equal(t.on, true);
   const wrong = () => { const g = t.guess(); return t.learn(0.1, { ...g, share: 0.7, lo: 0.6, hi: 0.8 }); };
   wrong(); assert.equal(t.on, true, 'one miss is allowed');
-  wrong(); assert.equal(t.on, false, 'two in a row and the simple rule is back');
+  wrong(); assert.equal(t.on, false, 'two in a row and it is over');
 });
 
 test('a coin-flip forecaster is rarely trusted', () => {
@@ -91,7 +91,7 @@ test('"what if" answers never change what it believes', () => {
   t.begin({}); t.did(8); t.rested(7000); t.learn(0.5);
   const before = t.guess({ reps: 5 }).share;
   const low = t.ifBreath(0.25, 40000);
-  assert.equal(low, null, 'it has earned nothing yet, so the simple rule would decide');
+  assert.ok(low.reps < t.ifBreath(0.8, 40000).reps); assert.equal(low.trusted, false, 'it has earned nothing yet, so it may add only one');
   assert.equal(t.guess({ reps: 5 }).share, before);
   for (let i = 0; i < 6; i++) { t.begin({}); t.did(8); t.rested(7000); t.learn(0.55 + 0.02 * (i % 2)); }
   assert.ok(t.on);
@@ -165,7 +165,7 @@ test('the simple rule and the zones agree with each other', () => {
 
 test('three made-up bodies start alike and end apart, inside the safety limits', async () => {
   const { BODIES, future } = await import('../web/js/bodies.js'), r = Object.fromEntries(Object.entries(BODIES).map(([k, c]) => [k, future(c)]));
-  assert.ok(Math.max(...Object.values(r).map((v) => v[0])) - Math.min(...Object.values(r).map((v) => v[0])) <= 2, JSON.stringify(r));
+  assert.ok(Math.max(...Object.values(r).map((v) => v[0])) - Math.min(...Object.values(r).map((v) => v[0])) <= 4, JSON.stringify(r));
   assert.ok(r.slow.at(-1) > 1.5 * r.middle.at(-1) && r.middle.at(-1) > r.fast.at(-1), JSON.stringify(r));
   for (const v of Object.values(r)) for (let i = 1; i < v.length; i++) assert.ok(v[i] <= Math.max(v[i - 1] * 1.34, Math.max(...v.slice(Math.max(0, i - 3), i)) + 4), JSON.stringify(v));
 });
@@ -191,4 +191,20 @@ test('a hard day is noticed after two breaths, and forgotten the next day', () =
   assert.ok(t.plan({ fresh: true }).reps >= usual - 2, 'one hard day does not make you a weaker person');
   t.begin({ days: 2 });
   assert.equal(t.today.kind, null);
+});
+
+test('until it has earned trust it adds one rep at most, and it may always take reps away', () => {
+  const p = { reps: 8, share: 0.7, plan: 12 };
+  assert.deepEqual([decide({ ...p, trusted: false }).to, decide({ ...p, trusted: false }).by], [9, 'earn']);
+  assert.deepEqual([decide({ ...p, trusted: true }).to, decide({ ...p, trusted: true }).by], [10, 'step']);
+  assert.deepEqual([decide({ ...p, plan: 5, trusted: false }).to, decide({ ...p, plan: 5, trusted: false }).by], [5, 'twin']);
+});
+test('it picks the number with the best chance of a good set, and never one with a big risk', () => {
+  const t = new Twin();
+  live(t, { cost: 0.07, back: 70, sessions: 4 });
+  t.begin({ move: 'squat' }); t.did(8); t.rested(7000);
+  const how = { rest: 45000 }, p = t.plan(how), all = Array.from({ length: 12 }, (_, i) => [i + 4, t.odds(i + 4, how)]).filter(([n, o]) => n === 4 || o.hard <= ZONE.risk);
+  assert.ok(all.every(([, o]) => o.good <= p.good + 1e-9), JSON.stringify(all));
+  assert.ok(p.reps === 4 || p.hard <= ZONE.risk);
+  assert.ok(t.plan({ ...how, target: 0.55 }).reps <= p.reps, 'the first days aim for an easier set');
 });

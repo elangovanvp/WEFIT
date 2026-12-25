@@ -43,7 +43,7 @@ export class Stage {
     this.clear();
     this.rope.scene({ ...SCENES.them, line: 1 - this.foot, now: true });
     this.$('#stop').onclick = onStop;
-    this.figure = new Figure(this.$('#me'), press ? 'seated' : move); this.low = 0; this.pose(0);
+    this.move = press ? 'seated' : move; this.figure = new Figure(this.$('#me'), this.move); this.low = 0; this.pose(0);
     root.querySelector('h1').focus({ preventScroll: true });
     this.onKey = (e) => { // while the dialog is open the keyboard stays in it, and Escape is the same as its last button
       const el = this.$('#sheet');
@@ -197,7 +197,13 @@ export class Stage {
     const on = ['start', 'call', 'answer', 'hold', 'miss', 'warm', 'warm-answer'].includes(phase);
     this.$('#heard').hidden = on && phase !== 'start' && this.$('#heard').textContent === t('offline'); // said once is enough while you move
     this.$('#me').hidden = !on; this.$('.stage').classList.toggle('with-me', on);
-    if (this.motion) return;
+    const warm = phase.startsWith('warm');
+    if (warm !== !!this.marching) { // marching on the spot feels like nothing to the sensor, so here it always shows the way
+      this.marching = warm; cancelAnimationFrame(this.raf); if (this.move !== 'seated') this.figure = new Figure(this.$('#me'), warm ? 'march' : this.move); this.pose(0);
+      const step = (now) => { this.pose((1 - Math.cos(now / 175)) / 2); this.raf = requestAnimationFrame(step); };
+      if (warm) this.calm ? this.pose(0.8) : (this.raf = requestAnimationFrame(step));
+    }
+    if (this.motion || warm) return;
     cancelAnimationFrame(this.raf);
     const to = this.press ? (phase === 'answer' ? 0 : 1) : phase === 'call' || phase === 'hold' ? 1 : 0;
     if (this.calm) return this.pose(to);
@@ -213,7 +219,7 @@ export class Stage {
   }
   body(speed, lift = 0) {
     const k = Math.min(1, Math.max(0, this.press ? 1 - lift / 0.3 : -lift / 0.3));
-    if (Math.abs(k - this.low) > 0.02 && !this.$('#me').hidden) this.pose(k);
+    if (Math.abs(k - this.low) > 0.02 && !this.$('#me').hidden && !this.marching) this.pose(k);
     this.rope.live.lift = Math.max(-1, Math.min(1, speed * 1.4)); if (Math.abs(speed) > 0.05) this.rope.wake(); }
 
   // ---------- breath ----------
@@ -308,8 +314,9 @@ export class Stage {
     if (!e) return;
     const s = this.session(), b = s.sum.breaths.at(-1);
     s.read(true); // the rest waits while you read
+    const side = e.to < e.rule ? 'hard' : 'good'; // fewer than the rule: because more could get too hard. More: because fewer would be too easy
     const all = reasons(e, b), key = (e.quiet ? all : [all[0], e.today && b ? all[3] : all[b ? 2 : 0], e.flip && all[(b ? 3 : 1) + (e.today ? 1 : 0)]]).filter(Boolean), short = [...new Set(key)], more = all.filter((x) => !short.includes(x));
-    this.sheet(`<h2 tabindex="-1">${t('ask_why', { n: e.to })}</h2>${e.by === 'twin' && e.rule !== e.to ? `<div class="versus"><p><b>${e.rule}</b><span>${t('vs_rule')}${e.ends ? `<br>${t('vs_end', { pct: pct(e.ends.rule) })}` : ''}</span></p><p><b>${e.to}</b><span>${t('vs_you')}${e.ends ? `<br>${t('vs_end', { pct: pct(e.ends.to) })}` : ''}</span></p></div>` : ''}${short.map((x) => `<p>${x}</p>`).join('')}${more.length ? `<details><summary><b>${t('why_all')}</b></summary>${more.map((x) => `<p>${x}</p>`).join('')}</details>` : ''}<button class="btn" id="shut">${t('close')}</button>`);
+    this.sheet(`<h2 tabindex="-1">${t('ask_why', { n: e.to })}</h2>${e.by === 'twin' && e.rule !== e.to ? `<div class="versus"><p><b>${e.rule}</b><span>${t('vs_rule')}${e.odds ? `<br>${t(`vs_${side}`, { pct: pct(e.odds.rule[side]) })}` : ''}</span></p><p><b>${e.to}</b><span>${t('vs_you')}${e.odds ? `<br>${t(`vs_${side}`, { pct: pct(e.odds.to[side]) })}` : ''}</span></p></div>` : ''}${short.map((x) => `<p>${x}</p>`).join('')}${more.length ? `<details><summary><b>${t('why_all')}</b></summary>${more.map((x) => `<p>${x}</p>`).join('')}</details>` : ''}<button class="btn" id="shut">${t('close')}</button>`);
   }
   sheet(html) {
     const el = this.$('#sheet'), was = !el.hidden;

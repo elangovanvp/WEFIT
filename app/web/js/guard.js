@@ -154,6 +154,9 @@ export function leftOver(heard, expected) {
   return words.length >= 2 ? words.join(' ') : '';
 }
 
+/** The words that are not, letter for letter, in the lines around them. leftOver() goes by sound, and "थक गया" (tired) sounds a little like "दम लगा". */
+export const newWords = (heard, near) => { const known = new Set(near.flatMap((l) => tidy(l).split(' '))); return tidy(heard).split(' ').filter((w) => !known.has(w)).join(' '); };
+
 /** Counts silence and stillness. One missed answer is normal, two is a question. A voice without any movement may be a television. */
 export class SilenceGuard {
   constructor() { this.back(); }

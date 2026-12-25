@@ -504,8 +504,8 @@ class Public(unittest.TestCase):
         with open_line(self.a) as ws:
             self.assertEqual(ws.receive_json()["t"], "ready")
         self.assertTrue(all(e.closed for e in FakeEar.made))  # every line to Saaras was given back
-        self.assertEqual(len(FakeEar.made), 9)
-        sarvam.budget.each["connects"] = 8  # this visitor has now opened as many as one may in a day
+        self.assertEqual(len(FakeEar.made), 6)
+        sarvam.budget.each["connects"] = 5  # this visitor has now opened as many as one may in a day
         with self.assertRaises(WebSocketDisconnect):
             open_line(self.a).__enter__()
         with open_line(self.b) as ws:

@@ -20,8 +20,9 @@ Someone who works out alone at home, thinks in Hindi or Tamil, and quits because
 | Rise and shout **हईशा!** | Counts the rep only if your voice **and** your movement arrive together. On screen they are two strands of one rope, and a counted rep is a knot |
 | Finish a set, then chant on one breath | Shows its **guess first**, then measures you against it |
 | Rest | Waits longer after a harder set, and until Humdum expects most of your breath back. Then you go on when a whole line comes out on one breath |
-| Ask **"Kyun?"** (why?) | Shows the rule that really ran, and which breath would have changed the answer |
-| Say "too much", "a bit more", "water" or "I need more rest" | Changes the next set, or the rest, at once |
+| Ask **"Kyun?"** (why?) | Shows the rule that really ran, the chance that each number gets too hard, and which breath would have changed the answer |
+| Say "too much" or "I am tired", also in the middle of a set | At most two more reps, and the next set gets smaller |
+| While resting, say "a bit more", "water" or "I need more rest" | Changes the next set, or the rest, at once |
 | Say रुको (stop), दर्द (pain), "I can't any more", or nothing at all | Stops, and asks if you are okay. It listens for the answer too, and the same "yes" can mean "go on" after one question and "stop here" after another |
 | Say something much heavier than "tired" | Ends the workout, stops cheering, and shows Tele-MANAS 14416, the free helpline of the Government of India |
 
@@ -29,7 +30,7 @@ At the end you get a **matchbox label**: one knot and one sun ray for each count
 
 **Then: when is the next one?** You pick a day and a moment that comes anyway, like your morning tea. The app shows how big that workout will be and can put it in your calendar. After a few workouts it knows which moment really brought you back ("came 4 of 5") and offers that one first. A missed day costs nothing: no streak to lose, no message from us.
 
-Before the first workout there are health questions. Someone who sometimes loses their balance starts sitting down. Before each new move there is one short page: a moving figure, three safety tips and the start button. There is also a **quiet mode**. It counts movement alone and never opens the microphone.
+Before the first workout there are health questions. Someone who sometimes loses their balance starts sitting down, also when a doctor said light exercise is fine. Before each new move there is one short page: a moving figure, three safety tips and the start button. There is also a **quiet mode**. It counts movement alone and never opens the microphone.
 
 **Try any sentence without moving.** At the end of the demo, and in Settings under "What can I say?", you can tap or type a sentence and see what a workout would do with it: during a set, while resting, and after each of the two questions it asks. It is the same code, not a copy of the answers.
 
@@ -42,9 +43,11 @@ Humdum learns one thing about you: how long you can chant on one breath, compare
 - **It learns on your phone.** It keeps a small table of what one rep may cost you, how fast you may recover and how steady your breath is. Each breath updates that table (Bayes' rule). No training run, no cloud, no account.
 - **It notices a hard day.** After bad sleep or in the heat one rep can cost more. It learns that within the workout, makes the next set smaller, and forgets it the next day.
 - **It must commit first.** Before each breath check it shows a range that should hold 8 of 10 results.
-- **It has to earn control.** A simple rule sizes your sets until Humdum has made 5 guesses with at most 1 miss, and has beaten the lazy guess "same as last time". Two misses in a row and the simple rule is back. It tells you both times.
-- **Safety speaks last.** Never more than 2 extra reps at once, and a whole workout never grows by more than about a third, or by four reps if that is more. Nothing is added on your first day, in a second workout on the same day, in a set where you stopped, or when answers miss the beat. After two breathless minutes it asks if you want to end.
-- **A workout that ended badly makes the next one smaller.** After pain, no breath or no answer, the next one starts lower and says why. If you stopped early, nothing is added.
+- **It picks the number with the best chance of a good set.** For every number of reps it works out how likely your breath ends between 40% and 60% of your rest, and how likely it gets too hard. More than one chance in four of "too hard" is never allowed. "Why?" shows you both chances.
+- **It has to earn trust.** It may make a set smaller from the first day. But it may add only one rep at a time until it has made 5 guesses with at most 1 miss. Two misses in a row and it is back to one. It tells you both times.
+- **Safety speaks last.** Never more than 2 extra reps at once, and a whole workout never grows by more than about a third, or by four reps if that is more. Nothing is added on your first day, in a second workout on the same day, on a day when your legs are sore, in a set where you stopped, or when answers miss the beat. After two breathless minutes it asks if you want to end.
+- **Legs need longer than breath.** Breath comes back in minutes, legs need days. So a workout grows by at most about half in a week (or six reps, if that is more), however easy your breath was. In the first weeks this limit often decides, and "Why?" says so. You can also tap "My legs are sore today" for a short, light day.
+- **After pain there is no workout until tomorrow.** Then the health questions come again, and the next one is small, with no set that grows. After no breath or no answer the next one starts lower too. If you stopped early, nothing is added. After three weeks away it starts lower and grows from there, not from your old best.
 - **After 15 easy reps it goes slower, not longer.** The same move, fewer times, with a stop at the bottom. Later the stop gets longer, and then there is a fourth set.
 
 It is not a heart rate and not a medical measure.
@@ -55,7 +58,7 @@ It is not a heart rate and not a medical measure.
 |---|---|---|
 | **Saaras v4** (live speech to text) | Understands *what* you say: the chant, "stop", "pain", "why?", "too much" | Counting still works. The app says that voice stop is off |
 | **Bulbul v4 Flash** (text to speech) | The caller's voice at three speeds, saved as files so the beat never waits | A drum keeps the beat, the words are shown, and your device's own voice reads the instructions |
-| **Sarvam 105B Conversations** | Lines about what **you** want to beat today, new lines each day, and your verse. Code counts the syllables and drops unsafe lines | Saved lines, and no question |
+| **Sarvam 105B Conversations** | Lines about what **you** want to beat today, new lines each day, and your verse. Code counts the syllables, and a word list and a second look by the model drop bad lines | Saved lines, and no question |
 | **Prism** (decisions) | Sorts unclear words into pain, stop, tired, slower or other | After three unclear answers it asks if you are okay |
 
 **Your words, called back.** This is the one part that needs all of Sarvam at once: Saaras hears "आलस" at the start, code checks it for pain first, 105B writes ten lines about it while you warm up, code measures them and drops the bad ones, a second look proofreads, and Bulbul has them ready for your first set. If they come late, the workout does not wait.
@@ -104,20 +107,30 @@ node tests/recovery_check.cjs http://localhost:8080       # a phone call, a miss
 | A shout with no movement | Looks like a very small movement to the sensor in 9 of 300 | **Made-up** shouts (`npm test`) |
 | "घुटने में दर्द है" (my knee hurts) during a set | The workout stopped, and that cry was not counted | Live Saaras with a recorded AI voice, once, on 24 December. You need a key to repeat it |
 
-**Does the twin help?** We made up 60 people, let each do 9 workouts, and did that for three groups and eight ways a body may work. The number is the share of sets, from the fourth workout on, that ended in the breath zone we aim for. Run it yourself with `node tests/twin.study.mjs 60 1` (then `60 2` and `60 3`).
+**Does the twin help?** We made up 60 people, let each do 9 workouts, and did that for three groups and eleven ways a body may work. The number is the share of sets, from the fourth workout on, that ended in the breath zone we aim for. In brackets: sets that were too hard. This table shows only the skill of picking a number, so the weekly limit for the legs is switched off. Run it yourself, in about half a minute: `node tests/twin.study.mjs 60 1` (then `60 2` and `60 3`).
 
-| If bodies work like this | Always 8 reps | Simple rule | Plain average of your breaths | WEFIT |
-|---|---:|---:|---:|---:|
-| As Humdum assumes | 32% | 46% | 50% | **54%** |
-| Every rep costs the same | 26% | 33% | 42% | **44%** |
-| Late reps cost much more | 37% | 50% | 57% | **60%** |
-| Breath comes back fast, then slowly | 26% | 45% | 44% | **51%** |
-| One day in three is hard | 34% | 45% | 45% | **49%** |
-| Breath grows with practice | 32% | 39% | **46%** | **46%** |
-| Breath comes back slowly | 36% | 45% | 51% | **54%** |
-| Readings jump twice as much as usual | 32% | 36% | **41%** | 36% |
+| If bodies work like this | Always 8 reps | Simple rule | One plain average | Two plain averages | WEFIT |
+|---|---:|---:|---:|---:|---:|
+| As Humdum assumes | 32% (12) | 53% (7) | 60% (6) | 71% (4) | **72%** (4) |
+| Every rep costs the same | 24% (25) | 37% (18) | 42% (19) | **66%** (14) | 65% (14) |
+| Late reps cost much more | 39% (20) | 57% (10) | 66% (9) | **81%** (5) | 80% (5) |
+| All is fine, then a sudden wall | 15% (7) | 49% (11) | 56% (12) | **72%** (5) | 67% (10) |
+| Every set costs 30% more | 34% (22) | 43% (18) | 48% (18) | **72%** (10) | **72%** (10) |
+| Breath comes back fast, then slowly | 26% (8) | 54% (4) | 61% (3) | 67% (2) | **68%** (2) |
+| Breath comes back slowly | 35% (22) | 48% (15) | 54% (14) | 72% (11) | **76%** (9) |
+| Readings jump twice as much as usual | 32% (12) | 45% (8) | 52% (8) | 63% (5) | **65%** (8) |
+| One in four stops the chant early | 32% (12) | 46% (4) | 52% (3) | 62% (3) | **66%** (3) |
+| One day in three is hard | 32% (22) | 48% (15) | 50% (16) | 55% (19) | **62%** (16) |
+| Breath grows with practice | 17% (5) | 41% (3) | 45% (1) | 45% (1) | **53%** (1) |
+| **All together** | 29% (15) | 47% (10) | 53% (10) | 66% (7) | **68%** (7) |
 
-What this says, plainly: knowing your own breath is most of the gain, and even a plain average gets it. Humdum adds a few points more, tells you how sure it is, and knows how long to rest. When readings jump a lot it loses, and there it mostly hands control back to the simple rule. Its range is meant to hold 8 results in 10 and held 75 to 83%, but only 71 to 72% in that last row. About half of all sets still miss the zone, most of them on the easy side.
+What this says, plainly:
+
+- **Most of the gain is knowing your own breath.** Two plain averages, one for first sets and one for later sets, get nearly all of it. An outside judge wrote those six lines, and they beat an earlier version of Humdum. That is why we rebuilt how it picks a number.
+- **Humdum adds a little more where days differ:** on a hard day (62% against 55%) and when somebody gets fitter (53% against 45%). It also tells you how sure it is, and when your breath should be back. Where a body hits a sudden wall, the averages are better.
+- **In the real app the limits speak louder.** With the weekly limit for the legs, only 36% of Humdum's sets reach the zone and 4% are too hard. The two averages get 41% and 5%. Most other sets are too easy for your breath. In the first weeks that is on purpose, because legs need longer than lungs.
+- Its range is meant to hold 8 results in 10. It held 79% over all, and 70% where readings jump a lot.
+- For the seated arm push one rep costs very little breath, so those sets will rarely reach the zone at all.
 
 **No real, out-of-breath people have tested this yet.** That comes next, and it matters more than every number above.
 

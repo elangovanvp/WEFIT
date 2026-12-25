@@ -53,6 +53,7 @@ const CHECKS = {
 async function check(browser, name, c) {
   const context = await browser.newContext({ viewport: PHONE }), page = await context.newPage(), errors = [], from = Date.now();
   page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => { window.rawNames = []; const look = () => { for (let n, w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); (n = w.nextNode());) if (/^[a-z_]+\.[a-z][\w-]*$/.test(n.data.trim())) window.rawNames.push(n.data.trim()); }; addEventListener('DOMContentLoaded', () => new MutationObserver(look).observe(document.body, { childList: true, subtree: true, characterData: true })); }); // "cue.rest" on a screen means a missing text
   if (c.robot) await page.addInitScript(robot, c.robot);
   if (c.store) await page.addInitScript((s) => { if (!localStorage['wefit.v1']) localStorage['wefit.v1'] = JSON.stringify(s); }, c.store);
   await page.goto(`${BASE}/?${c.query}&nofresh=1`);
@@ -66,6 +67,7 @@ async function check(browser, name, c) {
     await page.waitForTimeout(150);
   }
   if (OUT && s) { await page.waitForTimeout(1500); await page.screenshot({ path: `${OUT}/${name}-end.png`, fullPage: true }); }
+  const raw = await page.evaluate(() => [...new Set(window.rawNames)]).catch(() => []); if (raw.length) errors.push(`texts without words: ${raw}`);
   const ok = !!s && c.want(s.end, s.page) && !errors.length;
   console.log(`${ok ? 'ok    ' : 'NOT OK'} ${name}  ${((Date.now() - from) / 1000).toFixed(0)} s  ${s ? JSON.stringify({ reps: s.end.reps, tries: s.end.tries, missed: s.end.missedWhy, ended: s.end.ended, shares: s.end.breaths.map((b) => +b.share.toFixed(2)), rests: s.end.rests, marks: s.end.marks.map((m) => m.join(' ')), next: s.end.next }) : `stuck after ${seen.slice(-4).join(' > ')}`}${errors.length ? ` ERRORS ${errors.join('; ')}` : ''}`);
   await context.close();

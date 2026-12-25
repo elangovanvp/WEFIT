@@ -149,6 +149,12 @@ test('someone still breathless after two minutes is asked, and never pushed into
   assert.ok(io.log.includes('say:spent'));
 });
 
+test('a line that never comes back whole leads to a question after two minutes of rest, not later', async () => {
+  const at = [], io = phone(({ kind }) => (kind === 'line' && io.log.includes('rest') ? { broke: true } : {}), { choice: (k) => { at.push([k, (io.now() - io.shown.findLast((p) => p.restFrom != null).restFrom) / 1000]); return 'finish'; } });
+  await runIn(io);
+  assert.equal(at[0][0], 'spent');
+  assert.ok(at[0][1] >= 60 && at[0][1] <= 150, `${at[0][1]} s`);
+});
 test('dizziness said during the rest stops the workout', async () => {
   let said = false;
   const io = phone(({ kind }) => { if (kind === 'line' && io.talk && !said) { said = true; io.talk('मुझे चक्कर आ रहा है'); } return {}; });

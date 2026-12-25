@@ -8,8 +8,8 @@
 // a grid and lets each measured breath move the weights (Bayes' rule, no training, no network).
 // Two more things differ between people and days, so it learns them as well: how steady your breath is
 // (the width of every range comes from that), and whether today every rep costs you more than usual.
-// Before every breath check it must commit to a guess with a range. It may size your
-// sets only while its own recent guesses were right. This is not a heart rate or a medical measure.
+// Before every breath check it must commit to a guess with a range. How much it may add to your
+// sets depends on how often those guesses were right. This is not a heart rate or a medical measure.
 
 /** Every number the model rests on, in one place. Sources: see "The science" in the README. */
 export const MODEL = {
@@ -26,9 +26,9 @@ const COSTS = grid(0.003, 0.3, 40), BACKS = grid(10, 300, 28), CELLS = COSTS.len
 const { size: SIZES } = MODEL.noise, { times: TIMES } = MODEL.today, N = CELLS * TIMES.length;
 const BINS = 260, TOP = 1.3; // shares are handled in steps of half a percent
 /**
- * How it earns the right to size your sets. Its range promises to hold 8 breaths in 10, so it needs
- * at least 5 scored guesses, no more than 1 wrong (2 once there are 8), a range narrow enough to be
- * useful, and smaller misses than the lazy guess "same as last time". Two wrong in a row and it is out.
+ * How it earns trust. It picks your next set from its first guess on, but while it is new it may add only one rep
+ * at a time. Its range promises to hold 8 breaths in 10, so after 5 scored guesses with no more than 1 wrong
+ * (2 once there are 8), and a range narrow enough to be useful, it may add two. Two wrong in a row and that is over.
  */
 export const TRUST = { first: 5, last: 8, wrong: 1, wrongFull: 2, width: 0.42 };
 
@@ -68,8 +68,12 @@ export class Twin {
     return { v: 1, moves, guesses: this.guesses, trusted: this.trusted, sway: Array.from(this.sway, r3) };
   }
 
+  /** Has it earned trust with this movement? */
   get on() { return !!this.trusted[this.move]; }
   set on(v) { this.trusted[this.move] = v; }
+
+  /** Has it ever seen you do this movement? */
+  get knows() { return this.guesses.some((g) => g.move === this.move); }
 
   // ---------- one workout ----------
   /** Starts a workout with no breath debt. `days` since the last one loosens old knowledge a little. */
@@ -125,8 +129,7 @@ export class Twin {
     const hit = got >= guess.lo && got <= guess.hi, side = hit ? 'in' : got > guess.hi ? 'over' : 'under';
     [this.w, this.sway] = this.weigh(got);
     this.moves[this.move] = gather(this.w);
-    const last = this.guesses.findLast((g) => g.move === this.move)?.got; // the lazy guess it has to beat
-    this.guesses.push({ share: r3(guess.share), lo: r3(guess.lo), hi: r3(guess.hi), got: r3(got), hit, move: this.move, ...(last == null ? {} : { last }), ...(day ? { day } : {}) });
+    this.guesses.push({ share: r3(guess.share), lo: r3(guess.lo), hi: r3(guess.hi), got: r3(got), hit, move: this.move, ...(day ? { day } : {}) });
     this.guesses = this.guesses.slice(-40);
     this.judge();
     return { ...guess, got, hit, side, trusted: this.on };
@@ -140,13 +143,13 @@ export class Twin {
     }
     return [level(w), level(sway)];
   }
-  /** The plan if that last breath had been `got` instead, or null if the simple rule would then decide. Changes nothing. */
+  /** The plan if that last breath had been `got` instead, and whether it would then be trusted. Changes nothing. */
   ifBreath(got, restMs, options) {
     const { w, sway, debt, guesses, trusted } = this, b = this.before;
     this.guesses = [...guesses]; this.trusted = { ...trusted };
     if (b) { const g = guesses.at(-1); Object.assign(this, { w: b.w, sway: b.sway }); this.on = b.on; this.guesses[this.guesses.length - 1] = { ...g, got, hit: got >= g.lo && got <= g.hi }; this.judge(); }
     [this.w, this.sway] = this.weigh(got); this.debt = this.after(debt, 0, restMs);
-    const p = this.on || !b ? this.plan(options) : null;
+    const p = { ...this.plan(options), trusted: this.on };
     Object.assign(this, { w, sway, debt, guesses, trusted });
     return p;
   }
@@ -163,11 +166,8 @@ export class Twin {
     return { last, wrong: last.filter((g) => !g.hit).length };
   }
   passes() {
-    const { last, wrong } = this.record();
-    if (last.length < TRUST.first || !last.at(-1).hit || wrong > (last.length < TRUST.last ? TRUST.wrong : TRUST.wrongFull)) return false;
-    if (last.at(-1).hi - last.at(-1).lo > TRUST.width) return false;
-    const both = last.filter((g) => g.last != null), miss = (k) => both.reduce((a, g) => a + Math.abs(g[k] - g.got), 0);
-    return miss('share') <= miss('last');
+    const { last, wrong } = this.record(), g = last.at(-1);
+    return last.length >= TRUST.first && g.hit && wrong <= (last.length < TRUST.last ? TRUST.wrong : TRUST.wrongFull) && g.hi - g.lo <= TRUST.width;
   }
   get trust() {
     const { last, wrong } = this.record();
@@ -196,21 +196,27 @@ export class Twin {
     if (fresh) return { w: spread(gather(this.w), MODEL.today.first), debt: new Float64Array(N) }; // another day is another kind of day
     return { w: this.w, debt: rest ? this.after(this.debt, 0, rest) : this.debt };
   }
-  /** The breath it expects to be left after a next set of so many reps. */
-  ending(reps, { ms = 7000, ...when } = {}) { return this.guess({ reps, ms, ...this.ahead(when) }).share; }
   /**
-   * How many reps should the next set have? The most that lands nearest your target share while the
-   * chance of a set that is too hard stays under one in four. `fresh` plans for another day, fully rested.
+   * How good are the chances of a next set with so many reps? `good`: the breath ends inside the zone. `hard`: below it.
+   * `target` moves the zone a little: in the first workouts, and on a doctor's word, it aims for an easier set.
    */
-  plan({ target = ZONE.aim, min = 4, max = 15, ms = 7000, ...when } = {}) {
-    const { w, debt } = this.ahead(when);
+  odds(reps, { target = ZONE.aim, ms = 7000, ...when } = {}, { w, debt } = this.ahead(when)) {
+    const d = this.after(debt, reps, ms), low = target - (ZONE.aim - ZONE.low), high = target + (ZONE.high - ZONE.aim);
+    let good = 0, hard = 0;
+    for (let i = 0; i < N; i++) { const s = 1 - d[i]; if (s < ZONE.low) hard += w[i]; if (s >= low && s < high) good += w[i]; }
+    return { good, hard };
+  }
+  /**
+   * How many reps should the next set have? The number with the best chance of a good set, as long as
+   * the chance of one that is too hard stays under one in four. `fresh` plans for another day, fully rested.
+   */
+  plan({ min = 4, max = 15, ...how } = {}) {
+    const start = this.ahead(how);
     let best = null;
     for (let reps = min; reps <= max; reps++) {
-      const g = this.guess({ reps, ms, debt, w });
-      if (best && g.hard > ZONE.risk) break;
-      const off = Math.abs(g.share - target);
-      if (!best || off <= best.off) best = { reps, off, guess: g };
-      if (g.share < target - 0.1) break;
+      const o = this.odds(reps, how, start);
+      if (best && o.hard > ZONE.risk) break;
+      if (!best || o.good >= best.good) best = { reps, ...o };
     }
     return best;
   }

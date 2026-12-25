@@ -45,19 +45,19 @@ export async function planPanel(el, { days, first, cue, kept = {}, size, minutes
   const pick = (kind, v, label, note) => `<button class="btn" data-${kind}="${v}" aria-pressed="false">${label}${note ? `<small>${note}</small>` : ''}</button>`;
   el.innerHTML = `<h2>${t('plan_h')}</h2>
     <p id="pl-d">${t('plan_day')}</p><div class="says" role="group" aria-labelledby="pl-d">${days.map((n) => pick('day', date(n), show(date(n)))).join('')}</div>
-    <p id="pl-c">${t('plan_cue')}</p><div class="says" role="group" aria-labelledby="pl-c">${Object.keys(CUES).map((k) => pick('cue', k, cap(t(`cue.${k}`)), kept[k]?.[1] ? t('plan_kept', { a: kept[k][0], b: kept[k][1] }) : '')).join('')}</div>
+    <p id="pl-c">${t('plan_cue')}</p><div class="says" role="group" aria-labelledby="pl-c">${Object.keys(CUES).map((k) => pick('cue', k, cap(t(`moment.${k}`)), kept[k]?.[1] ? t('plan_kept', { a: kept[k][0], b: kept[k][1] }) : '')).join('')}</div>
     <p class="lead" id="planned" role="status"></p><button class="btn wide" id="cal"></button><p class="small">${t('plan_p')}</p>`;
   const paint = () => {
     for (const b of el.querySelectorAll('[data-day], [data-cue]')) b.setAttribute('aria-pressed', b.dataset.day === plan.day || b.dataset.cue === plan.cue);
     const s = size(plan.day), at = timeOf(plan, ended);
-    $('#planned').textContent = t('plan_ok', { day: show(plan.day), cue: t(`cue.${plan.cue}`), ...s });
+    $('#planned').textContent = t('plan_ok', { day: show(plan.day), cue: t(`moment.${plan.cue}`), ...s });
     $('#cal').textContent = t('remind', { day: show(plan.day), time: at.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) });
     save(plan);
   };
   el.onclick = ({ target }) => {
     const b = target.closest('[data-day], [data-cue]');
     if (b) { plan = { ...plan, ...(b.dataset.day ? { day: b.dataset.day } : { cue: b.dataset.cue }) }; paint(); }
-    if (target.closest('#cal')) download(new Blob([ics({ at: timeOf(plan, ended), minutes, title: `WEFIT: ${cap(t(`cue.${plan.cue}`))}`, link: link() })], { type: 'text/calendar' }), 'wefit.ics');
+    if (target.closest('#cal')) download(new Blob([ics({ at: timeOf(plan, ended), minutes, title: `WEFIT: ${cap(t(`moment.${plan.cue}`))}`, link: link() })], { type: 'text/calendar' }), 'wefit.ics');
   };
   paint();
 }

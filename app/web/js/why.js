@@ -18,12 +18,13 @@ export const byRule = (reps, share) => (share >= BANDS.easy ? reps + 2 : share <
  * it back, and safety speaks last.
  *
  * reps    reps in the set that just ended        share   one breath now, as a part of your resting breath
- * sure    is that breath reading good enough     plan    what the twin wants, or null while it may not decide
+ * sure    is that breath reading good enough     plan    what the twin wants, or null when there is no guess
  * feel    'less', 'more' or null, from you       lost    answers that missed the beat, out of `tries`
  * fresh   very first workout                     halted  you stopped, or we had to ask, during this set
+ * trusted  has the twin earned trust? Until then it may add only one rep at a time
  * done    quiet mode, last set: no breath to read, so finishing everything earns one more next time
  */
-export function decide({ reps, share, sure = true, plan = null, feel = null, lost = 0, tries = 0, fresh = false, halted = false, done = false, max = LIMITS.max }) {
+export function decide({ reps, share, sure = true, plan = null, trusted = true, feel = null, lost = 0, tries = 0, fresh = false, halted = false, done = false, max = LIMITS.max }) {
   const by = plan == null ? 'rule' : 'twin';
   let to = plan ?? byRule(reps, share), who = by, held = null;
   const rule = plan == null ? null : decide({ reps, share, sure, lost, tries, fresh, halted, done, max }).to; // what it would be without the twin
@@ -38,6 +39,7 @@ export function decide({ reps, share, sure = true, plan = null, feel = null, los
   if (halted) hold(reps, 'halted');
   if (share < BANDS.working) hold(reps, 'hard'); // you may ask for more, but not after a set that took your breath
   if (share < LIMITS.spent) hold(Math.round(reps * 0.6), 'spent');
+  if (plan != null && !trusted && feel !== 'more') hold(reps + 1, 'earn');
   hold(reps + LIMITS.step, 'step');
   hold(Math.max(max, reps), 'top');
   to = Math.max(to, share < LIMITS.spent ? LIMITS.least : LIMITS.min);
@@ -46,18 +48,20 @@ export function decide({ reps, share, sure = true, plan = null, feel = null, los
 
 /**
  * What would have changed it? Runs the same decision again with other breaths and returns the
- * nearest one that gives another answer. `planFor(share)` asks the twin the same question again.
+ * nearest one that gives another answer. `planFor(share)` asks the twin the same question again: { plan, trusted }.
  */
 export function flip(input, planFor = null) {
   const now = decide(input).to, off = (x) => Math.abs(x - input.share);
   const round = Array.from({ length: 23 }, (_, i) => (i + 1) / 20).filter((x) => off(x) > 0.01 && off(x) <= 0.7).sort((a, b) => off(a) - off(b)); // 5%, 10%, 15%: exactly the numbers it will show
   for (const share of round) {
-    const other = decide({ ...input, share, plan: planFor ? planFor(share) : input.plan }).to;
+    const other = decide({ ...input, share, ...(planFor?.(share) ?? {}) }).to;
     if (other !== now) return share > input.share === other > now ? { share, to: other, above: share > input.share } : null; // more breath and fewer reps is true now and then, but explains nothing
   }
   return null;
 }
 
+/** The first three workouts, and every gentle one, end a little easier. */
+const aimFor = (past, gentle) => (past.length < 3 || gentle ? 0.55 : 0.5);
 const BASE = { squat: 7, chair: 6, seated: 8 };
 const DAY = 864e5, GENTLE = 8, AWAY = 21;
 const when = (s) => new Date(s.day).getTime(), size = (s) => s.tries ?? s.reps, most = (list) => Math.max(...list.map(size));
@@ -100,7 +104,7 @@ export function opening({ move, past = [], active = 'some', twin = null, gentle 
       const fits = Math.max(LIMITS.min, Math.floor(room / n));
       if (fits < r) { r = fits; if (['last', 'twin'].includes(why)) why = by; }
     }
-    return { sets: n, reps: r, why, max, days, room, slow, fresh: !past.length, aim: early || gentle ? 0.55 : 0.5 };
+    return { sets: n, reps: r, why, max, days, room, slow, fresh: !past.length, aim: aimFor(past, gentle) };
   };
   const from = same?.next ?? base;
   const flat = (o) => ({ ...o, max: Math.min(o.max, o.reps) }), doneToday = past.filter((s) => s.day === localDay(now)); // no set of such a day grows
@@ -114,7 +118,7 @@ export function opening({ move, past = [], active = 'some', twin = null, gentle 
   if (days > AWAY) return flat(out(days > 60 ? Math.min(from * 0.5, base) : from * 0.7, 'away', true));
   if (!same) return out(slow ? base + 1 : base, slow ? `slow${slow > 1 ? slow : ''}` : hurt >= 0 ? 'careful' : 'new-move', true);
   if (top) return out(from, 'top');
-  if (twin?.on) return out(Math.min(twin.plan({ target: early || gentle ? 0.55 : 0.5, max }).reps, from + LIMITS.step), 'twin');
+  if (twin?.knows) return out(Math.min(twin.plan({ target: aimFor(past, gentle), max }).reps, from + (twin.on ? LIMITS.step : 1)), 'twin');
   return out(from, 'last');
 }
 

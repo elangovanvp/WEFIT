@@ -18,7 +18,7 @@ export function future(tires, { move = 'squat', workouts = 9 } = {}) {
       lungs.rep(reps); lungs.rest(7); twin.did(reps); twin.rested(7000); tries += reps;
       const share = 1 - lungs.debt, last = set === open.sets, max = mostNow(open, tries, open.sets - set);
       twin.learn(share);
-      reps = decide({ reps, share, max, fresh: open.fresh, plan: twin.on ? twin.plan({ rest: 45000, max, target: open.aim, fresh: last }).reps : null }).to;
+      reps = decide({ reps, share, max, fresh: open.fresh, plan: twin.plan({ rest: 45000, max, target: open.aim, fresh: last }).reps, trusted: twin.on }).to;
       lungs.rest(45); twin.rested(45000);
     }
     past.push({ day: new Date(now).toISOString().slice(0, 10), move, start: open.reps, tries, reps: tries, next: reps, ended: 'done' });
