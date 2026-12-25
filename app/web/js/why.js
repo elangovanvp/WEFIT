@@ -106,6 +106,8 @@ export function openingOn({ twin, now = Date.now(), ...o }) {
   rested.begin({ move: o.move, days: last ? Math.max(0, Math.round((new Date(localDay(now)) - new Date(last.day)) / DAY)) : 0 });
   return { twin: rested, open: opening({ ...o, twin: rested, now }) };
 }
+/** Breath says nothing about sore legs, so we ask, and the answers count more than what you said about yourself on the first day. */
+const freshTwice = (past) => { const told = past.slice(-3).filter((s) => s.legs).slice(-2); return told.length === 2 && told.every((s) => s.legs === 'fresh' && s.ended === 'done'); };
 export function opening({ move, past = [], active = 'some', twin = null, gentle = false, sore = false, hurt: ache = false, now = Date.now() }) {
   const last = past.at(-1), all = past.filter((s) => s.move === move), days = last ? (now - when(last)) / DAY : 0;
   // After pain, or after three weeks away, only what you did since then counts, not the big days before it.
@@ -114,11 +116,13 @@ export function opening({ move, past = [], active = 'some', twin = null, gentle 
   let run = 0;
   while (past.some((s) => s.day === localDay(now - (run + 1) * DAY))) run++;
   const row = run % 4 === 3; // every fourth day without a break
-  const careful = sore || row || doneToday.length > 0 || (last && last.ended !== 'done'); // such a day never brings a harder step
+  const stiff = last?.legs === 'stiff' && last.legsOn === localDay(now), quick = !gentle && active !== 'low' && freshTwice(past), told = past.findLast((s) => s.legs)?.legs;
+  const careful = sore || stiff || row || doneToday.length > 0 || (last && last.ended !== 'done'); // such a day never brings a harder step
   const { step, top } = gentle || days > AWAY ? { step: 0 } : careful ? { step: stepOf(recent.at(-1)) } : stepFor(recent), slow = step;
   const mine = recent.filter((s) => stepOf(s) === step), same = mine.at(-1);
   const base = BASE[move] + (active === 'low' || gentle ? -2 : active === 'high' ? 2 : 0);
-  const early = past.length < 6, max = gentle ? GENTLE : early ? LIMITS.early : LIMITS.max, { room, by } = same ? roomFor(mine, now, active === 'high' && !gentle) : { room: Infinity };
+  const early = past.length < 6, max = gentle ? GENTLE : early ? LIMITS.early : LIMITS.max, { room: cap, by } = same ? roomFor(mine, now, quick || (active === 'high' && !gentle && (!told || told === 'fresh'))) : { room: Infinity };
+  const room = stiff && same ? Math.min(cap, size(same)) : cap;
   const out = (reps, why, two = false) => {
     let n = past.length < 2 || two || gentle ? 2 : step === HOLD.length - 1 || PAIRS.includes(move) ? 4 : 3, r = clamp(Math.round(reps), LIMITS.min, max);
     if (n * r > room) { // the whole workout grows slowly, not only each set
@@ -126,6 +130,7 @@ export function opening({ move, past = [], active = 'some', twin = null, gentle 
       const fits = Math.max(LIMITS.min, Math.floor(room / n));
       if (fits < r) { r = fits; if (['last', 'twin'].includes(why)) why = by; }
     }
+    if (quick && same && n * r > roomFor(mine, now).room && ['last', 'twin', 'steady', 'week'].includes(why)) why = 'legs'; // bigger than it would be without your answers
     return { sets: n, reps: r, why, max, days, room, slow, fresh: !past.length, aim: aimFor(past, gentle) };
   };
   const from = same?.next ?? base;
@@ -138,6 +143,7 @@ export function opening({ move, past = [], active = 'some', twin = null, gentle 
   if (last.ended === 'stopped') return out(Math.min(from, same?.start ?? base), 'stopped', true);
   if (doneToday.length) return flat(out(Math.min(from, same?.start ?? base) * (doneToday.length > 1 ? 0.7 : 1), 'again', true)); // not a day to grow twice
   if (sore) return flat(out(Math.min(from, same?.start ?? base) * 0.7, 'sore', true));
+  if (stiff && same) return flat(out(Math.min(from, same.start ?? base), 'stiff'));
   if (row) return flat(out(Math.min(from, same?.start ?? base), 'rest-day', true)); // three days in a row. Legs grow on the days between
   if (days > AWAY) return flat(out(days > 60 ? Math.min(from * 0.5, base) : from * 0.7, 'away', true));
   if (!same) return out(slow ? base + 1 : base, slow ? `slow${slow > 1 ? slow : ''}` : hurt >= 0 ? 'careful' : 'new-move', true);

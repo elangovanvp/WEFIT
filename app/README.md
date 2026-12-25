@@ -60,7 +60,8 @@ Humdum learns one thing about you: how long you can chant on one breath, compare
 
 <details><summary><b>Legs, pain, breaks, and what comes after 15 easy reps</b></summary>
 
-- **Legs need longer than breath.** Breath comes back in minutes, legs need days. So a workout grows by at most about half in a week (or six reps, if that is more), however easy your breath was. For people who say they move a lot it may double. In the first weeks this limit often decides, and "Why?" says so. You can also tap "My legs are sore today" for a short, light day.
+- **Legs need longer than breath.** Breath comes back in minutes, legs need days. So a workout grows by at most about half in a week (or six reps, if that is more), however easy your breath was. For people who say they move a lot it may double. In the first weeks this limit often decides, and "Why?" says so. 
+- **So it asks your muscles.** Before the next workout one tap says how they felt after the last one: fresh, a bit stiff or sore. Fresh twice, and the plan may grow faster (half or six). A bit stiff, and today is not bigger than last time. Sore, and it is a short, light day. In our test one made-up breath with four kinds of muscles got four different plans. These limits are our own careful rule, not taken from a study.
 - **After pain there is no workout until tomorrow.** Then the health questions come again, and the next one is small, with no set that grows. If a word was misheard, the red page shows what it heard, and one tap takes you back to your set. After no breath or no answer the next one starts lower too. If your breath did not come back in two workouts in a row, or it hurts again, it tells you to see a doctor and asks the health questions again. If you stopped early, nothing is added. After three weeks away it starts lower and grows from there, not from your old best. None of these days ever brings a harder step, and neither does every fourth day in a row.
 - **After 15 easy reps it goes slower, not longer.** The same move, fewer times, with a stop at the bottom. Later the stop gets longer, and then there is a fourth set. People who move a lot, or for whom 15 squats got easy, also get **split squats**: one foot in front, a wall near by, and the other foot after each set.
 
@@ -187,7 +188,7 @@ Saaras ───── server/main.py ─ guard.js   what did you say? ───
 - For your two lines of verse, the server gets the move, which workout it is, whether it got hard, what you wanted to beat and the longest line you answered, and sends them to Sarvam 105B. No name and no numbers of reps or breath.
 - What you want to beat today goes to Sarvam to write your lines. The server forgets the lines as soon as your phone has their sound, or after ten minutes. You can switch the question off in Settings.
 - Words that the phone cannot sort go to Sarvam Prism, as text.
-- If you said "no" to all health questions, your phone remembers the date. It also remembers whether you asked for a gentle start, whether you sometimes lose your balance, the day when something hurt or your legs were sore, and which day and moment you planned. None of this is sent.
+- If you said "no" to all health questions, your phone remembers the date. It also remembers whether you asked for a gentle start, whether you sometimes lose your balance, the day when something hurt, how your muscles felt, and which day and moment you planned. None of this is sent.
 - Crew clips leave the phone only if you send one yourself.
 - It never scores how loud you are. A soft voice works.
 

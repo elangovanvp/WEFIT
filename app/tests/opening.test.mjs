@@ -153,3 +153,17 @@ test('the plan after a workout and the start page of that day ask the same quest
   twin.did(12); assert.equal(ask(twin.toJSON()), rested, 'still out of breath from today, but the plan is for another day');
   assert.equal(opening({ twin: (() => { const t = new Twin(twin.toJSON()); t.begin({ move: 'squat', days: 2 }); return t; })(), move: 'squat', past, now }).reps, +rested.match(/x(\d+)/)[1]);
 });
+
+test('your muscles have a say: fresh twice grows faster, one answer does not, and stiff today means not bigger', () => {
+  const past = (a, b, more = {}) => [w(16, 2, 7, 7, more), w(13, 2, 7, 8, more), w(10, 3, 8, 10, more), w(8, 3, 9, 11, more), w(5, 3, 10, 13, { ...more, legs: a }), w(2, 3, 11, 15, { ...more, legs: b })];
+  const plain = open(past()), fresh = open(past('fresh', 'fresh'));
+  assert.match(plain.why, /^(steady|week)$/); assert.equal(fresh.why, 'legs');
+  assert.ok(size(fresh) > size(plain) && size(fresh) <= 33 * 1.5, `${size(plain)} ${size(fresh)}`);
+  assert.equal(size(open(past(undefined, 'fresh'))), size(plain), 'one answer is not enough');
+  assert.equal(size(open(past('fresh', 'fresh'), { active: 'low' })), size(plain));
+  assert.ok(size(open(past('fresh', 'fresh'), { gentle: true })) <= 16);
+  for (const legs of ['stiff', 'sore']) assert.equal(size(open(past('fresh', legs), { active: 'high' })), size(plain), 'what your legs say counts more than what you said about yourself');
+  const stiff = open([...past('fresh', 'fresh').slice(0, -1), w(2, 3, 11, 15, { legs: 'stiff', legsOn: day(0) })]);
+  assert.ok(size(stiff) <= 33 && stiff.max === stiff.reps, JSON.stringify(stiff)); assert.equal(stiff.why, 'stiff');
+  assert.notEqual(open([...past('fresh', 'fresh').slice(0, -1), w(2, 3, 11, 15, { legs: 'stiff', legsOn: day(1) })]).why, 'stiff', 'yesterday\'s answer is not today\'s');
+});
