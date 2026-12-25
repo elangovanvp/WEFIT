@@ -43,10 +43,11 @@ const page = (name) => async () => {
 const routes = { home, start: () => begin({}), demo: () => begin({ demo: true }), rope: page('rope'), breath: page('breath'), crew: page('crew'), say: page('say'), settings: page('settings') };
 /** Opens a screen. The phone's own back button works too, and it never throws a workout away. */
 export function go(name, { back = false, error = '' } = {}) {
-  tidy?.(); tidy = null; app.onchange = null; turn++;
+  tidy?.(); tidy = null; app.onchange = null;
+  const mine = ++turn;
   if (!back) history[name === 'home' ? 'replaceState' : 'pushState']({ name }, '', name === 'home' ? location.pathname + location.search : `#${name}`);
-  tidy = (routes[name] ?? home)(error) ?? null;
-  if (typeof tidy !== 'function') tidy = null;
+  const end = (routes[name] ?? home)(error);
+  if (typeof end === 'function' && turn === mine) tidy = end; // a start that was refused has already opened another page, and that one tidies up for itself
 }
 addEventListener('popstate', () => { if (now.live?.session && !now.live.session.over) { history.pushState({}, ''); now.live.session.interrupt('stop'); } else go((history.state?.name ?? location.hash.slice(1)) || 'home', { back: true }); });
 app.onclick = (e) => { const to = e.target.closest('[data-go]')?.dataset.go; if (to) go(to); };

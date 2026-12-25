@@ -230,3 +230,8 @@ test('gentle people never get more than 8, and two minutes without breath always
   assert.ok(opening({ move: 'chair', past }).reps > 8);
   for (let n = LIMITS.min + 2; n <= 15; n++) assert.ok(easeOff(n) < n && easeOff(n) >= LIMITS.min);
 });
+
+test('after a set that took your breath, asking for more changes nothing', () => {
+  for (const plan of [null, 9, 12]) for (const share of [0.2, 0.3, 0.39]) assert.ok(decide({ reps: 8, share, plan, feel: 'more' }).to <= 8, `${plan} ${share}`);
+  assert.equal(decide({ reps: 8, share: 0.55, plan: 9, feel: 'more' }).to, 10);
+});

@@ -25,7 +25,9 @@ const fit = { ui: 'en', lang: 'hi', okOn: today, okAt: 1, taught: ['squat'], act
       const p = await page(fit); await p.click('#start'); await phase(p, 'baseline'); await words(p, 'मेरे घुटने में दर्द है');
       await p.waitForSelector('a[href="tel:112"]', { timeout: 5000 }); const heard = await p.textContent('.stage, #app, body'), saw = heard.includes('घुटने में दर्द'); await pic(p, 'pain');
       await p.click('#end'); await p.waitForFunction(() => window.wefitSummary, null, { timeout: 15000 }); const ended = await p.evaluate(() => window.wefitSummary.ended), hurt = (await store(p)).hurt;
-      await p.goto(`${B}/?lang=hi&ui=en`); await p.waitForSelector('#whyopen'); const locked = !(await p.isVisible('#start')); await pic(p, 'pain-home');
+      await p.goto(`${B}/?lang=hi&ui=en`); await p.waitForSelector('#whyopen'); let locked = !(await p.isVisible('#start')); await pic(p, 'pain-home');
+      await p.evaluate(() => { const x = document.createElement('button'); x.dataset.go = 'start'; document.querySelector('.home').append(x); x.click(); }); await p.waitForTimeout(700); // the page after a demo has such a button, too
+      locked &&= await p.isVisible('#nohurt') && !(await p.isVisible('#yes'));
       await p.click('#nohurt'); await p.click('#start'); const again = await p.waitForSelector('#yes', { timeout: 5000 }).then(() => true, () => false);
       say(saw && ended === 'pain' && !!hurt && locked && again && !p.errs.length, 'pain: 112, what was heard, no more workout that day, and the questions come again', JSON.stringify({ saw, ended, hurt, locked, again, e: p.errs }));
     }),
