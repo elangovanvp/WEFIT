@@ -56,6 +56,18 @@ test('voice without movement is not a rep, and movement without voice is not a r
   assert.ok(io.log.includes('say:nudge') && !io.log.includes('choose:ask'), 'a quiet mover gets a nudge, not an alarm');
 });
 
+test('the twin gets exactly the time that passed, not more', async () => {
+  const io = phone(() => ({})), twin = new Twin(), real = twin.rested.bind(twin), did = twin.did.bind(twin); twin.begin({ move: 'squat' });
+  let at = null, rests = 0; twin.did = (n) => { at = io.now(); did(n); };
+  twin.rested = (ms) => { assert.equal(ms, io.now() - at, 'since the last rep, or since it was told the last time'); at = io.now(); rests += ms; real(ms); };
+  const s = await go(io, { twin }); assert.equal(s.ended, 'done'); assert.ok(rests > 60000, `${rests}`);
+});
+test('three reps a set are a whole workout, on a sore day too', async () => {
+  const past = [5, 3].map((d) => ({ day: `2027-01-0${8 - d}`, move: 'chair', sets: 2, start: 3, next: 3, tries: 6, reps: 6, ended: 'done', legs: 'sore', breaths: [{ share: 0.32 }] })), twin = new Twin(); twin.begin({ move: 'chair' });
+  const plan = opening({ move: 'chair', past, sore: true, twin, now: new Date('2027-01-08T12:00').getTime() }); assert.ok(plan.reps <= 3 && plan.max <= 3, JSON.stringify(plan));
+  const s = await go(phone(() => ({})), { move: 'chair', twin, opening: plan }); assert.equal(s.ended, 'done'); assert.ok(s.reps > 0 && s.reps <= plan.sets * 3, `${s.reps}`);
+});
+
 test('seated mode counts voice alone and says so', async () => {
   const s = await go(phone(() => ({ moved: false })), { move: 'seated', hasMotion: false, demo: true });
   assert.equal(s.reps, s.voiceOnly);
@@ -404,7 +416,7 @@ test('a whole workout stays inside the room it was given', async () => {
 // ---------- your own words ----------
 /** A phone where Saaras hears `said` right after the question, and the model answers with two lines. */
 function asked(said, person = () => ({}), o = {}) {
-  const io = phone(person, o), mine = { ...pack, ladder: [...pack.ladder] }, over = io.overhear;
+  const io = phone(person, { meaning: { meaning: 'other', confidence: 0.9 }, ...o }), mine = { ...pack, ladder: [...pack.ladder] }, over = io.overhear;
   io.sent = [];
   io.own = async (text) => { io.sent.push(text); mine.ladder.push({ ...L('आलस बोला सो जाओ', 7), own: true }, { ...L('आज हम, आलस कल', 7), own: true }); return 2; };
   let first = true;
@@ -431,6 +443,17 @@ test('silence or "nothing" is fine, and nothing is sent', async () => {
 test('it does not ask without Saaras, in the demo, or when you switched it off', async () => {
   const deaf = asked('आलस', undefined, { deaf: true }), demo = asked('आलस'), off = asked('आलस');
   for (const s of [await deaf.run(), await demo.run({ demo: true }), await off.run({ ask: false })]) assert.equal(s.asked, undefined);
+});
+test('nobody writes a joke before Prism has looked: no answer means no joke, and a late answer still counts', async () => {
+  const silent = asked('मुझे सब छोड़ देना है', () => ({}), { meaning: null }), s = await silent.run();
+  assert.deepEqual([silent.io.sent, s.topic, s.ended], [[], undefined, 'done'], 'Prism is away');
+  for (const [meaning, sent, ended] of [[{ meaning: 'despair', confidence: 0.9 }, 0, 'heavy'], [{ meaning: 'pain', confidence: 0.9 }, 0, 'pain'], [{ meaning: 'other', confidence: 0.9 }, 1, 'done']]) {
+    const late = asked('मुझे सब छोड़ देना है'); late.io.meaning = async () => { await late.io.wait(5000); return meaning; };
+    const r = await late.run();
+    assert.deepEqual([late.io.sent.length, r.ended], [sent, ended], `${meaning.meaning}, after five seconds`);
+  }
+  const sad = asked('मुझे सब छोड़ देना है', () => ({}), { meaning: { meaning: 'despair', confidence: 0.9 } });
+  assert.deepEqual([(await sad.run()).ended, sad.io.sent.length], ['heavy', 0]);
 });
 test('pain in the answer stops the workout before anything is written', async () => {
   const { io, run } = asked('सीने में दर्द है'), s = await run();
@@ -549,6 +572,13 @@ test('"not much pain" said in the rest stops, and never makes the next set bigge
   let once = false;
   const io = phone(({ kind }) => { if (kind === 'line' && io.talk && !once) { once = true; io.talk('ज़्यादा दर्द नहीं है'); } return {}; });
   assert.equal((await go(io)).ended, 'pain');
+});
+test('one misheard word does not make it deaf between your answers. The second one does', async () => {
+  for (const [times, open] of [[1, true], [2, false]]) {
+    let left = times; const io = phone(({ kind }) => (kind === 'rep' && left > 0 ? (left--, { text: 'घुटने में दर्द है' }) : {}), { choice: 'misheard' }), run = new Session({ io, pack, hasMotion: true });
+    const over = io.overhear; let ears = 0; io.overhear = (fn, always) => { over(fn); if (always && left === 0 && run.sum?.stops?.length === times && fn) ears++; };
+    const s = await run.run(); assert.equal(s.ended, 'done'); assert.equal(s.stops.length, times); assert.equal(ears > 0, open, `${times}: ${ears}`);
+  }
 });
 test('heavy words that were misheard have a way back too', async () => {
   const io = phone(({ kind, n }) => (kind === 'rep' && n === 13 ? { text: 'मैं मरना चाहता हूँ' } : {}), { choice: 'misheard' }), s = await go(io);

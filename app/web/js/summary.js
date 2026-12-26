@@ -86,6 +86,7 @@ async function verse(s, { pack, n, rec }) {
     } catch { /* closed the share sheet */ }
   };
   try {
+    if (s.quiet) throw new Error(); // "nothing leaves your phone", so not even this small question
     const r = await fetch(`api/couplet/${pack.lang}`, { method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(25000),
       body: JSON.stringify({ move: s.move, day: n, easier: s.easier > 0, longest: s.longest?.text ?? '', topic: s.topic ?? '' }) });
     if (!r.ok) throw new Error();

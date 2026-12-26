@@ -159,13 +159,17 @@ export class Session {
     if (w === 'stop') return this.interrupt('stop');
     if (w === 'why' || (['no', 'fine'].includes(w) && said.trim().split(/\s+/).length < 3)) return; // "nothing" is an answer too
     if (delicate(said)) return; // an illness, a person, a belief: nothing we should joke about, so it goes on with the songbook
-    if (feeling === said) { // nothing is written before Prism has looked, too
-      const m = await this.do(Promise.race([this.prism(said, ''), this.io.wait(3000)]));
-      if (m === 'despair' || m === 'pain') return this.grave(m === 'pain' ? 'pain' : 'heavy', said);
-      if (m === 'maybe') return this.interrupt('ask');
+    // A joke is written only when Prism has looked and found nothing dark. No answer means no joke. An answer that comes late still counts: for a joke, and also for danger.
+    const look = feeling.trim() ? this.prism(feeling, '').then((m) => ({ m })) : Promise.resolve({ m: 'other' }), first = await this.do(Promise.race([look, this.io.wait(3000)]));
+    if (first?.m === 'despair' || first?.m === 'pain') return this.grave(first.m === 'pain' ? 'pain' : 'heavy', said);
+    if (first?.m === 'maybe') return this.interrupt('ask');
+    const own = () => { this.sum.topic = said.replace(/[.।!?]+$/, '').slice(0, 60); this.io.own(this.sum.topic).then((n) => { this.sum.ownMade = n; }).catch(() => {}); }; // the lines come in while you warm up
+    if (!first) {
+      look.then(({ m }) => { if (this.over || m === undefined) return; if (m === 'despair' || m === 'pain') this.grave(m === 'pain' ? 'pain' : 'heavy', said); else if (m === 'maybe') this.interrupt('ask'); else own(); });
+      return;
     }
-    this.sum.topic = said.replace(/[.।!?]+$/, '').slice(0, 60);
-    this.io.own(this.sum.topic).then((n) => { this.sum.ownMade = n; }).catch(() => {}); // comes in while you warm up
+    if (first.m === undefined) return;
+    own();
     this.io.show({ phase: 'topic-heard', say: this.sum.topic });
     await this.do(this.io.say('topic_ok'));
     await this.do(this.io.wait(500));
@@ -509,12 +513,12 @@ export class Session {
     this.phase = 'end';
   }
 
-  /** Only a tap can say that all is well and the phone understood a wrong word. The workout goes on, and between two answers the phone stops listening. */
+  /** Only a tap can say that all is well and the phone understood a wrong word. The workout goes on. After the second wrong word the phone stops listening between two answers. */
   async misheard(talk) {
     this.spoken = null; this.io.overhear?.(null); this.io.hush();
     await Promise.race([talk, this.io.wait(50)]);
     this.sum.stops[this.sum.stops.length - 1] = 'misheard';
-    this.handling = null; this.halfSet = false; this.deafBetween = true;
+    this.handling = null; this.halfSet = false; this.deafBetween = (this.wrong = (this.wrong ?? 0) + 1) > 1; // once is an accident. Twice, and something in this room keeps talking
     this.guard.back();
   }
 

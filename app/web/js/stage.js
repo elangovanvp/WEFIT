@@ -50,7 +50,7 @@ export class Stage {
       if (!el || el.hidden || !['Escape', 'Tab'].includes(e.key)) return;
       e.preventDefault();
       if (e.key === 'Escape') return this.$('#shut').click();
-      const all = [...el.querySelectorAll('button, a')], i = all.indexOf(document.activeElement);
+      const all = [...el.querySelectorAll('button, a, summary')].filter((x) => x.offsetParent), i = all.indexOf(document.activeElement);
       all.at(e.shiftKey ? Math.max(0, i) - 1 : (i + 1) % all.length).focus();
     };
     document.addEventListener('keydown', this.onKey);
@@ -256,7 +256,7 @@ export class Stage {
     const v = p.verdict, c = p.choice, head = t(`band.${p.band}`); // the same breath always gets the same word. Why the next set may still be smaller stands below
     this.scene('breath');
     if (p.share == null) { this.$('#marks').hidden = true; this.rope.breath(null); } else this.rope.breath({ now: p.share, over: true });
-    const words = v ? t(v.hit ? 'r_in' : v.side === 'over' ? 'r_over' : 'r_under', { a: pct(v.lo), b: pct(v.hi) }) : '';
+    const words = v ? t(v.hit ? (v.hi - v.lo > 0.45 ? 'r_wide' : 'r_in') : v.side === 'over' ? 'r_over' : 'r_under', { a: pct(v.lo), b: pct(v.hi) }) : '';
     this.$('.topbar').hidden = true;
     this.free(this.up, p.share == null ? (this.quiet ? '' : `<p class="lead">${t('w.unheard')}</p>`) : `<p class="big">${head}</p><p class="lead">${t('of_rest', { p: `<span class="num">${pct(p.share)}</span>` })}</p>`);
     const f = this.free(this.down, `<p class="next huge"><span>${t(p.last ? (this.quiet ? 'next_time' : 'allows') : 'next')}</span> ${this.change(c)}</p>${words ? `<p class="lead">${words}</p>` : ''}${this.because(c, p.band)}`);

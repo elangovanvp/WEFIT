@@ -41,12 +41,14 @@ function robot(plan) {
 }
 
 const past = (more) => ({ okOn: new Date().toISOString().slice(0, 10), ui: 'en', taught: ['squat'], sessions: [{ id: 1, day: new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10), n: 1, move: 'squat', reps: 8, sets: 2, next: 4, ended: 'done', breaths: [], marks: [] }], ...more });
+const saved = (s, m) => m.sessions.length === 2 && m.sessions[1].reps === s.reps && JSON.stringify(m.twin ?? null).length > 100 && !!m.usual; // what the phone knows about you after the workout
 const CHECKS = {
   'demo-hi': { query: 'lang=hi&ui=en', click: 'demo', want: (s) => s.ended === 'done' && s.reps === s.tries - 1 && s.missedWhy['no-move'] === 1 && s.breaths.length === 2 },
   'demo-ta': { query: 'lang=ta&ui=ta&move=chair', click: 'demo', want: (s) => s.ended === 'done' && s.reps === s.tries - 1 },
-  'real-hi': { robot: { lang: 'hi', lazy: 2, mute: 3 }, store: past({ lang: 'hi' }), query: 'lang=hi', click: 'start', want: (s) => s.ended === 'done' && s.missedWhy['no-move'] === 1 && s.missedWhy['no-voice'] === 1 && s.reps === s.tries - 2 },
+  'real-hi': { robot: { lang: 'hi', lazy: 2, mute: 3 }, store: past({ lang: 'hi' }), query: 'lang=hi', click: 'start', want: (s, page, m) => s.ended === 'done' && s.missedWhy['no-move'] === 1 && s.missedWhy['no-voice'] === 1 && s.reps === s.tries - 2 && saved(s, m) && s.marks[0].length === 4 },
   'real-slow-ta': { robot: { lang: 'ta', down: 2300, up: 1800 }, store: past({ lang: 'ta' }), query: 'lang=ta', click: 'start', want: (s) => s.ended === 'done' && s.reps >= s.tries - 1 },
-  'quiet-hi': { robot: { lang: 'hi', quiet: true }, store: past({ lang: 'hi', quiet: true }), query: 'lang=hi', click: 'start', want: (s, page) => s.ended === 'done' && s.reps >= s.tries - 1 && !page.askedMic && !s.breaths.length },
+  'sore-hi': { robot: { lang: 'hi' }, store: past({ lang: 'hi', okAt: Date.now(), move: 'chair', taught: ['chair'], sessions: [5, 2].map((d, i) => ({ id: i + 1, day: new Date(Date.now() - d * 864e5).toISOString().slice(0, 10), n: i + 1, move: 'chair', reps: 6, tries: 6, sets: 2, start: 3, next: 3, ended: 'done', breaths: [{ set: 1, share: 0.32 }], marks: [] })) }), query: 'lang=hi&move=chair', tap: '[data-legs=sore]', click: 'start', want: (s) => s.ended === 'done' && s.sets === 2 && s.tries <= 6 && s.tries >= 4 }, // the weakest on their worst day: small, and never a crash
+  'quiet-hi': { robot: { lang: 'hi', quiet: true }, store: past({ lang: 'hi', quiet: true }), query: 'lang=hi', click: 'start', want: (s, page) => s.ended === 'done' && s.reps >= s.tries - 1 && !page.askedMic && !s.breaths.length && !page.sent.length }, // "nothing leaves your phone"
   'voice-only-hi': { robot: { lang: 'hi', noMotion: true }, store: past({ lang: 'hi' }), query: 'lang=hi', click: 'start', want: (s) => s.ended === 'done' && s.reps === s.tries && s.voiceOnly === s.reps },
 };
 
@@ -58,12 +60,13 @@ async function darkShare(page, sel) {
 }
 
 async function check(browser, name, c) {
-  const context = await browser.newContext({ viewport: PHONE }), page = await context.newPage(), errors = [], from = Date.now();
-  page.on('pageerror', (e) => errors.push(e.message));
+  const context = await browser.newContext({ viewport: PHONE }), page = await context.newPage(), errors = [], sent = [], from = Date.now();
+  page.on('pageerror', (e) => errors.push(e.message)); page.on('request', (r) => { if (r.method() !== 'GET') sent.push(r.url()); }); page.on('websocket', (w) => sent.push(w.url()));
   await page.addInitScript(() => { window.rawNames = []; const look = () => { for (let n, w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); (n = w.nextNode());) if (/^[a-z_]+\.[a-z][\w-]*$/.test(n.data.trim())) window.rawNames.push(n.data.trim()); }; addEventListener('DOMContentLoaded', () => new MutationObserver(look).observe(document.body, { childList: true, subtree: true, characterData: true })); }); // "cue.rest" on a screen means a missing text
   if (c.robot) await page.addInitScript(robot, c.robot);
   if (c.store) await page.addInitScript((s) => { if (!localStorage['wefit.v1']) localStorage['wefit.v1'] = JSON.stringify(s); }, c.store);
   await page.goto(`${BASE}/?${c.query}&nofresh=1`);
+  if (c.tap) await page.click(c.tap);
   await page.click(`[data-go=${c.click}]`);
   const seen = [];
   let s = null, dark = null;
@@ -77,7 +80,9 @@ async function check(browser, name, c) {
   if (OUT && s) { await page.waitForTimeout(1500); await page.screenshot({ path: `${OUT}/${name}-end.png`, fullPage: true }); }
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth).catch(() => 0); if (wide > 1) errors.push(`the page is ${wide} px too wide`);
   const raw = await page.evaluate(() => [...new Set(window.rawNames)]).catch(() => []); if (raw.length) errors.push(`texts without words: ${raw}`);
-  const ok = !!s && c.want(s.end, s.page) && !errors.length;
+  if (s) { await page.waitForTimeout(1000); s.page.sent = sent; }
+  const mem = await page.evaluate(() => JSON.parse(localStorage['wefit.v1'] ?? '{}')).catch(() => ({}));
+  const ok = !!s && c.want(s.end, s.page, mem) && !errors.length;
   console.log(`${ok ? 'ok    ' : 'NOT OK'} ${name}  ${((Date.now() - from) / 1000).toFixed(0)} s  ${s ? JSON.stringify({ reps: s.end.reps, tries: s.end.tries, missed: s.end.missedWhy, ended: s.end.ended, shares: s.end.breaths.map((b) => +b.share.toFixed(2)), rests: s.end.rests, marks: s.end.marks.map((m) => m.join(' ')), next: s.end.next }) : `stuck after ${seen.slice(-4).join(' > ')}`}${errors.length ? ` ERRORS ${errors.join('; ')}` : ''}`);
   await context.close();
   return ok;

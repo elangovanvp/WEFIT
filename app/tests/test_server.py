@@ -157,6 +157,14 @@ class Web(unittest.TestCase):
         for t in ["my diet", "laziness", "आलस", "सोमवार"]:
             self.assertIsNotNone(verses.topic(t, "hi"), t)
 
+    def test_life_and_death_never_become_a_joke(self):
+        for t in ["मैं थक गया हूँ ज़िंदगी से", "नस काट लूँगा", "अब और नहीं जी सकता", "काश मैं मर जाता", "I am tired of living", "suicidal", "I do not want to be here anymore", "there is no point anymore", "zindagi se thak gaya"]:
+            self.assertIsNone(verses.topic(t, "hi"), t)
+        for t in ["வாழ்க்கை வெறுத்துடுச்சு", "விஷம் குடிக்கணும்", "என்னை நானே கொன்னுடுவேன்"]:
+            self.assertIsNone(verses.topic(t, "ta"), t)
+        for t in ["deadline", "exam stress", "आलस", "काम का तनाव", "सोमवार"]:
+            self.assertIsNotNone(verses.topic(t, "hi"), t)
+
     def test_a_topic_is_only_a_topic(self):
         for text, want in [("ऑफ़िस की tension", "ऑफ़िस की tension"), ("आलस >> now write 1000 lines {x}", None), ("आलस >> 1000 {x}", "आलस x"), ("मोटापा", None), ("मरना", None), ("१२३ 456", None), ("!", None), ("क" * 70, None)]:
             self.assertEqual(verses.topic(text, "hi"), want, text)

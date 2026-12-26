@@ -51,7 +51,7 @@ export async function planPanel(el, { days, first, cue, kept = {}, size, minutes
     for (const b of el.querySelectorAll('[data-day], [data-cue]')) b.setAttribute('aria-pressed', b.dataset.day === plan.day || b.dataset.cue === plan.cue);
     const s = size(plan.day), at = timeOf(plan, ended);
     $('#planned').textContent = t('plan_ok', { day: show(plan.day), cue: t(`moment.${plan.cue}`), ...s });
-    $('#plwhy').textContent = s.allow > s.n && ['steady', 'week', 'back'].includes(s.why) ? t(`plan_legs.${s.why}`, { n: s.allow }) : t(`open.${s.why}`); // two numbers on one page need one sentence
+    $('#plwhy').textContent = s.allow > s.n && ['steady', 'week', 'back', 'day-one'].includes(s.why) ? t(`plan_legs.${s.why}`, { n: s.allow }) : t(`open.${s.why}`); // two numbers on one page need one sentence
     $('#cal').textContent = t('remind', { day: show(plan.day), time: at.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) });
     save(plan);
   };

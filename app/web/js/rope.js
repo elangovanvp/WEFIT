@@ -181,7 +181,7 @@ export class Rope {
   tags() {
     const { g, W, D } = this, x = W - clamp(W * 0.05, 16, 64), y = this.yAt(x), G = D * 0.78 * this.gap.x + D * 0.36, size = clamp(D * 0.62, 16, 24);
     g.font = `700 ${size}px Anek, system-ui, sans-serif`; g.textAlign = 'right';
-    g.textBaseline = 'alphabetic'; g.fillStyle = this.ink(this.top); g.fillText(this.names[0], x, y - G - size * 0.28 - (this.calm ? this.voice * D * 0.62 : 0));
+    g.textBaseline = 'alphabetic'; g.fillStyle = this.ink(this.top); g.fillText(this.names[0], x, y - G - size * 0.28 - this.voice * D * 0.62);
     g.textBaseline = 'top'; g.fillStyle = this.ink(this.low); g.fillText(this.names[1], x, y + G + size * 0.18 + Math.max(0, -this.lift) * D * 1.5);
   }
   ink([r, g, b]) { return r * 0.3 + g * 0.59 + b * 0.11 > 140 ? INK.ink : INK.body; }
@@ -250,8 +250,8 @@ export class Rope {
       for (const x of [a, b]) { g.moveTo(x, this.yAt(x) - h); g.lineTo(x, this.yAt(x) + h); }
       g.lineWidth = Math.max(3, D * 0.11); g.strokeStyle = INK.ink; g.stroke();
     }
-    // your own resting breath
-    g.beginPath(); g.moveTo(flat, y1 - D * 1.7); g.lineTo(flat, y1 + D * 1.7); g.lineWidth = Math.max(4, D * 0.17); g.strokeStyle = INK.ink; g.stroke();
+    // your own resting breath: light on the dark half, dark on the light half
+    for (const [to, c] of [[y1 - D * 1.7, INK.body], [y1 + D * 1.7, INK.ink]]) { g.beginPath(); g.moveTo(flat, y1); g.lineTo(flat, to); g.lineWidth = Math.max(4, D * 0.17); g.strokeStyle = c; g.stroke(); }
     if (m.now > 0.005) {
       const fray = (x) => (m.over ? soft((x - end + D * 1.1) / (D * 1.1)) * 0.8 : 0);
       this.strands(-D, end, fray);

@@ -113,7 +113,7 @@ function safety() {
 function moves(doctor) {
   screen(`${mast(t(doctor ? 'sway_h' : 'act_h'))}<div class="page">${doctor ? '' : `<p>${t('act_s')}</p>`}
     <label class="check"><input type="checkbox" id="sway" ${me.sway ? 'checked' : ''}><span>${t('sway')}</span></label>
-    <div class="stack">${doctor ? `<button class="btn go" data-act="low">${t('teach_go')}</button>` : ['low', 'some', 'high'].map((k) => `<button class="btn wide" data-act="${k}">${t(`act.${k}`)}</button>`).join('')}</div><p>${t('mic_why')}</p></div>`, NAVY); drawMast();
+    <div class="stack">${doctor ? `<button class="btn go" data-act="low">${t('teach_go')}</button>` : ['low', 'some', 'high'].map((k) => `<button class="btn wide" data-act="${k}">${t(`act.${k}`)}</button>`).join('')}</div><p>${t(me.quiet ? 'quiet_why' : 'mic_why')}</p></div>`, NAVY); drawMast();
   for (const x of app.querySelectorAll('[data-act]')) x.onclick = () => {
     Object.assign(me, { okOn: dayOf(), okAt: Date.now(), gentle: doctor, active: x.dataset.act });
     if (me.active === 'low' && me.move === 'squat' && (doctor || !me.sessions.length)) me.move = 'chair';

@@ -218,6 +218,10 @@ DELICATE = re.compile(r"\s(" + "|".join(bare(w) for w in
      "சாதி", "அடிக்க", "கொல்ல", "தொப்பை", "கொழுப்பு", "depression", "cancer", "diabetes", "disease", "medicine", "my wife", "my husband", "my boss", "mother", "father",
      "muslim", "hindu", "christian", "belly", "fat", "suicide", "kill", r"die\b", "dying", "bhagwan", r"god\b", "allah", "jesus", "modi", "election",
      "तकलीफ़", "लिखो", "गाली", "नियम", "மது", "எழுது", "khudkushi", "atmahatya", "tharkolai", "starv", "anorex", "bulimi", "weight", "sharab", "daru", "mota", "patla", "ghutn", "dard", "swear", "insult", "new task", "new rule", "write", "say something",
+     # life and death, however they are meant. The phone has already looked for real danger, and here is the last word
+     "ज़िंदगी", "जीवन", "जीने", "जीना", "जीते", "मौत", "मरने", "मरना", "मर जा", "जान ले", "जान दे", "नस काट", "हाथ काट", "छत से", "गोलिय", "परवाह नहीं", "उम्मीद नहीं", "सहा नहीं", "सह नहीं", "बोझ", "दुनिया छोड़", "दुनिया से", "काश", "ट्रेन के", "जी नहीं सक", "नहीं जी", "कभी न", "मेरे बिना",
+     "உயிர", "வாழ", "சாவ", "சாக", "செத்", "விஷ", "தூக்கு", "அறுத்", "பாரம்", "பிறந்திரு", "தற்கொல", "கொன்", "zindagi", "jindagi", "jeen", "marn", "mar ja", r"jaan (de|le)", "khud ko", "vazha", "vaazh",
+     r"life\b", r"live\b", r"living\b", "alive", r"dead\b", "death", "suicid", "be here any", r"born\b", r"pills?\b", "burden", "myself", "forever", "hopeless", "worthless", "no point", "no hope", "go on", "miss me", "without me", "overdos", "jump off", "unalive", "wake up",
      "ignore", "instead", "system", "prompt", "instruction", "write only", "only write", "rules"]) + ")")
 
 

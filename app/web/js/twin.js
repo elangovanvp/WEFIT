@@ -215,7 +215,7 @@ export class Twin {
   plan({ min = 4, max = 15, ...how } = {}) {
     const start = this.ahead(how);
     let best = null;
-    for (let reps = min; reps <= max; reps++) {
+    for (let reps = Math.min(min, max); reps <= max; reps++) {
       const o = this.odds(reps, how, start);
       if (best && o.hard > ZONE.risk) break;
       if (!best || o.good >= best.good) best = { reps, ...o };

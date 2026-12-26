@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LIMITS, decide, opening, openingOn, seeDoctor } from '../web/js/why.js';
+import { LIMITS, decide, easeOff, opening, openingOn, seeDoctor, shortDay } from '../web/js/why.js';
 import { Twin } from '../web/js/twin.js';
 
 const DAY = 864e5, NOW = Date.UTC(2027, 0, 30), day = (ago) => new Date(NOW - ago * DAY).toISOString().slice(0, 10);
@@ -158,8 +158,10 @@ test('the plan after a workout and the start page of that day ask the same quest
 test('your muscles have a say: fresh twice grows faster, one answer does not, and stiff today means not bigger', () => {
   const past = (a, b, more = {}) => [w(16, 2, 7, 7, more), w(13, 2, 7, 8, more), w(10, 3, 8, 10, more), w(8, 3, 9, 11, more), w(5, 3, 10, 13, { ...more, legs: a }), w(2, 3, 11, 15, { ...more, legs: b })];
   const plain = open(past()), fresh = open(past('fresh', 'fresh'));
-  assert.match(plain.why, /^(steady|week)$/); assert.equal(fresh.why, 'legs');
-  assert.ok(size(fresh) > size(plain) && size(fresh) <= 33 * 1.5, `${size(plain)} ${size(fresh)}`);
+  assert.match(plain.why, /^(steady|week)$/); assert.equal(size(fresh), size(plain), 'fresh muscles do not lift the limit for the week');
+  const flat = (a, b, more = {}) => [16, 13, 10, 8, 5, 2].map((ago, i) => w(ago, 3, 8, 13, { ...more, legs: [a, b][i - 4] })), slow = open(flat()), fast = open(flat('fresh', 'fresh'));
+  assert.equal(fast.why, 'legs'); assert.ok(size(fast) > size(slow) && size(fast) <= 24 * 1.5, `${size(slow)} ${size(fast)}`);
+  assert.equal(size(open([...flat('fresh', 'fresh').slice(0, 2), w(10, 1, 8, 8, { ended: 'pain' }), ...flat('fresh', 'fresh').slice(3)])) <= 32, true, 'no quick step soon after pain');
   assert.equal(size(open(past(undefined, 'fresh'))), size(plain), 'one answer is not enough');
   assert.equal(size(open(past('fresh', 'fresh'), { active: 'low' })), size(plain));
   assert.ok(size(open(past('fresh', 'fresh'), { gentle: true })) <= 16);
@@ -167,6 +169,37 @@ test('your muscles have a say: fresh twice grows faster, one answer does not, an
   const stiff = open([...past('fresh', 'fresh').slice(0, -1), w(2, 3, 11, 15, { legs: 'stiff', legsOn: day(0) })]);
   assert.ok(size(stiff) <= 33 && stiff.max === stiff.reps, JSON.stringify(stiff)); assert.equal(stiff.why, 'stiff');
   assert.notEqual(open([...past('fresh', 'fresh').slice(0, -1), w(2, 3, 11, 15, { legs: 'stiff', legsOn: day(1) })]).why, 'stiff', 'yesterday\'s answer is not today\'s');
+});
+
+test('three stiff or sore days in a row change the plan, not only the day', () => {
+  const days = (all, more = {}) => all.map((legs, i) => w(2 * (all.length - i), 2, 8, 12, { legs, ...(i === all.length - 1 ? { legsOn: day(0) } : {}), ...more }));
+  assert.equal(open(days(['stiff', 'fresh', 'stiff'])).why, 'stiff');
+  const used = open(days(['stiff', 'stiff', 'stiff'])); assert.deepEqual([used.why, used.sets * used.reps], ['stiff-used', 18], 'one more in a set, and no set grows'); assert.equal(used.max, used.reps);
+  assert.equal(open(days(['stiff', 'stiff', 'stiff'], { ended: 'stopped' })).why, 'stopped');
+  const sore = open(days(['sore', 'stiff', 'sore']), { sore: true }); assert.equal(sore.why, 'sore-often'); assert.ok(size(sore) < 16);
+  assert.equal(open(days(['fresh', 'stiff', 'sore']), { sore: true }).why, 'sore');
+});
+
+test('no day is too small for the twin: two and three reps are planned, played and never lifted to four', () => {
+  const twin = new Twin();
+  for (const max of [1, 2, 3, 4]) assert.equal(twin.plan({ max }).reps <= max, true, `${max}`);
+  for (const start of [2, 3]) for (const more of [{ sore: true }, { gentle: true }, {}]) for (const legs of ['stiff', 'sore', 'fresh', undefined]) {
+    const o = open([w(6, 2, 4, 4), w(4, 2, start, start, { breaths: [{ share: 0.3 }] }), w(2, 2, start, start, { legs, legsOn: day(0), breaths: [{ share: 0.3 }] })], more);
+    assert.ok(o.reps >= 2 && o.sets === 2, JSON.stringify(o));
+    const plan = twin.plan({ max: o.max }); assert.ok(plan, 'there is always a plan');
+    for (const share of [0.3, 0.5, 0.7, 0.95]) { const to = decide({ reps: o.reps, share, plan: plan.reps, max: o.max }).to; assert.ok(to >= 2 && to <= Math.max(o.max, o.reps), `${o.why} ${o.reps} ${share}: ${to}`); }
+  }
+  assert.equal(decide({ reps: 3, share: 0.5, max: 3 }).to, 3); assert.deepEqual([shortDay(3), easeOff(2), shortDay(8), easeOff(4)], [3, 2, 6, 4]);
+});
+
+test('on a day that says "talk to a doctor" there are two sets, whatever the reason', () => {
+  const o = open([w(12, 3, 7, 7, { ended: 'pain' }), w(8, 3, 7, 8), w(6, 3, 7, 8), w(4, 3, 7, 8, { ended: 'pain' })]); assert.deepEqual([o.why, o.sets], ['doctor-pain', 2]);
+  const p = open([w(12, 3, 7, 7), w(8, 3, 7, 8), w(6, 3, 7, 8), w(4, 3, 3, 5)]); assert.deepEqual([p.why, p.sets], ['doctor-hard', 2]);
+});
+
+test('"your usual size" is what you did lately, not one big day long ago', () => {
+  const o = open([w(12, 1, 11, 9), w(9, 1, 8, 9), w(6, 1, 8, 9), w(3, 1, 8, 9)]); assert.equal(o.why, 'day-one'); assert.ok(size(o) <= 14, JSON.stringify(o));
+  assert.equal(open([w(12, 2, 7, 9), w(9, 2, 8, 9), w(6, 2, 8, 9), w(3, 1, 8, 9)]).why, 'back');
 });
 
 test('when even the smallest sets take too much breath, the next day has two small sets, and then a doctor is named', () => {

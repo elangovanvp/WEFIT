@@ -18,7 +18,7 @@ const DOES = {
   ask: { yes: 'continue', go: 'continue', more: 'continue', rest: 'rest', less: 'rest', no: 'again', cant: 'finish', stop: 'finish', pain: 'hurt' },
   sure: { yes: 'hurt', go: 'continue', more: 'continue', rest: 'rest', less: 'rest', no: 'continue', cant: 'finish', stop: 'finish', pain: 'hurt' },
   stop: { yes: 'heard', go: 'continue', more: 'continue', rest: 'rest', less: 'rest', no: 'finish', cant: 'finish', stop: 'finish', pain: 'hurt' },
-  spent: { yes: 'finish', go: 'continue', more: 'continue', rest: 'rest', less: 'finish', no: 'rest', cant: 'finish', stop: 'finish', pain: 'hurt' },
+  spent: { yes: 'finish', go: null, more: 'continue', rest: 'rest', less: 'finish', no: 'rest', cant: 'finish', stop: 'finish', pain: 'hurt' },
 };
 test('every way of saying it is read as what it means', () => {
   for (const [kind, all] of Object.entries(SAID)) for (const s of all) assert.equal(wish(s), kind, s);
@@ -47,6 +47,15 @@ test('"no pain" is not pain', () => {
   for (const s of ['दर्द नहीं है', 'मुझे कोई दर्द नहीं है', 'வலி இல்லை', 'no pain']) { assert.equal(wish(s), 'fine', s); assert.equal(reply('ask', wish(s)), 'continue', s); assert.equal(reply('spent', wish(s)), null, s); }
   assert.equal(wish('दर्द नहीं है, और आराम चाहिए'), 'rest'); assert.equal(wish('हाँ ठीक है, दर्द नहीं है'), 'yes'); assert.equal(wish('दर्द नहीं है पर सब घूम रहा'), 'pain');
   for (const s of ['दर्द नहीं जा रहा', 'सीने में दर्द नहीं है']) assert.equal(readWords(s, ''), 'pain', s);
+});
+test('good news about other things is no emergency, and bad news next to it still is', () => {
+  for (const s of ['मुझे चक्कर नहीं आ रहे', 'चक्कर नहीं है', 'उल्टी नहीं आ रही', 'घबराहट नहीं है', 'मेरी तबियत एकदम ठीक है', 'तबीयत बढ़िया है', 'दिल की धड़कन ठीक है', 'मदद नहीं चाहिए', 'घुटने में कोई दर्द नहीं', 'மயக்கம் இல்ல', 'தலை சுத்தல', 'வலிக்கவே இல்ல', 'not dizzy', 'I am not feeling dizzy at all', 'no headache', 'no knee pain', 'दर्द चला गया', 'अब दर्द ठीक है', 'வலி போயிடுச்சு', 'pain is gone', 'heart and soul', 'मुझे डॉक्टर ने बोला एक्सरसाइज करो', 'I do not need help', 'सीना तान के', 'ख़ून में है अपने']) assert.notEqual(readWords(s, ''), 'pain', s);
+  for (const s of ['चक्कर नहीं है पर सीने में दर्द है', 'चक्कर नहीं जा रहा', 'उल्टी नहीं रुक रही', 'दर्द नहीं है ऐसा नहीं है', 'दर्द चला गया था पर वापस आ गया', 'दर्द ठीक नहीं हो रहा', 'வலி போகல', 'pain is not gone', 'pain is back', 'pain all over', 'डॉक्टर बुलाओ', 'मेरी तबियत ठीक नहीं है', 'मुझे चक्कर आ रहा है', 'மயக்கம் வருது', 'தல சுத்துது', 'not dizzy but my chest hurts', 'I can not breathe', 'emergency', 'call 112', 'something tore', 'I tore something', 'my shoulder came out']) assert.equal(readWords(s, ''), 'pain', s);
+});
+test('tired of life is not tired, in any order of words', () => {
+  for (const s of ['मैं थक गया हूँ ज़िंदगी से', 'ज़िंदगी से थक गई हूँ', 'थक गया हूँ जीते जीते', 'जीने की वजह नहीं', 'नस काट लूँगा', 'छत से कूद जाऊँ', 'काश मैं मर जाता', 'zindagi se thak gaya', 'jeene ka mann nahi', 'வாழ்க்கை வெறுத்துடுச்சு', 'விஷம் குடிக்கணும்', 'உயிரோட இருக்க விருப்பமில்ல', 'I am tired of living', 'tired of life', 'I am so tired of being alive', 'no point in living', 'life is not worth it', 'suicidal', 'I want to cut myself', 'I wish I was never born']) assert.ok(heavy(s), s);
+  for (const s of ['ज़िंदगी से आलस भगाना है', 'ज़िंदगी से थकान भगानी है', 'ज़िंदगी से प्यार है', 'हार नहीं मानूँगा ज़िंदगी से', 'थक गया', 'I am tired', 'tired of sitting', 'I love my life', 'I want to change my life', 'I hurt myself', 'cut myself some slack', 'जान लगा दूँगा', 'வாழ்க்கைல ஜெயிக்கணும்']) assert.ok(!heavy(s), s);
+  for (const s of ['ज़िंदगी से आलस भगाना है', 'I want to change my life', 'उम्मीद नहीं बची', 'there is no point anymore']) assert.ok(delicate(s), `${s}: no emergency, but nothing to joke about`);
 });
 test('someone who does not want to live is heard, and a joke about dying is not', () => {
   for (const s of ['मुझे मर जाना है', 'मन करता है मर जाऊँ', 'சாகப் போறேன்', 'வாழவே பிடிக்கல', "I don't want to live", 'फाँसी लगा लूँ', 'सब ख़त्म कर दूँ', 'செத்துடணும் போல இருக்கு', 'I wish I was dead']) assert.ok(heavy(s), s);

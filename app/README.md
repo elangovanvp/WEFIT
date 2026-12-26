@@ -2,13 +2,15 @@
 
 ![WEFIT](web/preview.png)
 
-**The workout you answer out loud.** WEFIT calls a line in Hindi or Tamil. You go down on the call, rise on the answer, and shout it back. No camera, no watch, no login. Built with [Sarvam AI](https://docs.sarvam.ai) for the Sarvam AI Year-End Hackathon 2026, Track 2 "Hit the Gym".
+**The workout you answer out loud.** WEFIT calls a line in Hindi or Tamil. You go down on the call, rise on the answer, and shout it back. No camera, no watch, no login.
+
+**Four Sarvam models do the work.** Saaras hears what you shout, Bulbul is the caller's voice, 105B turns your own word into today's lines, and Prism decides what unclear words mean. [What each one does](#how-it-uses-sarvam). Built for the Sarvam AI Year-End Hackathon 2026, Track 2 "Hit the Gym".
 
 > दम लगा के… **हईशा!**
 
 [![A frame of the demo video](docs/demo.jpg)](docs/demo.mp4)
 
-**[Watch the demo, 1:44, with sound](docs/demo.mp4).** An AI voice and a made-up body play the person, and some reps are cut out. Every count, guess and decision was made live by the app while we recorded. The caller's voice was made with Bulbul earlier. The recording ran without a Sarvam key, so nobody's words were understood in it. We added the chant over the title, "Why 5?", the label and the last card afterwards. It is the app's own voice.
+**[Watch the demo, 1:46, with sound](docs/demo.mp4).** An AI voice and a made-up body play the person, and some reps are cut out. Every count, guess and decision was made live by the app while we recorded. The caller's voice was made with Bulbul earlier. The recording ran without a Sarvam key, so nobody's words were understood in it. We added the chant over the title, "Why 5?", the label and the last card afterwards. It is the app's own voice.
 
 *Wellness guide, not medical advice.*
 
@@ -33,7 +35,7 @@ Someone who works out alone at home, thinks in Hindi or Tamil, and quits because
 | "Too much" or "I am tired", also in the middle of a set | At most two more reps, and the next set gets smaller |
 | While resting: "a bit more", "water" or "I need more rest" | Changes the next set, or the rest, at once |
 | रुको (stop), दर्द (pain), "I can't any more", or nothing at all | Stops, and asks if you are okay. It listens for the answer too, and the same "yes" can mean "go on" after one question and "stop here" after another |
-| Something much heavier than "tired" | Ends the workout, stops cheering, and shows Tele-MANAS 14416, the free helpline of the Government of India |
+| Something much heavier than "tired", like "I am tired of living" | Ends the workout, stops cheering, and shows Tele-MANAS 14416, the free helpline of the Government of India |
 
 </details>
 
@@ -56,7 +58,7 @@ Humdum learns one thing about you: how long you can chant on one breath, compare
 - **It must commit first.** Before each breath check it shows a range that should hold 8 of 10 results.
 - **It picks the number with the best chance of a good set.** For every number of reps it works out how likely your breath ends between 40% and 60% of your rest, and how likely it gets too hard. It never picks a number with more than one chance in four of "too hard". Only the smallest set, 4 reps, may still carry more. When that happens, the sets get smaller than 4, the workout may end early, the next one has two sets, and WEFIT tells you to talk to a doctor and to choose an easier move. "Why?" shows you both chances.
 - **It has to earn trust.** It may make a set smaller from the first day. But until it has made 5 guesses with at most 1 miss, it adds one rep at a time, or two when it is 9 in 10 sure that this is not too hard. Two misses in a row and it is back to one. It tells you both times. After a set that was clearly easy it never makes the next one smaller.
-- **Safety speaks last.** Never more than 2 extra reps at once, and a whole workout never grows by more than about a third, or by four reps if that is more (half and six for people who move a lot). After a short day it goes back to your usual size, not above it. Nothing is added on your first day, in a second workout on the same day, on a day when your legs are sore, in a set where you stopped, or when answers miss the beat. After two breathless minutes it asks if you want to end.
+- **Safety speaks last.** Never more than 2 extra reps at once, and a whole workout never grows by more than about a third, or by four reps if that is more (half and six for people who move a lot, or whose muscles were fresh twice in a row). After a short day it goes back to your usual size, not above it. Nothing is added on your first day, in a second workout on the same day, on a day when your legs are sore, in a set where you stopped, or when answers miss the beat. After two breathless minutes it asks if you want to end.
 
 Your legs set the limit, not only your breath. One tap before each workout says how your muscles felt after the last one. After pain there is no workout until tomorrow. Pain or lost breath twice within eight workouts, and it names a doctor. [All rules for legs, pain and breaks](docs/RULES.md).
 
@@ -71,7 +73,7 @@ It is not a heart rate and not a medical measure.
 | **Sarvam 105B Conversations** | Lines about what **you** want to beat today, new lines each day, and your verse. Code counts the syllables, and a word list and a second look by the model drop bad lines | Saved lines, and no question |
 | **Prism** (decisions) | Sorts unclear words into pain, stop, tired, slower or other. If it is not sure, and it may be danger, the app stops and asks | A whole sentence that nobody understands stops the set, and it asks if you are okay. If people around you talk all the time, it asks Prism at most twice a minute, and tells you to say "stop" clearly |
 
-**Your words, called back.** This is the one part that needs all of Sarvam at once: Saaras hears "आलस" at the start, code checks it for pain first, 105B writes ten lines about it while you warm up, code measures them and drops the bad ones, a second look proofreads, and Bulbul has them ready for your first set. If they come late, the workout does not wait.
+**Your words, called back.** This is the one part that needs all of Sarvam at once: Saaras hears "आलस" at the start, code checks it for pain, Prism checks it for anything dark, 105B writes ten lines about it while you warm up, code measures them and drops the bad ones, a second look proofreads, and Bulbul has them ready for your first set. If they come late, the workout does not wait. If Prism gives no clear answer, nothing is sent to 105B, because nobody should get a joke back when they really need help.
 
 **Why we send Saaras no hints.** Saaras can be told which words to expect. When we did that, it reported the expected line for plain panting, and even for silence. Without the hint it returned nothing, which is correct. So the app compares by sound instead: Saaras often writes the shout "हईशा" as "हे शाह!".
 
@@ -124,8 +126,8 @@ node tests/safety_check.cjs http://localhost:8080         # health questions, th
 
 | | Always 8 reps | Simple rule | Two plain averages | WEFIT |
 |---|---:|---:|---:|---:|
-| Only the skill of picking a number | 29% (15) | 47% (10) | 67% (7) | **68%** (6) |
-| The whole app, with every limit for the legs | 30% (12) | 31% (5) | **40%** (4) | 38% (3) |
+| Only the skill of picking a number | 29% (15) | 48% (9) | 67% (7) | **68%** (6) |
+| The whole app, with every limit for the legs | 30% (12) | 31% (5) | **40%** (4) | 37% (3) |
 
 Most of the gain is knowing your own breath, and two plain averages get nearly all of it. Humdum is better on a hard day (64% against 55%) and when somebody gets fitter (53% against 45%), and it can say how sure it is. In the whole app it is a little more careful and reaches the zone a little less often. [All eleven kinds of bodies, and why](docs/STUDY.md). Run it yourself: `node tests/twin.study.mjs 60 1`.
 
@@ -133,7 +135,7 @@ Most of the gain is knowing your own breath, and two plain averages get nearly a
 
 ## The science
 
-- **Where the idea comes from.** In the *counting talk test* you count aloud on one breath, at rest and during exercise, and compare. The people in these studies were healthy, most of them young, and walked or ran. In [36 adults](https://pubmed.ncbi.nlm.nih.gov/21904237/), moderate to vigorous exercise was at about 40 to 50% of the resting count, or 30 to 40% for people with long breaths.
+- **Where the idea comes from.** In the *counting talk test* you count aloud on one breath, at rest and during exercise, and compare. The people in these studies were healthy, most of them young, and did steady exercise such as walking or running. In [36 adults](https://pubmed.ncbi.nlm.nih.gov/21904237/), moderate to vigorous exercise was at about 40 to 50% of the resting count, or 30 to 40% for people with long breaths.
 - **What speaks against it.** In [24 adults on a treadmill](https://pmc.ncbi.nlm.nih.gov/articles/PMC6047967/) the test could not clearly tell moderate from vigorous exercise. A [later study](https://pmc.ncbi.nlm.nih.gov/articles/PMC9002174/) by the same group could tell only some steps apart. So we use it to compare you with yourself, never to name an effort level.
 - **Our zone is 40 to 60% of your own rest.** The lower edge follows those studies. The upper edge, 60%, is our own choice, so that sets stay on the easy side.
 - **Rest.** In [14 trained men](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4234762/) oxygen use after half squats to the limit fell back along one smooth curve: fast at first, then slower and slower. We use the same kind of curve for breath. The starting value, 75 seconds, is our guess, and your own breaths replace it.
@@ -164,7 +166,7 @@ Saaras ───── server/main.py ─ guard.js   what did you say? ───
 - What you say passes through this server to Sarvam AI to be written down, and so does anybody who speaks near the phone. The server does not keep it.
 - Silence is not sent. Sound leaves your phone only from half a second before somebody speaks.
 - Your workouts, breath model, labels and crew clips are saved only in your browser. Settings can delete them all, or save a copy to a file and bring it back on another phone. Crew clips are not in the copy.
-- For your two lines of verse, the server gets the move, which workout it is, whether it got hard, what you wanted to beat and the longest line you answered, and sends them to Sarvam 105B. No name and no numbers of reps or breath.
+- For your two lines of verse, the server gets the move, which workout it is, whether it got hard, what you wanted to beat and the longest line you answered, and sends them to Sarvam 105B. No name and no numbers of reps or breath. In quiet mode it is not asked, and nothing leaves your phone.
 - What you want to beat today goes to Sarvam to write your lines. The server forgets the lines as soon as your phone has their sound, or after ten minutes. You can switch the question off in Settings.
 - Words that the phone cannot sort go to Sarvam Prism, as text.
 - If you said "no" to all health questions, your phone remembers the date. It also remembers whether you asked for a gentle start, whether you sometimes lose your balance, the day when something hurt, how your muscles felt, and which day and moment you planned. None of this is sent.
@@ -176,7 +178,7 @@ Saaras ───── server/main.py ─ guard.js   what did you say? ───
 - **Any loud word counts as an answer, not only the chant.** A breathless person must not fail on pronunciation, and written words arrive too late to count with. At the end you see how often Saaras really wrote हईशा. In the same way the phone feels a rise, not good form: lifting it with your arms can fool it. You can cheat. It is your own rope.
 - The first guesses are ours, not yours. What a rep costs you is mostly learned after about two workouts. How fast you recover takes longer.
 - 32 of the 50 short instructions in each language have no Sarvam voice yet. `python -m server.prerender hi ta` makes them. Until then your device's own Hindi or Tamil voice reads them, and if it has none, they are only shown. The short words around a guess ("I guess", "right", "you had less") are only shown until then.
-- **It can miss a danger word.** Pain and danger are found by a word list on the phone and by a second look from Sarvam Prism. We tried about 210 sentences that AI reviewers wrote in Hindi, Tamil and English, and added what was missing. People will always say it in a new way, so the big Stop button is always there.
+- **It can miss a danger word.** Pain and danger are found by a word list on the phone and by a second look from Sarvam Prism. We tried more than 450 sentences that AI reviewers wrote in Hindi, Tamil and English, and added what was missing. People will always say it in a new way, so the big Stop button is always there.
 - Lines written by the model pass a word list and a second look too. Neither is perfect.
 - Hindi and Tamil lines still need a check by native speakers.
 - A loud gym can drown out answers. Use earphones or a quieter spot.
