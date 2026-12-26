@@ -117,7 +117,8 @@ ul.plain, ol.plain { padding-left: 1.2em; display: grid; gap: var(--s2); }
 .word.shout { font-stretch: var(--wide); } .word.talk { font-weight: 700; font-stretch: 100%; line-height: 1.4; text-wrap: balance; }
 .gloss { font-size: clamp(1.125rem, 3.2vmin, 1.75rem); font-weight: 700; line-height: 1.35; } .gloss:empty { display: none; }
 .free { position: absolute; left: var(--side); right: var(--side); display: grid; gap: var(--s3); align-content: start; font-size: clamp(1.125rem, 2.7vmin, 1.625rem); }
-.free > * { max-width: 38rem; }
+.free > * { max-width: 38rem; } .free, .sheet { scrollbar-width: thin; scrollbar-color: currentColor transparent; }
+@media (min-width: 900px) and (max-height: 700px) { [data-side=rest] .down .free { gap: var(--s2); } [data-side=rest] .down .free > * { max-width: none; } .stage[data-side=rest] .down .free .lead { font-size: 1.25rem; } } /* a low laptop window: one long line and not two */
 .up .free { top: max(var(--s4), env(safe-area-inset-top)); bottom: 62%; align-content: start; gap: 0; }
 .down .free { top: calc(38% + 64px); bottom: 104px; overflow: auto; }
 .big { font-size: clamp(1.875rem, 7.5vmin, 3.5rem); line-height: 1.25; text-wrap: balance; }
