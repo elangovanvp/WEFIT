@@ -1,5 +1,0 @@
-.env
-/*.md
-!/README.md
-/mission-control/
-__pycache__/
