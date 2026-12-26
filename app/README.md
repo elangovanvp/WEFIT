@@ -77,6 +77,8 @@ It is not a heart rate and not a medical measure.
 
 **What it costs.** Only voice is sent, never silence. In a test workout of 7 minutes (3 sets, 32 counted reps, a made-up body) the phone sent 164 seconds of sound. At the list price of ₹0.49 a minute that is about **₹1.34**. This is the listening only. The saved caller voice costs nothing again. New lines from your own word, the couplet on the label and unclear words sent to Prism cost extra. We have not measured that part yet, because it needs live calls. One day is limited to 90 minutes of sound for all visitors together, about ₹44. Change it with `WEFIT_MAX_LISTEN_SECONDS`.
 
+**Who could pay.** For one person at home it should stay free. We want to offer the seated and chair mode to homes for older people, for a monthly price for the whole home. That is a plan, not a result: nobody pays yet.
+
 ## Run it
 
 You need Python 3.11 or newer and a [Sarvam API key](https://indus.sarvam.ai/developer).
