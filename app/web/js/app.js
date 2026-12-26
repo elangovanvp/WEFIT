@@ -77,7 +77,7 @@ function home(error = '') {
   rope.scene({ top: INK.call, low: INK.you, line: 0.5, gap: 0.35, now: true });
   rope.begin({ total: Math.max(6, last.length + 3) });
   for (const m of last) rope.tie(m);
-  const size = () => { const w0 = app.clientWidth, side = parseFloat(getComputedStyle($('.ground')).paddingLeft), h = innerHeight; for (const [id, box] of [['#w1', w0 - 2 * side], ['#w2', $('.hero').clientWidth]]) fit($(id), { w: box, h: h * ((id === '#w1' ? 0.24 : 0.3) - (h < 700 ? 0.1 : 0)), max: 300 }); };
+  const size = () => { const w0 = app.clientWidth, side = parseFloat(getComputedStyle($('.ground')).paddingLeft), h = innerHeight, low = h < (w0 < 900 ? 700 : 560); for (const [id, box] of [['#w1', w0 - 2 * side], ['#w2', $('.hero').clientWidth]]) fit($(id), { w: box, h: h * ((id === '#w1' ? 0.24 : 0.3) - (low ? 0.1 : 0)), max: 300 }); };
   size(); document.fonts?.ready.then(() => $('#w1') && size());
   const watch = new ResizeObserver(size); watch.observe(app);
   const figs = Object.fromEntries([...app.querySelectorAll('[data-fig]')].map((el) => [el.dataset.fig, new Figure(el, el.dataset.fig)]));
