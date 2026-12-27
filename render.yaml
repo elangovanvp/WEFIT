@@ -1,5 +1,5 @@
-# Puts WEFIT on Render. In the Render dashboard: New > Blueprint, choose this repo, and give this file as the
-# Blueprint path: app/render.yaml. Render then asks for SARVAM_API_KEY. Type it there, never in a file.
+# Puts WEFIT on Render. In the Render dashboard: New > Blueprint, and choose this repo. It stands in the top folder, because Render
+# looks for it there. Render then asks for SARVAM_API_KEY. Type it there, never in a file.
 services:
   - type: web
     name: wefit
