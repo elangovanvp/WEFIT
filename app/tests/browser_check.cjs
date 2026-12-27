@@ -61,11 +61,11 @@ async function darkShare(page, sel) {
 
 async function check(browser, name, c) {
   const context = await browser.newContext({ viewport: PHONE }), page = await context.newPage(), errors = [], sent = [], from = Date.now();
-  page.on('pageerror', (e) => errors.push(e.message)); page.on('request', (r) => { if (r.method() !== 'GET') sent.push(r.url()); }); page.on('websocket', (w) => sent.push(w.url()));
+  page.on('pageerror', (e) => errors.push(e.message)); page.on('request', (r) => { if (r.method() !== 'GET' || r.url().includes('/api/fresh')) sent.push(r.url()); }); page.on('websocket', (w) => sent.push(w.url()));
   await page.addInitScript(() => { window.rawNames = []; const look = () => { for (let n, w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); (n = w.nextNode());) if (/^[a-z_]+\.[a-z][\w-]*$/.test(n.data.trim())) window.rawNames.push(n.data.trim()); }; addEventListener('DOMContentLoaded', () => new MutationObserver(look).observe(document.body, { childList: true, subtree: true, characterData: true })); }); // "cue.rest" on a screen means a missing text
   if (c.robot) await page.addInitScript(robot, c.robot);
   if (c.store) await page.addInitScript((s) => { if (!localStorage['wefit.v1']) localStorage['wefit.v1'] = JSON.stringify(s); }, c.store);
-  await page.goto(`${BASE}/?${c.query}&nofresh=1`);
+  await page.goto(`${BASE}/?${c.query}${c.robot?.quiet ? '' : '&nofresh=1'}`); // quiet mode must not even ask for new lines
   if (c.tap) await page.click(c.tap);
   await page.click(`[data-go=${c.click}]`);
   const seen = [];

@@ -41,7 +41,7 @@ Someone who works out alone at home, thinks in Hindi or Tamil, and quits because
 
 At the end you get a **matchbox label**: one knot and one sun ray for each counted rep, a loose strand where voice or body was missing, and two lines of verse about today.
 
-**Then: when is the next one?** You pick a day and a moment that comes anyway, like your morning tea. The app shows how big that workout will be and can put it in your calendar. After a few workouts it knows which moment really brought you back ("came 4 of 5") and offers that one first. A missed day costs nothing: no streak to lose, no message from us.
+**Then: when is the next one?** WEFIT offers a day and a moment that comes anyway, like your morning tea, and one tap changes them. The app shows how big that workout will be and can put it in your calendar. After a few workouts it knows which of the moments you tapped really brought you back ("came 4 of 5") and offers that one first. A missed day costs nothing: no streak to lose, no message from us.
 
 Before the first workout there are health questions. Someone who sometimes loses their balance starts sitting down, also when a doctor said light exercise is fine. Before each new move there is one short page: a moving figure, three safety tips and the start button. There is also a **quiet mode**. It counts movement alone and never opens the microphone.
 
@@ -58,9 +58,9 @@ Humdum learns one thing about you: how long you can chant on one breath, compare
 - **It must commit first.** Before each breath check it shows a range that should hold 8 of 10 results.
 - **It picks the number with the best chance of a good set.** For every number of reps it works out how likely your breath ends between 40% and 60% of your rest, and how likely it gets too hard. It never picks a number with more than one chance in four of "too hard". Only the smallest set, 4 reps, may still carry more. When that happens, the sets get smaller than 4, the workout may end early, the next one has two sets, and WEFIT tells you to talk to a doctor and to choose an easier move. "Why?" shows you both chances.
 - **It has to earn trust.** It may make a set smaller from the first day. But until it has made 5 guesses with at most 1 miss, it adds one rep at a time, or two when it is 9 in 10 sure that this is not too hard. Two misses in a row and it is back to one. It tells you both times. After a set that was clearly easy it never makes the next one smaller.
-- **Safety speaks last.** Never more than 2 extra reps at once, and a whole workout never grows by more than about a third, or by four reps if that is more (half and six for people who move a lot, or whose muscles were fresh twice in a row). After a short day it goes back to your usual size, not above it. Nothing is added on your first day, in a second workout on the same day, on a day when your legs are sore, in a set where you stopped, or when answers miss the beat. After two breathless minutes it asks if you want to end.
+- **Safety speaks last.** Never more than 2 extra reps at once, and a whole workout never grows by more than about a third, or by four reps if that is more (half and six for people who move a lot, or whose muscles were fresh twice in a row). After a clearly shorter day it goes back to your usual size, not above it. Nothing is added on your first day, in a second workout on the same day, on a day when your legs are sore, in a set where you stopped, or when answers miss the beat. After two breathless minutes it asks if you want to end.
 
-Your legs set the limit, not only your breath. One tap before each workout says how your muscles felt after the last one. After pain there is no workout until tomorrow. Pain or lost breath twice within eight workouts, and it names a doctor. [All rules for legs, pain and breaks](docs/RULES.md).
+Your legs set the limit, not only your breath. If your last workout was less than five days ago, one tap says how your muscles felt after it. After pain, or when your breath did not come back, there is no workout until tomorrow. Pain or lost breath twice within eight workouts, and it names a doctor. [All rules for legs, pain and breaks](docs/RULES.md).
 
 It is not a heart rate and not a medical measure.
 
@@ -71,13 +71,13 @@ It is not a heart rate and not a medical measure.
 | **Saaras v4** (live speech to text) | Understands *what* you say: the chant, "stop", "pain", "why?", "too much" | Counting still works. The app says that voice stop is off |
 | **Bulbul v4 Flash** (text to speech) | The caller's voice at three speeds, saved as files so the beat never waits | A drum keeps the beat, the words are shown, and your device's own voice reads the instructions |
 | **Sarvam 105B Conversations** | Lines about what **you** want to beat today, new lines each day, and your verse. Code counts the syllables, and a word list and a second look by the model drop bad lines | Saved lines, and no question |
-| **Prism** (decisions) | Sorts unclear words into pain, stop, tired, slower or other. If it is not sure, and it may be danger, the app stops and asks | A whole sentence that nobody understands stops the set, and it asks if you are okay. If people around you talk all the time, it asks Prism at most twice a minute, and tells you to say "stop" clearly |
+| **Prism** (decisions) | Sorts unclear words into pain, stop, tired, slower or other. If it is not sure, and it may be danger, the app stops and asks | A whole sentence that nobody understands stops the set, and it asks if you are okay. If people around you talk all the time, it asks Prism only twice a minute after the first six questions, and tells you to say "stop" clearly |
 
 **Your words, called back.** This is the one part that needs all of Sarvam at once: Saaras hears "आलस" at the start, code checks it for pain, Prism checks it for anything dark, 105B writes ten lines about it while you warm up, code measures them and drops the bad ones, a second look proofreads, and Bulbul has them ready for your first set. If they come late, the workout does not wait. If Prism gives no clear answer, nothing is sent to 105B, because nobody should get a joke back when they really need help.
 
 **Why we send Saaras no hints.** Saaras can be told which words to expect. When we did that, it reported the expected line for plain panting, and even for silence. Without the hint it returned nothing, which is correct. So the app compares by sound instead: Saaras often writes the shout "हईशा" as "हे शाह!".
 
-**What it costs.** Only voice is sent, never silence. In a test workout of 7 minutes (3 sets, 32 counted reps, a made-up body) the phone sent 164 seconds of sound. At the list price of ₹0.49 a minute that is about **₹1.34**. This is the listening only. The saved caller voice costs nothing again. New lines from your own word, the couplet on the label and unclear words sent to Prism cost extra. We have not measured that part yet, because it needs live calls. One day is limited to 90 minutes of sound for all visitors together, about ₹44. Change it with `WEFIT_MAX_LISTEN_SECONDS`.
+**What it costs.** Silence is never sent. In a test workout of 7 minutes (3 sets, 32 counted reps, a made-up body) the phone sent 164 seconds of sound. At the list price of ₹0.49 a minute that is about **₹1.34**. This is the listening only. The saved caller voice costs nothing again. New lines from your own word, the couplet on the label and unclear words sent to Prism cost extra. We have not measured that part yet, because it needs live calls. One day is limited to 90 minutes of sound for all visitors together, about ₹44. Change it with `WEFIT_MAX_LISTEN_SECONDS`.
 
 **Who could pay.** For one person at home it should stay free. We want to offer the seated and chair mode to homes for older people, for a monthly price for the whole home. That is a plan, not a result: nobody pays yet.
 
@@ -99,7 +99,7 @@ Open <http://localhost:8080> and tap **Watch the demo**. It needs no microphone.
 
 The hard day is a very hard one on purpose: every rep costs this body 2.3 times as much as before, and the app is not told. Humdum's first guess is too high, it says so, and the next set goes from 7 to 5 (on a slow computer it can be 4). The simple rule would have stayed at 7. The second guess holds. After the last set your breath allows 7 again, because one hard day says little about you. But the plan for the next day is 3 × 5: 15 squats after today's 12 tries, because your legs set the limit. The page says why.
 
-**On a phone** it needs https, because browsers allow the microphone and the motion sensor only there. The `Dockerfile` runs anywhere. For Render, `render.yaml` is ready: New > Blueprint, path `app/render.yaml`, then type the key when it asks.
+**On a phone** it needs https, because browsers allow the microphone and the motion sensor only there. The `Dockerfile` runs anywhere. For Render, `render.yaml` in the top folder is ready: New > Blueprint, choose the repo, then type the key when it asks.
 
 **A free link without any server.** The page also runs as plain files, for example on GitHub Pages: Settings > Pages > Deploy from a branch > `main`, folder `/ (root)`. It then lives at `https://YOUR-NAME.github.io/YOUR-REPO/app/web/`. Counting, breath, Humdum, "Why?", the label and the demo work there, on a phone too. Everything that needs Sarvam live is off: spoken stop and pain, your own words, new lines. The app says that voice stop is off, and the button stays.
 
@@ -158,18 +158,18 @@ Saaras ───── server/main.py ─ guard.js   what did you say? ───
 
 - `web/` has no build step, no framework and no outside requests. Fonts are in the folder.
 - `session.js` gets sound, sensors and screen from outside, so whole workouts run in tests without a phone.
-- `why.js` is the only place that sizes a set. Whatever it decides is written down with its reason.
+- `why.js` is the place that sizes a set. Only "too much" in the middle of a set is cut in `session.js`. Whatever it decides is written down with its reason.
 - `server/lines.json` holds every spoken line. `server/limits.py` caps daily use for everybody and for each visitor.
 
 ## Privacy
 
 - What you say passes through this server to Sarvam AI to be written down, and so does anybody who speaks near the phone. The server does not keep it.
-- Silence is not sent. Sound leaves your phone only from half a second before somebody speaks.
-- Your workouts, breath model, labels and crew clips are saved only in your browser. Settings can delete them all, or save a copy to a file and bring it back on another phone. Crew clips are not in the copy.
+- Silence is not sent. Sound leaves your phone from half a second before somebody speaks. A door or a pan that is clearly louder than the room goes too, because a whispered "stop" must not be missed.
+- Your workouts, breath model, labels and crew clips are saved only in your browser. Settings can delete them all, or save a copy to a file and bring it back on another phone. Crew clips, your plan and your settings are not in the copy.
 - For your two lines of verse, the server gets the move, which workout it is, whether it got hard, what you wanted to beat and the longest line you answered, and sends them to Sarvam 105B. No name and no numbers of reps or breath. In quiet mode it is not asked, and nothing leaves your phone.
 - What you want to beat today goes to Sarvam to write your lines. The server forgets the lines as soon as your phone has their sound, or after ten minutes. You can switch the question off in Settings.
 - Words that the phone cannot sort go to Sarvam Prism, as text.
-- If you said "no" to all health questions, your phone remembers the date. It also remembers whether you asked for a gentle start, whether you sometimes lose your balance, the day when something hurt, how your muscles felt, and which day and moment you planned. None of this is sent.
+- If you said "no" to all health questions, your phone remembers the date. It also remembers how much you move, whether you asked for a gentle start, whether you sometimes lose your balance, the day when something hurt, how your muscles felt, and which day and moment you planned. None of this is sent.
 - Crew clips leave the phone only if you send one yourself.
 - It never scores how loud you are. A soft voice works.
 

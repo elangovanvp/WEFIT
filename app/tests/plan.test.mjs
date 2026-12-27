@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import { bestCue, CUES, ics, settle, standing, timeOf } from '../web/js/plan.js';
 
 test('only a planned day that has come tells us anything about the plan', () => {
-  const me = { plan: { day: '2026-12-27', cue: 'tea' }, kept: {} };
+  const plan = (day) => ({ day, cue: 'tea', mine: true }), me = { plan: plan('2026-12-27'), kept: {} };
   settle(me, '2026-12-26'); // two days running, before the plan: no verdict, and the plan is used up
   assert.deepEqual([me.kept, me.plan], [{}, null]);
-  me.plan = { day: '2026-12-27', cue: 'tea' }; settle(me, '2026-12-27');
-  me.plan = { day: '2026-12-29', cue: 'tea' }; settle(me, '2026-12-31');
+  me.plan = plan('2026-12-27'); settle(me, '2026-12-27');
+  me.plan = plan('2026-12-29'); settle(me, '2026-12-31');
   assert.deepEqual(me.kept, { tea: [1, 2] });
   settle(me, '2027-01-02'); // no plan, nothing to say
+  me.plan = { day: '2027-01-03', cue: 'tea' }; settle(me, '2027-01-03'); // we offered it, and nobody tapped: that is not your choice
   assert.deepEqual(me.kept, { tea: [1, 2] });
 });
 

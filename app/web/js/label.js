@@ -25,7 +25,7 @@ export async function drawLabel(canvas, { chant, marks, reps, verse, facts, sing
     return s;
   };
   g.fillStyle = INK.body; g.fillRect(0, 0, W, H);
-  const sets = marks.filter((m) => m.length).slice(-3), band = 130, mid = 540, low = mid + (sets.length * band) / 2, top = mid - (sets.length * band) / 2, sea = top + band / 2; // the first rope is the horizon
+  const sets = marks.filter((m) => m.length).slice(-4), band = sets.length > 3 ? 104 : 130, mid = 540, low = mid + (sets.length * band) / 2, top = mid - (sets.length * band) / 2, sea = top + band / 2; // the first rope is the horizon
   const x0 = M, w0 = W - 2 * M, y0 = M, h0 = H - 2 * M - 120;
   g.save(); g.beginPath(); g.rect(x0, y0, w0, h0); g.clip();
   g.fillStyle = INK.call; g.fillRect(x0, y0, w0, h0);
@@ -41,7 +41,7 @@ export async function drawLabel(canvas, { chant, marks, reps, verse, facts, sing
   g.restore();
   g.save(); g.beginPath(); g.rect(x0, y0, w0, h0); g.clip();
   g.fillStyle = INK.ink;
-  sets.forEach((m, i) => Rope.print(g, { x: x0, y: top + band * (i + 0.5), w: w0, marks: m, total: Math.max(5, ...sets.map((s) => s.length)), thick: 62, single }));
+  sets.forEach((m, i) => Rope.print(g, { x: x0, y: top + band * (i + 0.5), w: w0, marks: m, total: Math.max(5, ...sets.map((s) => s.length)), thick: sets.length > 3 ? 52 : 62, single }));
   g.restore();
   const wide = (l, size = 58) => { g.font = `800 ${size}px ${FAMILY}`; return g.measureText(l).width; };
   let lines = verse?.length ? verse : [];

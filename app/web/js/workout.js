@@ -77,7 +77,7 @@ export async function workout({ ctx, motionAsk, demo, quiet }) {
     const first = Promise.all([...urls(demo ? [say[PLANS[move].start], say.breath] : [say.hello, say.practice, say.rest_breath]), ...calls.slice(0, 3)].map((u) => player.load(u)));
     const room = await coach.calibrate();
     await Promise.race([first, coach.wait(6000)]);
-    (async () => { for (const u of [...urls(Object.values(say)), ...calls, ...pack.ladder.slice(0, 6).map((l) => l.clips.normal)]) await player.load(u); if (!url.get('nofresh')) await addFresh(pack, player); })();
+    (async () => { for (const u of [...urls(Object.values(say)), ...calls, ...pack.ladder.slice(0, 6).map((l) => l.clips.normal)]) await player.load(u); if (!quiet && !url.get('nofresh')) await addFresh(pack, player); })(); // quiet mode asks for no new lines
     awake(); document.addEventListener('visibilitychange', awake);
 
     // What we know about this person: their twin, their usual breath, and how today should open.

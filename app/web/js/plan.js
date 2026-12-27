@@ -11,11 +11,11 @@ export function bestCue(kept = {}, last = null) {
   const rate = ([, [came, planned]]) => (came + 1) / (planned + 2), tried = Object.entries(kept).filter(([k, v]) => k in CUES && v?.[1] >= 2).sort((a, b) => rate(b) - rate(a));
   return tried.length && rate(tried[0]) > 0.5 ? tried[0][0] : last in CUES ? last : 'tea';
 }
-/** A workout happened. Was it the planned day? Coming earlier says nothing about the plan, so it is not counted. */
+/** A workout happened. Was it the planned day? Coming earlier says nothing about the plan, so it is not counted. Nor is a day that only we offered: `mine` says that you tapped it. */
 export function settle(me, today = dayOf()) {
   const p = me.plan;
   me.plan = null;
-  if (!p || !(p.cue in CUES) || today < p.day) return;
+  if (!p?.mine || !(p.cue in CUES) || today < p.day) return;
   const [came, planned] = me.kept?.[p.cue] ?? [0, 0];
   me.kept = { ...me.kept, [p.cue]: [came + (today === p.day ? 1 : 0), planned + 1] };
 }
@@ -57,8 +57,8 @@ export async function planPanel(el, { days, first, cue, kept = {}, size, minutes
   };
   el.onclick = ({ target }) => {
     const b = target.closest('[data-day], [data-cue]');
-    if (b) { plan = { ...plan, ...(b.dataset.day ? { day: b.dataset.day } : { cue: b.dataset.cue }) }; paint(); }
-    if (target.closest('#cal')) download(new Blob([ics({ at: timeOf(plan, ended), minutes, title: `WEFIT: ${cap(t(`moment.${plan.cue}`))}`, link: link() })], { type: 'text/calendar' }), 'wefit.ics');
+    if (b) { plan = { ...plan, ...(b.dataset.day ? { day: b.dataset.day } : { cue: b.dataset.cue }), mine: true }; paint(); }
+    if (target.closest('#cal')) { save(plan = { ...plan, mine: true }); download(new Blob([ics({ at: timeOf(plan, ended), minutes, title: `WEFIT: ${cap(t(`moment.${plan.cue}`))}`, link: link() })], { type: 'text/calendar' }), 'wefit.ics'); }
   };
   paint();
 }
