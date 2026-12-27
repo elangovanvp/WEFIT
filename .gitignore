@@ -1,0 +1,6 @@
+# Keys stay on your computer.
+.env
+.venv/
+__pycache__/
+*.pyc
+node_modules/
