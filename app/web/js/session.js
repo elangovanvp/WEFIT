@@ -289,7 +289,7 @@ export class Session {
   }
   async repeat(line) {
     this.aloud(line.text);
-    this.io.show({ phase: 'line', say: line.text, syl: line.syl, own: line.own ? this.sum.topic : null, recorded: line.day ?? null });
+    this.io.show({ phase: 'line', ...(this.phase === 'rests' && this.set < this.plan.sets ? { set: this.set + 1 } : {}), say: line.text, syl: line.syl, own: line.own ? this.sum.topic : null, recorded: line.day ?? null });
     await this.do(this.io.playLine(line));
     this.io.show({ phase: 'repeat', say: line.text });
     const a = await this.listen({ kind: 'line', line });

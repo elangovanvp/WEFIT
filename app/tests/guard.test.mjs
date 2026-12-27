@@ -21,6 +21,13 @@ for (const [kind, list] of Object.entries(SAID)) test(`"${kind}" is understood, 
   for (const x of list) assert.equal(wish(x), kind, x);
 });
 
+test('"not tired" is no wish for fewer, and never a wish for more', () => {
+  for (const x of ['मैं थका नहीं हूँ', 'थकान नहीं है', 'நான் களைப்பாக இல்லை', 'சோர்வா இல்ல', 'I am not tired', 'main thaka nahi hu', 'not tired, more']) assert.ok(['fine', null].includes(wish(x)), `${x}: ${wish(x)}`);
+  for (const x of ['थक गया', 'not so tired', 'not very tired', 'slow down', 'dheere']) assert.equal(wish(x), 'less', x);
+  assert.equal(wish('I am not tired but my knee hurts'), 'pain'); assert.equal(wish('मैं थका नहीं हूँ, घुटने में दर्द है'), 'pain');
+  assert.deepEqual([readWords('bas', 'हईशा'), readWords('बस', 'हईशा')], ['stop', 'stop']);
+});
+
 test('when a sentence is not fully understood, it never means "yes", "go on" or "more"', () => {
   for (const x of ['हाँ पर पेट में अजीब सा लग रहा है', 'और मेरा बेटा कहाँ है', 'ठीक से दिखाई नहीं दे रहा', 'சரி ஆனா கண்ணு மங்கலா தெரியுது', 'okay but my vision is blurry']) {
     assert.ok(!['yes', 'go', 'more'].includes(wish(x)), `${x}: ${wish(x)}`);

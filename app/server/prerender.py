@@ -34,6 +34,9 @@ def write_packs():
 
 
 async def main(langs: list[str]):
+    if not sarvam.KEY:
+        write_packs()
+        return print("No SARVAM_API_KEY, so no new voices. The packs in web/pack are written.", flush=True)
     sarvam.budget.max["voice_chars"] = 10**9
     sarvam.REST = 0  # we wait and try again ourselves
     for lang in langs:
@@ -48,6 +51,8 @@ async def main(langs: list[str]):
                 await sarvam.clip(cid, *args)
                 break
             except sarvam.Unavailable as e:
+                if getattr(e.__cause__, "status_code", None) in (401, 402, 403):
+                    sys.exit(f"Sarvam refuses this key: {e.__cause__.status_code}. Nothing more is tried.")
                 await asyncio.sleep(1 + attempt)
                 if attempt == 5:
                     failed += 1

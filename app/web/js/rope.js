@@ -175,7 +175,7 @@ export class Rope {
     const gone = (x, s) => missed.some((m) => Math.abs(x - m.x) < p * 0.27 && (m.why === 'nothing' || m.why === (s ? 'no-move' : 'no-voice') || (this.single && m.why !== 'apart')));
     this.strands(from, to, open, gone);
     this.marks.forEach((m, i) => { if (m.ok) this.knot(this.xOf(i + 0.5), m.pop.x); });
-    if (this.names && !this.single && this.marks.length < 3) this.tags();
+    if (this.names && !this.single && this.marks.length < 3 && !this.untagged) this.tags();
   }
   /** In the first moments each loose strand carries its name: the voice above, the body below. */
   tags() {

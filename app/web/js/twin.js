@@ -11,7 +11,7 @@
 // Before every breath check it must commit to a guess with a range. How much it may add to your
 // sets depends on how often those guesses were right. This is not a heart rate or a medical measure.
 
-/** Every number the model rests on, in one place. Sources: see "The science" in the README. */
+/** Every number the model rests on, in one place. Sources: see "The science" in docs/SCIENCE.md. */
 export const MODEL = {
   cost: { squat: { mid: 0.05, spread: 0.7 }, chair: { mid: 0.035, spread: 0.7 }, seated: { mid: 0.008, spread: 0.8 }, split: { mid: 0.06, spread: 0.7 },
     squat_slow: { mid: 0.07, spread: 0.7 }, chair_slow: { mid: 0.05, spread: 0.7 }, seated_slow: { mid: 0.012, spread: 0.8 }, split_slow: { mid: 0.08, spread: 0.7 },

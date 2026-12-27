@@ -111,6 +111,7 @@ export class Stage {
     if (name === 'you' || name === 'miss') more = { line: this.edge, ...more };
     const el = this.$('.stage');
     el.dataset.side = name; el.dataset.low = LOW_TEXT[name];
+    this.rope.untagged = name === 'miss'; // that page names both strands itself
     this.rope.scene({ ...SCENES[name], ...more });
     bar(name === 'you' ? INK.call : more.top ?? SCENES[name].top);
   }
@@ -188,7 +189,9 @@ export class Stage {
   miss(why) {
     const voice = why !== 'no-voice', body = why !== 'no-move';
     this.scene('miss');
-    this.free(this.down, `<p class="miss">${t(`why.${why}`)}</p><p class="two" aria-hidden="true"><span class="strand v${voice ? ' on' : ''}">${t('s_voice')}</span><span class="strand b${body ? ' on' : ''}">${t('s_body')}</span></p>`);
+    const again = this.missed?.why === why && this.missed.rep === this.state.rep - 1; // the same twice in a row: the reason alone does not help, so it says once more how to do it
+    this.missed = { why, rep: this.state.rep };
+    this.free(this.down, `<p class="miss">${t(`why.${why}`)}</p>${again ? `<p class="lead">${this.cue('call')} → ${this.cue('answer')} “${esc(this.state.say)}”</p>` : ''}<p class="two" aria-hidden="true"><span class="strand v${voice ? ' on' : ''}">${t('s_voice')}</span><span class="strand b${body ? ' on' : ''}">${t('s_body')}</span></p>`);
   }
   /** After a button has gone, the reader's place would fall back to the start of the page. */
   keepPlace() { if (!document.activeElement || document.activeElement === document.body) this.root.querySelector('h1')?.focus({ preventScroll: true }); }
