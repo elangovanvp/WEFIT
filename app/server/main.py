@@ -291,13 +291,22 @@ async def relay(browser: WebSocket, lang: str):
     sent = 0                 # audio bytes sent on this connection, to turn stream time into turn time
     live = False
     useful = time.monotonic()  # when the browser last sent something we could use
+    alive, drops = 0.0, 0    # when Saaras last said anything, and how often it hung up since its last answer
+
+    def lost():
+        """Saaras is gone. Only one task may call it again."""
+        nonlocal live, connecting
+        live = False
+        if connecting.done():
+            connecting = asyncio.create_task(reconnect_soon())
 
     async def read(ws):
+        nonlocal alive, drops
         try:
             async for raw in ws:
-                m = json.loads(raw)
+                m, alive = json.loads(raw), time.monotonic()
                 if m.get("event") == "transcript.final" and m.get("utterance_idx", 0) < len(turns):
-                    turn = turns[m["utterance_idx"]]
+                    turn, drops = turns[m["utterance_idx"]], 0
                     words = []
                     for w in m.get("words") or []:
                         t = re.sub(r"[^\w\u0900-\u0DFF]|[\u0964\u0965]", "", w["text"])
@@ -310,18 +319,22 @@ async def relay(browser: WebSocket, lang: str):
                     break
         except Exception:
             pass
+        if ws is ear:  # it hung up, also when nobody is speaking: the app must know at once
+            lost()
 
     async def keep_alive():
         while True:
             await asyncio.sleep(20)
-            if ear:
+            if ear and time.monotonic() - alive > 50:  # two pings without a pong: the line is dead
+                ear.transport.abort()
+            elif ear:
                 try:
                     await ear.send('{"event":"ping"}')
                 except Exception:
                     pass
 
     async def connect():
-        nonlocal ear, reader, turns, sent
+        nonlocal ear, reader, turns, sent, alive
         if reader:
             reader.cancel()
         old, ear, reader, turns, sent = ear, None, None, [], 0
@@ -333,11 +346,15 @@ async def relay(browser: WebSocket, lang: str):
             ear = await sarvam.open_ear(verses.BANK[lang]["code"])
         except sarvam.Unavailable as e:
             return await tell(browser, 1013, t="offline", why=str(e))
+        alive = time.monotonic()
         reader = asyncio.create_task(read(ear))
         await tell(browser, t="ready")
 
     async def reconnect_soon():
+        nonlocal drops
         await tell(browser, t="offline", why="reconnecting")
+        await asyncio.sleep(min(60, 2 ** drops - 1))  # at once, then after 1, 3, 7, 15 ... seconds: every call counts against the day
+        drops += 1
         await connect()
 
     async def end_turn():
@@ -366,7 +383,7 @@ async def relay(browser: WebSocket, lang: str):
                         await end_turn()
                     else:
                         sarvam.budget.spend("listen_seconds", secs)  # paid as it is sent
-                        await ear.send(sound)
+                        await asyncio.wait_for(ear.send(sound), 5)  # a full pipe for 5 s: TimeoutError is an OSError, so we reconnect
                         sent += len(sound)
                 elif 0 < len(text) <= 200:
                     order = Order.model_validate_json(text)
@@ -385,8 +402,7 @@ async def relay(browser: WebSocket, lang: str):
                         fine = True
                         await end_turn()
             except (sarvam.websockets.ConnectionClosed, OSError):
-                live = False
-                connecting = asyncio.create_task(reconnect_soon())
+                lost()
             except ValueError:  # not something the app sends
                 pass
             if good:
@@ -395,8 +411,7 @@ async def relay(browser: WebSocket, lang: str):
                 useful -= IDLE / JUNK
                 await asyncio.sleep(0.02)
             if connecting.done() and reader and reader.done():  # Saaras hung up while we were quiet
-                live = False
-                connecting = asyncio.create_task(reconnect_soon())
+                lost()
     finally:
         tasks = [t for t in (connecting, pinger, reader) if t]
         for t in tasks:

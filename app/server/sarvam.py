@@ -58,14 +58,19 @@ def _need_client() -> AsyncSarvamAI:
 _making: dict[str, asyncio.Lock] = {}
 _rest: dict[str, float] = {}
 REST = 300  # seconds before a line that failed is tried, and paid for, again
+_voices = asyncio.Semaphore(6)  # calls to Bulbul at the same moment. The other connections stay free for Prism and 105B
 
 
 async def _bulbul(text: str, code: str, voice: str, pace: float) -> bytes:
-    r = await _need_client().text_to_speech.convert(
-        text=text, language_code=code, speaker=voice, model="bulbul:v4-flash",
-        pace=pace, speech_sample_rate=24000, output_audio_codec="mp3",
-    )
-    return base64.b64decode(r.audios[0])
+    async with _voices:
+        r = await _need_client().text_to_speech.convert(
+            text=text, language_code=code, speaker=voice, model="bulbul:v4-flash",
+            pace=pace, speech_sample_rate=24000, output_audio_codec="mp3", request_options={"max_retries": 0},
+        )
+    sound = base64.b64decode(r.audios[0])
+    if len(sound) < 500:
+        raise ValueError("no sound")
+    return sound
 
 
 async def say_once(text: str, code: str, voice: str, pace: float) -> bytes:
@@ -108,7 +113,7 @@ async def write(prompt: str, max_tokens: int = 700) -> str:
         r = await client.chat.completions_v2(
             model="sarvam-105b-conversations",
             messages=[{"role": "user", "content": prompt}],
-            max_tokens=max_tokens,
+            max_tokens=max_tokens, request_options={"max_retries": 0},
         )
         return r.choices[0].message.content or ""
     except Exception as e:
@@ -140,6 +145,7 @@ async def meaning(text: str, expected: str) -> dict:
                 "instructions": "A person exercising was expected to repeat a chant line. What does what they said mean?",
                 "criteria": MEANINGS,
             }},
+            request_options={"max_retries": 0, "timeout_in_seconds": 5},  # it may be about pain: no answer is better than a late one
         )
     except Exception as e:
         raise Unavailable(f"Prism: {type(e).__name__}") from e

@@ -248,7 +248,7 @@ export class Coach {
   }
   async meaning(text, expected) {
     if (!this.canHear()) return null;
-    const r = await fetch('api/meaning', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, expected }) });
+    const r = await fetch('api/meaning', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, expected }), signal: AbortSignal.timeout(6000) }).catch(() => ({ ok: false })); // maybe it is about pain: go on without Prism
     return r.ok ? r.json() : null;
   }
   close() { this.overhear(null); this.hush(); this.ear?.close(); if (this.node) { this.node.port.onmessage = null; this.node.disconnect(); } }

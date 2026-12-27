@@ -330,11 +330,13 @@ class Relay(unittest.TestCase):
         async def saaras(ws):
             visits.append(1)
             await ws.send('{"event":"session.begin"}')
+            said = 0
             async for m in ws:
                 if isinstance(m, str) and "speech_end" in m:
                     if len(visits) == 1:
                         return await ws.close()
-                    await ws.send(json.dumps({"event": "transcript.final", "utterance_idx": 0, "text": "ok", "words": []}))
+                    await ws.send(json.dumps({"event": "transcript.final", "utterance_idx": said, "text": "ok", "words": []}))
+                    said += 1
 
         def script(ws):
             self.assertEqual(ws.receive_json()["t"], "ready")
@@ -344,11 +346,27 @@ class Relay(unittest.TestCase):
             ws.send_json({"t": "start", "id": 2})
             seen = [ws.receive_json()["t"], ws.receive_json()["t"]]
             ws.send_json({"t": "start", "id": 3}); ws.send_bytes(b"\0" * 3200); ws.send_json({"t": "stop"})
-            return seen, ws.receive_json()
+            return seen, ws.receive_json(), ws.receive_json()
 
-        seen, last = self.run_with(saaras, script)
+        seen, *heard = self.run_with(saaras, script)
         self.assertEqual(seen, ["offline", "ready"])
-        self.assertEqual((last["t"], last["id"]), ("heard", 3))
+        self.assertEqual([(m["t"], m["id"]) for m in heard], [("heard", 2), ("heard", 3)])  # the turn right after the drop is not lost
+
+    def test_a_line_that_drops_again_and_again_does_not_use_up_the_day(self):
+        visits = []
+
+        async def saaras(ws):
+            visits.append(1)
+            await ws.send('{"event":"session.begin"}')
+
+        def script(ws):
+            import time
+            for n in range(40):
+                ws.send_json({"t": "start", "id": n}); ws.send_bytes(b"\0" * 3200); ws.send_json({"t": "stop"})
+                time.sleep(0.04)
+
+        self.run_with(saaras, script)
+        self.assertLess(len(visits), 5)
 
 
 A, B = "203.0.113.7", "198.51.100.9"  # two visitors
