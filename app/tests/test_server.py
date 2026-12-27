@@ -596,7 +596,7 @@ class Public(unittest.TestCase):
         with patch.object(main, "IDLE", 0.4), self.a.websocket_connect("/ws/listen") as ws:
             self.assertEqual(ws.receive_json()["t"], "ready")
             time.sleep(0.25)
-            self.assertEqual(self.turn(ws, 1)["id"], 1)  # speaking keeps it open
+            self.assertEqual(self.turn(ws, 1, b"\0" * 16000)["id"], 1)  # speaking keeps it open
             began = time.monotonic()
             for _ in range(6):  # nonsense does not
                 ws.send_text("hello?")
@@ -605,6 +605,18 @@ class Public(unittest.TestCase):
             self.assertTrue(0.2 < time.monotonic() - began < 1)
             with self.assertRaises(WebSocketDisconnect):
                 ws.receive_json()
+
+    def test_a_scrap_of_sound_does_not_hold_a_place(self):
+        with patch.object(main, "IDLE", 0.4), self.a.websocket_connect("/ws/listen") as ws:
+            self.assertEqual(ws.receive_json()["t"], "ready")
+            began, last = time.monotonic(), None
+            ws.send_json({"t": "start", "id": 1})
+            for _ in range(5):
+                time.sleep(0.1)
+                ws.send_bytes(b"\0" * 320)  # a hundredth of a second, again and again
+            last = ws.receive_json()
+            self.assertEqual((last["t"], last["why"]), ("offline", "quiet for too long"))
+            self.assertLess(time.monotonic() - began, 0.75)
 
     def test_a_flood_of_junk_ends_the_line_even_if_the_sender_is_gone(self):
         with patch.object(main, "JUNK", 20):
@@ -739,6 +751,41 @@ class Public(unittest.TestCase):
                 sarvam._rest.clear()
                 asyncio.run(go(3))
             self.assertEqual(len(asked), 4)
+
+    def test_only_a_voice_that_was_made_uses_up_the_day(self):
+        asked = []
+
+        async def refuse(**k):
+            asked.append(1)
+            raise sarvam.ApiError(status_code=403, body="no")
+
+        async def go(work):
+            with self.assertRaises(sarvam.Unavailable):
+                await work
+        with patch.object(sarvam, "_client", SimpleNamespace(text_to_speech=SimpleNamespace(convert=refuse))), patch.object(sarvam, "_rest", {}):
+            asyncio.run(go(sarvam.clip("no-such-clip", "ज़ोर लगाओ", "hi-IN", "voice", 1.0)))
+            asyncio.run(go(sarvam.say_once("ज़ोर लगाओ", "hi-IN", "voice", 1.0)))
+            self.assertEqual((len(asked), sarvam.budget.used["voice_chars"]), (2, 0))  # refused by Sarvam: nothing was made
+            with patch.object(sarvam, "CLIPS", ROOT / "no such folder"):
+                asyncio.run(go(sarvam.clip("another-clip", "ज़ोर लगाओ", "hi-IN", "voice", 1.0)))
+            self.assertEqual((len(asked), sarvam.budget.used["voice_chars"]), (2, 0))  # nowhere to save it: not even asked
+
+    def test_one_visitor_without_budget_does_not_block_a_line_for_the_others(self):
+        async def convert(**k):
+            raise AssertionError("never asked")
+        with patch.object(sarvam, "_client", SimpleNamespace(text_to_speech=SimpleNamespace(convert=convert))), patch.object(sarvam, "_rest", {}):
+            sarvam.budget.each["voice_chars"] = 0
+            who = visitor.set("somebody")
+            try:
+                with self.assertRaises(sarvam.Unavailable):
+                    asyncio.run(sarvam.clip("no-such-clip", "ज़ोर लगाओ", "hi-IN", "voice", 1.0))
+            finally:
+                visitor.reset(who)
+            self.assertEqual(sarvam._rest, {})
+
+    def test_a_key_pasted_with_a_space_still_works(self):
+        with patch.dict(sarvam.os.environ, {"SARVAM_API_KEY": " made-up \n"}):
+            self.assertEqual(sarvam.load_key(), "made-up")
 
     def test_one_visitor_cannot_hold_every_place(self):
         who = sarvam.budget.name(caller(A))
@@ -906,7 +953,7 @@ class Deploy(unittest.TestCase):
         rules = [r for r in (ROOT / ".dockerignore").read_text().splitlines() if r and r[0] != "#"]
         self.assertEqual(rules[0], "*")  # nothing goes in unless it is named
         self.assertGreater(rules.index("**/.env*"), max(i for i, r in enumerate(rules) if r.startswith("!")))  # the last rule wins
-        self.assertRegex((ROOT / "render.yaml").read_text(), r"key: SARVAM_API_KEY\n\s+sync: false")
+        self.assertRegex((ROOT.parent / "render.yaml").read_text(), r"key: SARVAM_API_KEY\n\s+sync: false")
         docker = (ROOT / "Dockerfile").read_text()
         self.assertNotRegex(docker, r"(?m)^(ARG|ENV.*SARVAM|COPY \. )")
         self.assertRegex(docker, r"(?m)^USER 10001")

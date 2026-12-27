@@ -1,6 +1,7 @@
 """Every call to Sarvam AI lives here. The API key never leaves the server."""
 import asyncio
 import base64
+import contextlib
 import json
 import os
 import time
@@ -10,6 +11,7 @@ from pathlib import Path
 import httpx
 import websockets
 from sarvamai import AsyncSarvamAI
+from sarvamai.core.api_error import ApiError
 
 from .limits import Budget
 
@@ -26,7 +28,7 @@ def load_key() -> str | None:
                 name, sep, value = line.partition("=")
                 if sep and not name.strip().startswith("#"):
                     os.environ.setdefault(name.strip(), value.strip().strip("\"'"))
-    return os.environ.get("SARVAM_API_KEY") or None
+    return os.environ.get("SARVAM_API_KEY", "").strip() or None  # pasted with a space at the end, every call would fail
 
 
 KEY = load_key()
@@ -73,12 +75,22 @@ async def _bulbul(text: str, code: str, voice: str, pace: float) -> bytes:
     return sound
 
 
-async def say_once(text: str, code: str, voice: str, pace: float) -> bytes:
-    """An MP3 that is not saved. For lines made from somebody's own words."""
-    _need_client()
+async def _paid_voice(text: str, code: str, voice: str, pace: float) -> bytes:
     budget.spend("voice_chars", len(text))
     try:
         return await _bulbul(text, code, voice, pace)
+    except ApiError:  # Sarvam refused and made nothing, so the day's budget gets it back
+        budget.spend("voice_chars", -len(text))
+        raise
+
+
+async def say_once(text: str, code: str, voice: str, pace: float) -> bytes:
+    """An MP3 that is not saved. For lines made from somebody's own words."""
+    _need_client()
+    try:
+        return await _paid_voice(text, code, voice, pace)
+    except Unavailable:
+        raise
     except Exception as e:
         raise Unavailable(f"Bulbul: {type(e).__name__}") from e
 
@@ -94,12 +106,16 @@ async def clip(clip_id: str, text: str, code: str, voice: str, pace: float) -> P
         _need_client()
         if time.monotonic() < _rest.get(clip_id, 0):
             raise Unavailable("Bulbul: failed a moment ago")
-        budget.spend("voice_chars", len(text))
+        part = path.with_suffix(".part")
         try:
-            part = path.with_suffix(".part")
-            part.write_bytes(await _bulbul(text, code, voice, pace))
+            part.touch()  # a folder that cannot be written is found before the voice is paid for
+            part.write_bytes(await _paid_voice(text, code, voice, pace))
             part.replace(path)
         except Exception as e:  # an odd answer or a full disk is no reason to crash either
+            with contextlib.suppress(OSError):
+                part.unlink()
+            if isinstance(e, Unavailable):  # this visitor's share is used up. Somebody else may still ask for the line
+                raise
             _rest[clip_id] = time.monotonic() + REST
             raise Unavailable(f"Bulbul: {type(e).__name__}") from e
         return path

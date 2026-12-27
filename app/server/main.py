@@ -405,8 +405,8 @@ async def relay(browser: WebSocket, lang: str):
                 lost()
             except ValueError:  # not something the app sends
                 pass
-            if good:
-                useful = time.monotonic()
+            if good:  # a scrap of sound buys a little time, half a second buys all of it
+                useful = min(time.monotonic(), useful + 2 * IDLE * secs)
             elif not fine:  # orders alone keep no line open. Nonsense is read slowly, so a flood of it cannot hold up the other visitors
                 useful -= IDLE / JUNK
                 await asyncio.sleep(0.02)

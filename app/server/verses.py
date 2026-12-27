@@ -1,4 +1,5 @@
 """Lyrics: the saved bank, and fresh lines from Sarvam 105B that code measures and vets."""
+import asyncio
 import hashlib
 import json
 import re
@@ -265,6 +266,7 @@ async def own_lines(lang: str, about: str) -> list[dict]:
         OWN[cid] = (time.monotonic(), (t, BANK[lang]["code"], BANK[lang]["caller"], PACE["normal"]))
         made.append({"text": t, "syl": count(t, lang), "clips": {"normal": f"/api/own-clip/{cid}"}})
     forget_old(time.monotonic())
+    asyncio.get_running_loop().call_later(KEEP + 1, lambda: forget_old(time.monotonic()))  # also when nobody else comes
     return made
 
 
