@@ -3,7 +3,7 @@
 import { Rope, INK } from './rope.js';
 import { Figure } from './figure.js';
 import { openingOn, seeDoctor } from './why.js';
-import { MOVES, dayOf, daysSince, draft, load, save, week } from './store.js';
+import { MOVES, dayOf, daysSince, draft, historyCleared, load, save, week } from './store.js';
 import { standing } from './plan.js';
 import { phoneUi, setUi, t, ui } from './text.js';
 import { $, LANGS, NAVY, app, calm, canFeel, day, drawMast, esc, fit, link, mast, screen } from './ui.js';
@@ -47,6 +47,8 @@ export function go(name, { back = false, error = '' } = {}) {
 }
 addEventListener('popstate', () => { if (now.live?.session && !now.live.session.over) { history.pushState({}, ''); now.live.session.interrupt('stop'); } else go((history.state?.name ?? location.hash.slice(1)) || 'home', { back: true }); });
 app.onclick = (e) => { const to = e.target.closest('[data-go]')?.dataset.go; if (to) go(to); };
+// Forget anything still displayed or in memory if another tab deleted this phone's history.
+addEventListener('storage', (event) => { if (historyCleared(event)) { tidy?.(); location.reload(); } });
 
 // ---------- home ----------
 /** Split squats load one leg at a time. They are offered to people who move a lot, or for whom 15 squats got easy. Never to someone who loses their balance. */

@@ -47,7 +47,8 @@ export function breath() {
   $('#r').oninput = draw; $('#s').oninput = draw; draw();
 }
 
-export async function crew() {
+export function crew() {
+  const pending = new AbortController();
   page(t('crew'), `<p>${t('crew_p')}</p>
     <div><label class="check"><input type="checkbox" id="on" ${me.crewOn ? 'checked' : ''}><span>${t('crew_on')}</span></label><label class="check"><input type="checkbox" id="savev" ${me.saveVoice ? 'checked' : ''}><span>${t('crew_save')}</span></label></div>
     <div id="who"></div>
@@ -56,11 +57,15 @@ export async function crew() {
   $('#on').onchange = (e) => { me.crewOn = e.target.checked; keep(); };
   $('#savev').onchange = (e) => { me.saveVoice = e.target.checked; keep(); };
   const ready = () => { const name = $('#name').value.trim(); if (name && $('#agree').checked) return name; $('#msg').textContent = t('rec_need'); return null; };
-  $('#rec').onclick = () => { const name = ready(); if (name) record(name); };
+  $('#rec').onclick = () => { const name = ready(); if (name) record(name, pending.signal); };
   $('#pick').onclick = () => { if (ready()) $('#file').click(); };
-  $('#file').onchange = async ({ target }) => { const name = ready(), file = target.files[0]; target.value = ''; if (name && file) voiceNote(name, file); };
+  $('#file').onchange = ({ target }) => { const name = ready(), file = target.files[0]; target.value = ''; if (name && file) voiceNote(name, file, pending.signal); };
+  showCrew(pending.signal);
+  return () => pending.abort();
+}
+async function showCrew(signal) {
   const all = await clips.all();
-  if (!$('#who')) return;
+  if (signal.aborted || !$('#who')) return;
   $('#who').innerHTML = all.length ? `<ul class="log">${all.map((c) => `<li class="row between"><span><b>${c.name ? esc(c.name) : t('me')}</b>${esc(c.day)}, ${LANGS[c.lang]}</span><span class="row"><button class="btn" data-play="${c.id}">${t('play')}</button>${c.name ? '' : `<button class="btn" data-send="${c.id}">${t('send')}</button>`}<button class="btn" data-del="${c.id}">${t('del')}</button></span></li>`).join('')}</ul>` : `<p>${t('crew_0')}</p>`;
   for (const b of app.querySelectorAll('[data-play]')) b.onclick = () => {
     const ctx = new AudioContext(), p = new Player(ctx);
@@ -71,40 +76,55 @@ export async function crew() {
     const file = new File([wav(all.find((c) => c.id === +b.dataset.send).pcm)], 'wefit-shout.wav', { type: 'audio/wav' });
     try { if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] }); else download(file, file.name); } catch { /* closed the share sheet */ }
   };
-  for (const b of app.querySelectorAll('[data-del]')) b.onclick = async () => { await clips.remove(+b.dataset.del); go('crew', { back: true }); };
+  for (const b of app.querySelectorAll('[data-del]')) b.onclick = async () => { await clips.remove(+b.dataset.del); if (!signal.aborted) go('crew', { back: true }); };
 }
 /** A friend far away sends a voice note. It is opened on this phone, and only one shout of it is kept. */
-async function voiceNote(name, file) {
-  const say = (x) => { if ($('#msg')) $('#msg').textContent = x; }, ctx = new AudioContext();
+async function voiceNote(name, file, signal) {
+  const say = (x) => { if (!signal.aborted && $('#msg')) $('#msg').textContent = x; }, ctx = new AudioContext();
   try {
     if (file.size > 12e6) throw new Error('too long');
     const sound = await ctx.decodeAudioData(await file.arrayBuffer()), seconds = Math.min(sound.duration, 60);
     const off = new OfflineAudioContext(1, Math.ceil(seconds * 16000), 16000), src = off.createBufferSource();
     src.buffer = sound; src.connect(off.destination); src.start();
     const pcm = firstShout((await off.startRendering()).getChannelData(0));
+    if (signal.aborted) return;
     if (!pcm) return say(t('file_no'));
     await clips.add({ lang: me.lang, day: dayOf(), name, pcm });
-    go('crew', { back: true });
+    if (!signal.aborted) go('crew', { back: true });
   } catch { say(t('file_no')); } finally { ctx.close().catch(() => {}); }
 }
-async function record(name) {
-  const say = (x) => { if ($('#msg')) $('#msg').textContent = x; }, ctx = new AudioContext();
+async function record(name, signal) {
+  const say = (x) => { if (!signal.aborted && $('#msg')) $('#msg').textContent = x; }, ctx = new AudioContext();
   $('#rec').disabled = true;
-  let stream;
+  let stream, coach;
+  const close = () => {
+    stream?.getTracks().forEach((track) => track.stop());
+    coach?.close(); coach = null;
+    if (ctx.state !== 'closed') ctx.close().catch(() => {});
+  };
+  signal.addEventListener('abort', close, { once: true });
   try {
     const pack = await getPack(me.lang);
+    if (signal.aborted) return;
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } });
-    const coach = new Coach({ ctx, player: new Player(ctx), ear: null, pack, show() {}, choose() {} });
+    if (signal.aborted) return; // finally also stops a stream that arrived after Back
+    coach = new Coach({ ctx, player: new Player(ctx), ear: null, pack, show() {}, choose() {} });
     await coach.openMic(ctx.createMediaStreamSource(stream));
+    if (signal.aborted) return;
     say(t('hush'));
     await coach.calibrate(900);
+    if (signal.aborted) return;
     say(`${t('rec_now')}: ${pack.answer.text}!`);
     const a = await coach.listen({ kind: 'rep', line: pack.answer, patient: true });
-    coach.close();
+    if (signal.aborted) return;
+    close();
     if (!a.heard) { say(t('rec_no')); return; }
     await clips.add({ lang: me.lang, day: dayOf(), name, pcm: a.pcm });
-    go('crew', { back: true });
-  } catch { say(t('mic_no')); } finally { if ($('#rec')) $('#rec').disabled = false; stream?.getTracks().forEach((x) => x.stop()); ctx.close().catch(() => {}); }
+    if (!signal.aborted) go('crew', { back: true });
+  } catch { say(t('mic_no')); } finally {
+    signal.removeEventListener('abort', close); close();
+    if (!signal.aborted && $('#rec')) $('#rec').disabled = false;
+  }
 }
 
 /** Everything you can say, tried out without a workout. */
@@ -133,18 +153,29 @@ export function settings() {
   $('#file').onchange = async ({ target }) => {
     const file = target.files[0]; target.value = '';
     if (!file) return;
-    const before = JSON.stringify(me), n = file.size < 4e6 ? restore(me, await file.text()) : null;
-    try { new Twin(me.twin ?? {}).begin({ move: me.move }); } catch { Object.assign(me, JSON.parse(before)); } // a broken twin is worse than none
+    const before = JSON.stringify(me), revision = eraseCount;
+    let n = null;
+    try {
+      if (file.size < 4e6) {
+        const text = await file.text();
+        if (!target.isConnected || revision !== eraseCount || $('#wipe').disabled) return;
+        n = restore(me, text);
+      }
+      if (n !== null) new Twin(me.twin ?? {}).begin({ move: me.move });
+    } catch { Object.assign(me, JSON.parse(before)); n = null; }
     if (n !== null) keep();
     $('#msg').textContent = n === null ? t('copy_no') : t('copy_ok', { n });
   };
-  let armed = false;
+  let armed = false, eraseCount = 0;
   $('#wipe').onclick = async ({ target }) => {
     if (!armed) { armed = true; target.textContent = t('sure'); return; }
-    await wipe();
+    target.disabled = true; eraseCount++;
+    delete window.wefitSummary;
+    await wipe(me);
     const { lang, move, ui: words } = me;
     for (const k of Object.keys(me)) delete me[k];
     Object.assign(me, blank(), { lang, move, ui: words ?? phoneUi() });
-    target.textContent = t('wiped'); target.disabled = true;
+    armed = false;
+    if (target.isConnected) { go('settings', { back: true }); $('#msg').textContent = t('wiped'); }
   };
 }
