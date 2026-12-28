@@ -973,9 +973,16 @@ class Repo(unittest.TestCase):
             self.assertIsNone(re.search(r"""(fetch\(|href=|src=|import\(|from )["'`]/""", f.read_text(encoding="utf-8")), f)
 
     def test_no_key_in_any_file(self):
-        for f in ROOT.rglob("*"):
-            if f.is_file() and f.suffix in {".py", ".js", ".mjs", ".json", ".html", ".css", ".md", ".txt", ".example"}:
-                self.assertIsNone(re.search(r"sk_[A-Za-z0-9]{6,}_", f.read_text(encoding="utf-8", errors="ignore")), f)
+        # A checkout with the documented Python and Node setup includes third-party code.
+        # Scan our sources without descending into the installed dependencies or Git objects.
+        for folder, dirs, files in os.walk(ROOT.parent):
+            dirs[:] = [d for d in dirs if d not in {".venv", "node_modules", "__pycache__", ".git"}]
+            for name in files:
+                f = Path(folder, name)
+                if f.suffix in {".py", ".js", ".mjs", ".cjs", ".json", ".html", ".css", ".md", ".txt", ".example", ".yaml", ".yml"}:
+                    match = re.search(r"sk_[A-Za-z0-9]{6,}_", f.read_text(encoding="utf-8", errors="ignore"))
+                    if match:
+                        self.fail(f"Possible key in {f.relative_to(ROOT.parent)}")  # never print a credential in a test log
 
 
 if __name__ == "__main__":

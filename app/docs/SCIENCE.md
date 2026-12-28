@@ -8,11 +8,14 @@ On this page: [run the tests](#run-the-tests) · [what we know, and how](#what-w
 
 ## Run the tests
 
-Run these in the folder `app`. The last three need Playwright and a running server.
+Run these in the folder `app`, with the [Python environment](../README.md#run-it) active. The browser checks simulate the user. Use a local server with no Sarvam key for predictable offline results and no paid requests.
 
 ```bash
 npm test                                                  # rules, twin, movement and whole workouts (Node 22 or newer)
 python -m unittest tests.test_server                      # server, with a fake Saaras: no key or internet needed
+npm ci                                                    # install the pinned browser test tools
+npx playwright install chromium --only-shell              # once per computer or Playwright version
+# Start python -m server.main in another terminal before the next three commands.
 node tests/browser_check.cjs http://localhost:8080        # whole workouts in a hidden browser (needs Playwright)
 node tests/recovery_check.cjs http://localhost:8080       # a phone call, a missing file, no network, a dead page
 node tests/safety_check.cjs http://localhost:8080         # health questions, the red page with 112, the day after pain
