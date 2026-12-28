@@ -1,5 +1,5 @@
 // Keeps the app and the caller's voice clips on the phone, so a weak network cannot break the beat.
-const SHELL = 'wefit-shell-9', CLIPS = 'wefit-clips-1', PATIENCE = 2500, HOME = new URL('./', self.location).pathname; // the app also runs in a folder of a bigger site
+const SHELL = 'wefit-shell-10', CLIPS = 'wefit-clips-1', PATIENCE = 2500, HOME = new URL('./', self.location).pathname; // the app also runs in a folder of a bigger site
 const FILES = ['./', 'style.css', 'manifest.webmanifest', 'icon.svg', 'api/pack/hi', 'api/pack/ta', 'pack/hi.json', 'pack/ta.json',
   ...['app', 'bodies', 'charts', 'coach', 'crew', 'ear', 'engine', 'figure', 'guard', 'label', 'mic-worklet', 'motion', 'pages', 'plan', 'player', 'qr', 'rope', 'say', 'session', 'sim', 'stage', 'store', 'summary', 'text', 'twin', 'ui', 'voice', 'why', 'workout'].map((f) => `js/${f}.js`),
   ...['latn', 'deva', 'taml'].flatMap((s) => [500, 800].map((w) => `fonts/anek-${s}-${w}.woff2`))];

@@ -66,6 +66,12 @@ async function check(browser, name, c) {
   if (c.robot) await page.addInitScript(robot, c.robot);
   if (c.store) await page.addInitScript((s) => { if (!localStorage['wefit.v1']) localStorage['wefit.v1'] = JSON.stringify(s); }, c.store);
   await page.goto(`${BASE}/?${c.query}${c.robot?.quiet ? '' : '&nofresh=1'}`); // quiet mode must not even ask for new lines
+  if (c.click === 'demo') await page.evaluate(async () => {
+    const { clips, draft } = await import('./js/store.js');
+    const lang = new URLSearchParams(location.search).get('lang');
+    await clips.add({ lang, name: 'Private', pcm: new Float32Array(1600) });
+    draft.put({ rec: { id: 77 } }); // another tab is working out
+  });
   if (c.tap) await page.click(c.tap);
   await page.click(`[data-go=${c.click}]`);
   const seen = [];
@@ -74,7 +80,11 @@ async function check(browser, name, c) {
     const now = await page.evaluate(() => (window.wefitSummary ? { end: window.wefitSummary, page: { askedMic: !!window.askedMic } } : { phase: window.wefit?.state.phase, why: window.wefit?.state.why }));
     if (now.end) { s = now; break; }
     if (now.phase && now.phase !== seen.at(-1)) { seen.push(now.phase); if (OUT && seen.filter((x) => x === now.phase).length === 1) await page.screenshot({ path: `${OUT}/${name}-${String(seen.length).padStart(2, '0')}-${now.phase}.png` }).catch(() => {}); }
-    if (now.phase === 'answer' && dark === null && c.click === 'demo') { await page.waitForTimeout(350); dark = await darkShare(page, '#down .band .word'); if (dark < 0.08) errors.push(`the word to shout cannot be seen (${(dark * 100).toFixed(1)}% dark)`); }
+    if (now.phase === 'answer' && dark === null && c.click === 'demo') {
+      if (await page.evaluate(() => window.wefit.coach.crew.voices.length)) errors.push('demo loaded a private voice');
+      await page.waitForTimeout(350); dark = await darkShare(page, '#down .band .word');
+      if (dark < 0.08) errors.push(`the word to shout cannot be seen (${(dark * 100).toFixed(1)}% dark)`);
+    }
     await page.waitForTimeout(150);
   }
   if (OUT && s) { await page.waitForTimeout(1500); await page.screenshot({ path: `${OUT}/${name}-end.png`, fullPage: true }); }
@@ -82,6 +92,11 @@ async function check(browser, name, c) {
   const raw = await page.evaluate(() => [...new Set(window.rawNames)]).catch(() => []); if (raw.length) errors.push(`texts without words: ${raw}`);
   if (s) { await page.waitForTimeout(1000); s.page.sent = sent; }
   const mem = await page.evaluate(() => JSON.parse(localStorage['wefit.v1'] ?? '{}')).catch(() => ({}));
+  if (c.click === 'demo') {
+    if (mem.sessions?.length || mem.twin) errors.push('demo changed private history');
+    if (await page.evaluate(() => JSON.parse(localStorage['wefit.v1.draft'] || 'null')?.rec?.id !== 77)) errors.push('demo lost a workout draft');
+    if (dark === null) errors.push('no visible answer in demo');
+  }
   const ok = !!s && c.want(s.end, s.page, mem) && !errors.length;
   console.log(`${ok ? 'ok    ' : 'NOT OK'} ${name}  ${((Date.now() - from) / 1000).toFixed(0)} s  ${s ? JSON.stringify({ reps: s.end.reps, tries: s.end.tries, missed: s.end.missedWhy, ended: s.end.ended, shares: s.end.breaths.map((b) => +b.share.toFixed(2)), rests: s.end.rests, marks: s.end.marks.map((m) => m.join(' ')), next: s.end.next }) : `stuck after ${seen.slice(-4).join(' > ')}`}${errors.length ? ` ERRORS ${errors.join('; ')}` : ''}`);
   await context.close();

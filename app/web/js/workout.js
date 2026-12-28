@@ -65,8 +65,9 @@ export async function workout({ ctx, motionAsk, demo, quiet, signal }) {
     }
     await motionAsk;
     if (closed) return;
-    const crew = new Crew(player, { lang: me.lang, on: me.crewOn, saving: me.saveVoice && !demo });
-    await crew.load();
+    // A demo may be shown to other people. Never replay the owner's saved shouts in it.
+    const crew = new Crew(player, { lang: me.lang, on: me.crewOn && !demo, saving: me.saveVoice && !demo });
+    if (crew.on) await crew.load();
     if (closed) return;
     const id = Date.now(), show = (p) => {
       stage?.show(p);
@@ -117,9 +118,12 @@ export async function workout({ ctx, motionAsk, demo, quiet, signal }) {
     window.wefit = now.live;
     const sum = await session.run();
     if (closed) return;
-    cleanUp(); draft.drop();
-    if (sum.asked) { me.silent = sum.topic ? 0 : (me.silent ?? 0) + 1; if (me.silent > 1) { me.ask = false; me.silent = 0; } } // two silent days, and it stops asking
-    if (!demo) { me.twin = twin.toJSON(); me.usual = usual.toJSON(); keep(); }
+    cleanUp();
+    if (!demo) {
+      draft.drop();
+      if (sum.asked) { me.silent = sum.topic ? 0 : (me.silent ?? 0) + 1; if (me.silent > 1) { me.ask = false; me.silent = 0; } }
+      me.twin = twin.toJSON(); me.usual = usual.toJSON(); keep();
+    }
     window.wefitSummary = sum;
     return summary(sum, { demo, pack, twin, past: sessions, active: me.active, id });
   }

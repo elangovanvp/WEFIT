@@ -1,5 +1,5 @@
 // Does the twin pick better sets than something simpler? A study on MADE-UP people, for our own choices.
-// It says nothing about real bodies. Run it with:  node tests/twin.study.mjs [people] [seed] [typical cost of one rep]
+// It says nothing about real bodies. Run it with:  node tests/twin.study.mjs [people] [seed] [typical cost of one rep] [--json]
 // The twin starts from the belief that one squat costs about 5% of a breath. Give 0.03 or 0.08 to see people for whom that is wrong.
 //
 // Every person has a hidden cost for one rep and a hidden recovery time. The app never sees them. In most worlds the
@@ -79,16 +79,25 @@ function run(world, who, { people, seed, centre, free }) {
 
 if (!isMainThread) parentPort.on('message', (job) => parentPort.postMessage(run(job.world, job.who, { ...workerData, free: job.free })));
 else {
-  const [, , people = '60', seed = '1', centre = '0.05'] = process.argv, input = { people: +people, seed: +seed, centre: +centre }, done = [];
+  const args = process.argv.slice(2), [people = '60', seed = '1', centre = '0.05'] = args.filter(x => x !== '--json');
+  const input = { people: +people, seed: +seed, centre: +centre }, done = [];
   const jobs = [true, false].flatMap((free) => Object.keys(WORLDS).flatMap((world) => Object.keys(WHO).map((who) => ({ world, who, free }))));
   await Promise.all(Array.from({ length: Math.min(4, availableParallelism()) }, () => new Promise((ok, no) => {
     const w = new Worker(new URL(import.meta.url), { workerData: input }), next = () => { const j = jobs.shift(); if (j) w.postMessage(j); else { w.terminate(); ok(); } };
     w.on('message', (r) => { done.push(r); next(); }); w.on('error', no); next();
   })));
+  if (args.includes('--json')) {
+    // Keep raw denominators. Worker completion order varies between runs.
+    done.sort((a, b) => Number(b.free) - Number(a.free) || a.world.localeCompare(b.world, 'en') || a.who.localeCompare(b.who, 'en'));
+    console.log(JSON.stringify({ input, done }));
+  } else printStudy(input, done);
+}
+
+function printStudy({ people, centre }, done) {
   const pc = (a, b) => (b ? `${Math.round((100 * a) / b)}%` : '').padStart(4), of = (free, world, who) => done.filter((d) => d.free === free && d.who === who && (!world || d.world === world)).reduce((a, d) => ({ sets: a.sets + d.sets, zone: a.zone + d.zone, hard: a.hard + d.hard, guesses: a.guesses + d.guesses, hits: a.hits + d.hits }));
   console.log(`MADE-UP people: ${people}, one rep costs them about ${(centre * 100).toFixed(0)}% of a breath, ${SESSIONS} workouts each. Sets from workout ${LATE + 1} on.\nEach number: sets that end with a breath between 40% and 60% of rest. In brackets: sets that were too hard.`);
   for (const free of [true, false]) {
-    console.log(`\n${free ? 'ONLY THE SKILL OF PICKING: no weekly limit for the legs' : 'THE WHOLE APP: every safety limit works, so most sets stay on the easy side'}\n${''.padEnd(28)}${Object.values(WHO).map(([n]) => n.padStart(15)).join('')}   its range held`);
+    console.log(`\n${free ? 'REP PICKER without the weekly limit for the legs' : 'WORKOUT SIMULATION with progression limits enabled'}\n${''.padEnd(28)}${Object.values(WHO).map(([n]) => n.padStart(15)).join('')}   its range held`);
     for (const world of [...Object.keys(WORLDS), null]) console.log((world ?? 'ALL TOGETHER').padEnd(28) + Object.keys(WHO).map((who) => { const r = of(free, world, who); return `${pc(r.zone, r.sets)} (${pc(r.hard, r.sets).trim()})`.padStart(15); }).join('') + ((r) => pc(r.hits, r.guesses).padStart(12))(of(free, world, 'twin')));
   }
 }

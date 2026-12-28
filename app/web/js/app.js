@@ -68,7 +68,7 @@ function home(error = '') {
     <div class="more"><div>${me.sessions.length ? `<section class="row between"><b>${w.done >= w.goal ? t('goal_met') : t('week_n', { a: w.done, b: w.goal })}</b><span class="week" aria-hidden="true">${Array.from({ length: w.goal }, (_, i) => `<i class="${i < w.done ? 'on' : ''}"></i>`).join('')}</span>${w.rest ? `<span>${t('rest_used')}</span>` : w.done < w.goal ? `<button class="link" id="pass">${t('rest_pass')}</button>` : ''}</section>` : ''}
       <label class="check"><input type="checkbox" id="quiet" ${me.quiet ? 'checked' : ''}><span><b>${t('quiet')}</b><br>${t('quiet_s')}</span></label>
       <nav class="links">${['rope', 'breath', 'crew', 'settings'].map((x) => `<button class="btn" data-go="${x}">${t(x)}</button>`).join('')}</nav><p class="small" id="sarvam"></p><p class="small">${t('note')}</p></div></div></div>`, { color: INK.call });
-  fetch('api/health').then((r) => r.json()).catch(() => null).then((h) => { const p = $('#sarvam'); if (p) p.textContent = t(h?.live ? 'sarvam_on' : 'sarvam_off'); }); // it never says "live" when it is not
+  fetch('api/health').then((r) => r.json()).catch(() => null).then((h) => { const p = $('#sarvam'); if (p) p.textContent = t(h?.live ? 'sarvam_on' : 'sarvam_off'); }); // configuration only, not a live speech check
 
   if (matchMedia('(min-width: 900px)').matches && (location.protocol === 'https:' || url.has('qr'))) { // a phone cannot open "localhost"
     import('./qr.js').then(({ qrSvg }) => { const el = $('#phone'); if (el) { el.innerHTML = `${qrSvg(link(`?lang=${me.lang}`))}<p><b>${t('phone_h')}</b><br>${t('phone_p')}</p>`; el.hidden = false; } }).catch(() => {});

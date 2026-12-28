@@ -21,7 +21,7 @@ This is the one part that needs all of Sarvam at once: Saaras hears "आलस" 
 
 ## The live test
 
-On 28 December 2026 we ran the app against the real Sarvam services. **The voice was a computer voice (Bulbul), not a person.** So this shows that the parts work together, not how well they hear somebody who is out of breath.
+These are the original project results from 28 December 2026. The app called live Sarvam services using **computer-generated Bulbul speech**. Each run tested integration. Recognition and stopping times for people exercising remain unmeasured. The [local review](VALIDATION.md) used no API key.
 
 ![Three screens from the live test](live.png)
 
@@ -45,38 +45,41 @@ On 24 December we also tried "घुटने में दर्द है" (my
 
 ## Voices that are missing
 
-32 of the 50 short instructions in each language have no Sarvam voice yet. `python -m server.prerender hi ta` makes them. Until then your device's own Hindi or Tamil voice reads them, and if it has none, they are only shown. The short words around a guess ("I guess", "right", "you had less") are only shown until then.
+32 of the 50 short instructions per language lack bundled Sarvam audio. With a key, starting a workout can request missing clips and incur charges. Without a key, a real workout tries a local device voice where available. Otherwise WEFIT uses text or a beat. The simulation skips the device voice.
 
-That command makes 64 lines, about 3,400 characters of Bulbul. It is optional.
+The optional `python -m server.prerender hi ta` command can make the missing 64 instructions (roughly 3,400 characters), generate example lines using 105B and synthesize the examples. It writes public packs and clips. Review those outputs before publishing. The demo runs without this step.
 
 ## What it costs
 
-Silence is never sent. In a test workout of 7 minutes (3 sets, 32 counted reps, a made-up body) the phone sent 164 seconds of sound. At the list price of ₹0.49 a minute that is about **₹1.34**. This is the listening only. The saved caller voice costs nothing again. New lines from your own word, the couplet on the label and unclear words sent to Prism cost extra. We have not measured that part yet, because it needs live calls. One day is limited to 90 minutes of sound for all visitors together, about ₹44. Change it with `WEFIT_MAX_LISTEN_SECONDS`.
+In a prior seven-minute simulated workout with 32 counted reps, the phone sent 164 seconds of audio. At ₹0.49 per minute, that comes to **₹1.34 for transcription alone**. Bulbul v4 Flash costs ₹2 per 1,000 characters, so the missing cues alone would be about ₹6.80 at the app's character count. Saved clips need no new synthesis. Personal lines, examples, daily lines, verses and classification can incur additional charges. Actual usage depends on the plan and inputs. [Sarvam pricing, checked 28 December 2026](https://docs.sarvam.ai/api/getting-started/pricing)
 
-The daily limits protect the owner's Sarvam credit. They are counted in the server's memory, so they start again when the server restarts, and a free host that falls asleep does that. By default three busy visitors can use up the listening of one day. Counting and the Stop button go on without it.
+The [per-process budget](../server/limits.py) allows 5,400 seconds of audio and 30,000 voice characters per day by default. Those two components would cost approximately ₹44.10 and ₹60 if fully used at these rates. Model tokens are separate. Limits reset on restart or a new server day, and multiple instances each get their own allowances. People sharing one public IP may share a visitor limit. Use provider billing controls too. Counting and the on-screen Stop button work when the listening allowance runs out.
 
-**Who could pay.** For one person at home it should stay free. We want to offer the seated and chair mode to homes for older people, for a monthly price for the whole home. That is a plan, not a result: nobody pays yet.
+**Who could pay.** We would like to keep individual access free. A shared subscription for organizations is an untested idea. We have no paying customers yet.
 
 ## What leaves your phone
 
-- What you say passes through this server to Sarvam AI to be written down, and so does anybody who speaks near the phone. The server does not keep it.
-- Silence is not sent. Sound leaves your phone from half a second before somebody speaks. A door or a pan that is clearly louder than the room goes too, because a whispered "stop" must not be missed.
-- Your workouts, breath model, labels and crew clips are saved only in your browser. Settings can delete them all, or save a copy to a file and bring it back on another phone. Crew clips, your plan and your settings are not in the copy.
-- For your two lines of verse, the server gets the move, which workout it is, whether it got hard, what you wanted to beat and the longest line you answered, and sends them to Sarvam 105B. No name and no numbers of reps or breath. In quiet mode it is not asked, and nothing leaves your phone.
+- With live listening, speech goes through WEFIT to Saaras. Audio can include nearby people, loud sounds and roughly half a second before speech. WEFIT's server handles audio and transcripts in memory without saving them to disk.
+- **Check the provider separately.** Sarvam says workspace data is retained indefinitely by default until the owner sets a policy. Model APIs support a “No retention” override. A change applies going forward. Confirm the actual workspace setting before testing with a person. [Sarvam data retention](https://docs.sarvam.ai/api/platform/data-retention)
+- The browser keeps your workout history and breath model in local storage, and optional Crew recordings in IndexedDB. Settings can erase this local data. A JSON backup includes the move, goal, model, baseline and sessions, including verses. It excludes Crew audio, plans and screening responses. Deletion cannot recall exported files, shared media or data already sent to the provider.
+- For your verse the server receives the move, workout number, whether the set got harder, your topic and the longest line you answered. It sends 105B a summary, including whether you returned. Rep counts and breath readings stay local. Avoid saying personal details.
+- Quiet workouts use no microphone, listening socket, fresh-line request or verse request. The browser can still fetch app files, public voice prompts and status. On a server with a key, missing public prompts may be generated.
 - What you want to beat today goes to Sarvam to write your lines. The server forgets the lines as soon as your phone has their sound, or after ten minutes. You can switch the question off in Settings.
 - Words that the phone cannot sort go to Sarvam Prism, as text.
 - If you said "no" to all health questions, your phone remembers the date. It also remembers how much you move, whether you asked for a gentle start, whether you sometimes lose your balance, the day when something hurt, how your muscles felt, and which day and moment you planned. None of this is sent.
 - Crew clips leave the phone only if you send one yourself.
-- It never scores how loud you are. A soft voice works.
+- The audio detector uses a threshold relative to ambient sound. A soft voice can be missed.
 
 ## Put it online
 
 **On a phone** it needs https, because browsers allow the microphone and the motion sensor only there.
 
-**With a server and a key.** The `Dockerfile` runs anywhere. For Render, `render.yaml` in the top folder of the project is ready: New > Blueprint, choose the repo, then type the key when it asks.
+**With a server and a key.** The [Render blueprint](../../render.yaml) points to the [Dockerfile](../Dockerfile) under `app`. Choose the intended branch when connecting a host. Supply the key through its secret settings. Check the trusted proxy header at the actual host, set a budget, and test the secure WebSocket from the deployed origin.
+
+Paid routes check browser origin. Same-origin HTTP requests can use Fetch Metadata when the browser omits Origin. A WebSocket needs an allowed Origin. Clients sending neither header may get a 403. Keep the local test override off in production. These checks do not authenticate callers. [Request handling](../server/main.py) · [Fetch Metadata](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Sec-Fetch-Site)
 
 Please start a public server with `python -m server.main` too. Plain `uvicorn` also works, but it prints every visitor's address.
 
-**A free link without any server.** The page also runs as plain files, for example on GitHub Pages: Settings > Pages > Deploy from a branch > `main`, folder `/ (root)`. It then lives at `https://YOUR-NAME.github.io/YOUR-REPO/app/web/`. Counting, breath, Humdum, "Why?", the label and the demo work there, on a phone too. Everything that needs Sarvam live is off: spoken stop and pain, your own words, new lines. The app says that voice stop is off, and the button stays.
+**Static hosting.** Keep `app/web/` and `app/clips/` as siblings under the same HTTPS site. Open the URL ending in `/app/web/`. Counting, the local model, explanations, labels and the demo run without a backend. Spoken commands, personalized lines and live recognition are unavailable. Wait for the service worker to finish installing before going offline. The normal cache includes 58 demo recordings across the two languages. With Data Saver it attempts the four essential recordings. An interrupted download, unavailable storage or eviction can still leave files missing.
 
 [Back to the README](../README.md)

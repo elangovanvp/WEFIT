@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 
 const web = new URL('../web/', import.meta.url), read = (f) => readFileSync(new URL(f, web), 'utf8');
 const js = readdirSync(new URL('js/', web)).filter((f) => f.endsWith('.js'));
@@ -16,6 +17,32 @@ test('the offline copy holds every module and every font', () => {
   const sw = read('sw.js');
   for (const f of js) assert.ok(sw.includes(`'${f.slice(0, -3)}'`), f);
   for (const f of readdirSync(new URL('fonts/', web)).filter((x) => x.endsWith('.woff2'))) { const [, s, w] = f.match(/anek-(\w+)-(\d+)/); assert.ok(sw.includes(`'${s}'`) && sw.includes(w), f); }
+});
+
+test('each voice URL in the bundled language packs resolves to a non-empty recording', () => {
+  for (const lang of ['hi', 'ta']) {
+    const urls = new Set(read(`pack/${lang}.json`).match(/[^"]+\.mp3/g));
+    assert.ok(urls.size > 0);
+    for (const url of urls) {
+      assert.match(url, /^\.\.\/clips\/[0-9a-f]{16}\.mp3$/);
+      assert.ok(readFileSync(new URL(url, web)).length, url);
+    }
+  }
+});
+
+test('Data Saver downloads only the two essential demo voices per language', async () => {
+  const location = new URL('https://example.org/project/app/web/sw.js');
+  const added = [], audio = { match: async () => null, add: async (path) => added.push(path) };
+  const self = { location, navigator: { connection: { saveData: true } }, addEventListener() {} };
+  const save = runInNewContext(read('sw.js') + '\nkeepDemo', { self, URL, caches: { open: async () => audio } });
+  const packs = { match: async (path) => ({ json: async () => JSON.parse(read(path)) }) };
+  const expected = [];
+  for (const lang of ['hi', 'ta']) {
+    const p = JSON.parse(read(`pack/${lang}.json`));
+    for (const l of [p.answer, p.refrain]) expected.push(new URL(l.clips.normal, location).pathname);
+    await save(packs, lang);
+  }
+  assert.deepEqual(added.sort(), expected.sort());
 });
 
 test('no page asks another company for anything', () => {
