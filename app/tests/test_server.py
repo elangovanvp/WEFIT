@@ -733,6 +733,46 @@ class Public(unittest.TestCase):
             self.assertEqual(self.a.get("/api/fresh/hi").json()["lines"], [])
         self.assertEqual((sarvam.budget.used["writes"], sarvam.budget.used_by), (2, {}))  # asked once each, and no single visitor paid
 
+    def test_empty_lines_retry_after_the_cooldown_but_good_lines_last_all_day(self):
+        replies = ["unreadable", '["तकिया रोया हम हँस दिए"]', "[1]"]
+
+        async def write(*args):
+            return replies.pop(0)
+
+        with patch.object(sarvam, "write", write), patch.object(main, "_fresh", {}), patch.object(main, "_fresh_wait", {}):
+            for _ in range(3):
+                self.assertEqual(self.a.get("/api/fresh/hi").json()["lines"], [])
+            self.assertEqual(len(replies), 2)
+            main._fresh_wait["hi"] = 0
+            for _ in range(2):
+                self.assertEqual(self.a.get("/api/fresh/hi").json()["lines"][0]["text"], "तकिया रोया हम हँस दिए")
+                main._fresh_wait["hi"] = 0
+            self.assertFalse(replies)
+
+    def test_paid_routes_check_the_browser_before_spending_or_using_a_private_line(self):
+        pack = verses.pack("hi")
+        missing = "/clips/test-only.mp3"  # still missing even after the owner generates every instruction
+        with (patch.dict(os.environ, {"WEFIT_ALLOW_NO_ORIGIN": ""}),
+              patch.dict(verses.SPEAKABLE, {"test-only": ("test", "hi-IN", "voice", 1.0)}),
+              patch.object(verses, "take_own") as take):
+            for headers in ({"origin": "https://other.example"}, {"origin": "null"}, {"sec-fetch-site": "cross-site"},
+                            {"sec-fetch-site": "same-site"}, {}, {"origin": "https://other.example", "sec-fetch-site": "same-origin"}):
+                for url in ("/api/fresh/hi", "/api/own-clip/example", missing):
+                    self.assertEqual(self.a.get(url, headers=headers).status_code, 403, (url, headers))
+                for url in ("/api/own/hi", "/api/meaning", "/api/couplet/hi"):
+                    self.assertEqual(self.a.post(url, headers=headers, json={"text": "आलस"}).status_code, 403, (url, headers))
+            take.assert_not_called()
+            self.assertFalse(any(sarvam.budget.used.values()))
+            self.assertEqual(self.a.get(pack["answer"]["clips"]["normal"]).status_code, 200)
+            self.assertEqual(self.a.get("/api/health").status_code, 200)
+            self.assertEqual(self.a.get("/api/pack/ta").status_code, 200)
+
+    def test_same_origin_get_and_post_work_without_the_test_override(self):
+        with patch.dict(os.environ, {"WEFIT_ALLOW_NO_ORIGIN": "", "WEFIT_ORIGINS": "https://trusted.example"}):
+            for headers in ({"origin": "http://testserver"}, {"origin": "https://trusted.example"}, {"sec-fetch-site": "same-origin"}):
+                self.assertEqual(self.a.get("/api/own-clip/unknown", headers=headers).status_code, 404)
+                self.assertEqual(self.a.post("/api/own/hi", headers=headers, json={"text": ""}).json(), {"lines": []})
+
     def test_a_failed_voice_line_is_not_paid_for_again_and_again(self):
         asked = []
 

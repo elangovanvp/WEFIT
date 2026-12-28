@@ -10,7 +10,7 @@ import traceback
 from pathlib import Path
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException, Request, WebSocket
+from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, Response
@@ -123,6 +123,26 @@ def known(lang: str) -> str:
     return lang
 
 
+def ours(conn: HTTPConnection) -> bool:
+    """Check browser provenance on requests that can spend credits or consume a private clip."""
+    origin, host = conn.headers.get("origin"), host_of(conn)
+    if origin is not None:
+        return origin in (f"https://{host}", f"http://{host}", *setting("WEFIT_ORIGINS").replace(",", " ").split())
+    # Browsers usually omit Origin for same-origin GETs. A WebSocket must still have Origin.
+    site = conn.headers.get("sec-fetch-site")
+    if site is not None:
+        return conn.scope["type"] == "http" and site == "same-origin"
+    return setting("WEFIT_ALLOW_NO_ORIGIN") == "1"
+
+
+async def only_app(request: Request):
+    if not ours(request):
+        raise HTTPException(403, "Open WEFIT to use this feature")
+
+
+APP_ONLY = [Depends(only_app)]
+
+
 @app.get("/api/health")
 async def health():
     """For the host's health check. "live" says if Saaras can listen now: there is a key, and time left today."""
@@ -145,6 +165,8 @@ async def get_clip(cid: str, request: Request):
             verses.pack(lang)
     if cid not in verses.SPEAKABLE:
         raise HTTPException(404)
+    if not (sarvam.CLIPS / f"{cid}.mp3").is_file():
+        await only_app(request)  # playing a public recording is free, creating a missing one is not
     try:
         await sarvam.clip(cid, *verses.SPEAKABLE[cid])
     except sarvam.Unavailable as e:
@@ -155,25 +177,30 @@ async def get_clip(cid: str, request: Request):
 THEMES = ["the stairs and the lift arguing", "the sofa trying to keep you", "the alarm clock and the blanket",
           "the kitchen smelling of snacks", "shoes waiting at the door", "the fan, the chair and the phone being jealous",
           "yesterday's you watching today's you"]
-_fresh: dict[tuple, list] = {}
+_fresh: dict[str, tuple[tuple[int, int], list]] = {}
 _fresh_wait: dict[str, float] = {}
 
 
-@app.get("/api/fresh/{lang}")
+@app.get("/api/fresh/{lang}", dependencies=APP_ONLY)
 async def fresh(lang: str):
     """Today's new lines, written once a day per language and shared by everyone."""
     known(lang)
     visitor.set(None)  # they are for everyone, so nobody pays alone
-    day = time.localtime().tm_yday
-    if (day, lang) not in _fresh:
-        if time.monotonic() < _fresh_wait.get(lang, 0):
-            raise HTTPException(503, "No new lines yet")
+    now = time.localtime()
+    day, theme = (now.tm_year, now.tm_yday), THEMES[now.tm_yday % len(THEMES)]
+    saved_day, saved = _fresh.get(lang, (None, None))
+    lines = saved if saved_day == day else None
+    # Keep successful lines for the day. Empty or rejected model output gets a retry after the cooldown.
+    if not lines and time.monotonic() >= _fresh_wait.get(lang, 0):
         _fresh_wait[lang] = time.monotonic() + 600  # we ask once, and after a failure not again for ten minutes
         try:
-            _fresh[(day, lang)] = await verses.fresh_lines(lang, THEMES[day % len(THEMES)])
+            lines = await verses.fresh_lines(lang, theme)
+            _fresh[lang] = (day, lines)
         except sarvam.Unavailable as e:
             raise HTTPException(503, str(e))
-    return {"theme": THEMES[day % len(THEMES)], "lines": _fresh[(day, lang)]}
+    if lines is None:
+        raise HTTPException(503, "No new lines yet")
+    return {"theme": theme, "lines": lines}
 
 
 class Facts(BaseModel):
@@ -184,7 +211,7 @@ class Facts(BaseModel):
     topic: str = Field("", max_length=80)
 
 
-@app.post("/api/couplet/{lang}")
+@app.post("/api/couplet/{lang}", dependencies=APP_ONLY)
 async def couplet(lang: str, facts: Facts):
     known(lang)
     f = facts.model_dump()
@@ -201,7 +228,7 @@ class Topic(BaseModel):
     text: str = Field(max_length=80)
 
 
-@app.post("/api/own/{lang}")
+@app.post("/api/own/{lang}", dependencies=APP_ONLY)
 async def own(lang: str, said: Topic):
     """Lines about what this person wants to beat today. An empty list means: use the songbook."""
     about = verses.topic(said.text, known(lang))
@@ -212,7 +239,7 @@ async def own(lang: str, said: Topic):
         raise HTTPException(503, str(e))
 
 
-@app.get("/api/own-clip/{cid}")
+@app.get("/api/own-clip/{cid}", dependencies=APP_ONLY)
 async def own_clip(cid: str):
     said = verses.take_own(cid)  # handed out once, and then it is gone
     if not said:
@@ -228,7 +255,7 @@ class Said(BaseModel):
     expected: str = Field("", max_length=120)
 
 
-@app.post("/api/meaning")
+@app.post("/api/meaning", dependencies=APP_ONLY)
 async def meaning(said: Said):
     try:
         with sarvam.budget.place("meanings"):
@@ -247,14 +274,6 @@ class Order(BaseModel):
     """The only text a browser may send on the live line."""
     t: Literal["start", "stop"]
     id: int = Field(0, ge=0, le=2**31)
-
-
-def ours(conn: HTTPConnection) -> bool:
-    """A browser always says which site is calling. Other sites may not spend our credits through their visitors."""
-    origin, host = conn.headers.get("origin"), conn.headers.get("host")
-    if not origin:  # not a browser
-        return setting("WEFIT_ALLOW_NO_ORIGIN") == "1"
-    return origin in (f"https://{host}", f"http://{host}", *setting("WEFIT_ORIGINS").replace(",", " ").split())
 
 
 async def tell(browser: WebSocket, bye: int = 0, **m):
