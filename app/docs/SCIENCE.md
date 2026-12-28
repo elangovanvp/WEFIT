@@ -19,6 +19,7 @@ npx playwright install chromium --only-shell              # once per computer or
 node tests/browser_check.cjs http://localhost:8080        # whole workouts in a hidden browser (needs Playwright)
 node tests/recovery_check.cjs http://localhost:8080       # a phone call, a missing file, no network, a dead page
 node tests/safety_check.cjs http://localhost:8080         # health questions, the red page with 112, the day after pain
+node tests/readiness_check.cjs http://localhost:8080      # late microphone permission and first offline rep in both languages
 ```
 
 ## What we know, and how

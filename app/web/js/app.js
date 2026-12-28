@@ -153,12 +153,17 @@ async function begin({ demo = false }) {
   ctx.resume();
   screen(`<div class="wait"><h1>${t('getting')}</h1><p>${demo ? t('demo_tag') : t('hush')}</p><button class="btn" id="off" style="justify-self:start;margin-top:24px">${t('back')}</button></div>`, { color: INK.call });
 
-  let left = false;
-  $('#off').onclick = () => { left = true; ctx.close(); go('home', { back: true }); };
+  // Both Back controls must cancel setup, even while the microphone prompt or module is pending.
+  const pending = new AbortController();
+  tidy = () => { pending.abort(); if (ctx.state !== 'closed') ctx.close().catch(() => {}); };
+  $('#off').onclick = () => go('home', { back: true });
+  delete window.wefitSummary;
   try {
     const { workout } = await import('./workout.js');
-    if (!left) tidy = (await workout({ ctx, motionAsk, demo, quiet })) ?? tidy;
-  } catch (e) { console.error(e); if (!left) go('home', { error: t('broke'), back: true }); }
+    if (pending.signal.aborted) return;
+    const end = await workout({ ctx, motionAsk, demo, quiet, signal: pending.signal });
+    if (!pending.signal.aborted) tidy = end ?? null;
+  } catch (e) { if (!pending.signal.aborted) { console.error(e); go('home', { error: t('broke'), back: true }); } }
 }
 
 const left = draft.take(); // a workout that was cut off: the page was closed or the phone died
