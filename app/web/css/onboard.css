@@ -1,0 +1,122 @@
+/* The first questions. One thing on screen at a time; the drawing above answers back. */
+body[data-route=onboard] #dock { display: none; }
+.screen.ob { min-height: 100svh; align-content: start; grid-template-rows: auto auto 1fr; gap: 16px; padding-bottom: 0; --fig: #f1ece1; --fig-far: #8f8b81; --fig-edge: var(--surface); }
+:root[data-theme=light] .screen.ob { --fig: #24272b; --fig-far: #8d897f; }
+
+.ob-top { display: grid; gap: 4px; }
+.ob-progress { height: 6px; border-radius: 6px; background: var(--surface-3); overflow: hidden; }
+.ob-progress i { display: block; height: 100%; background: var(--jade); transform-origin: left; transform: scaleX(0); transition: transform .6s var(--out); }
+
+.ob-art { gap: 10px; }
+.ob-show { position: relative; display: grid; }
+.ob-pane { min-width: 0; height: clamp(170px, 27svh, 240px); display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; overflow: hidden; }
+.ob-pane[hidden] { display: none; }
+
+/* ---------- the day dial ---------- */
+.ob-dial { height: 100%; max-width: 100%; aspect-ratio: 220 / 236; overflow: visible; }
+.ob-ticks line { stroke: var(--line-2); stroke-width: 1.5; transition: stroke .3s, stroke-width .4s var(--out); } .ob-ticks line.hour { stroke: var(--faint); }
+.ob-ticks line.lit { stroke: var(--jade); stroke-width: 3.5; stroke-linecap: round; }
+.ob-track { fill: none; stroke: var(--surface-3); stroke-width: 9; }
+.ob-arc { fill: none; stroke-width: 9; stroke-linecap: round; opacity: 0; transition: opacity .5s; }
+.ob-sleep { stroke: var(--muted); } .ob-train { stroke: var(--jade); stroke-width: 13; }
+.ob-meal, .ob-wake { opacity: 0; transition: opacity .5s; }
+.ob-meal { fill: var(--bg); stroke: var(--text); stroke-width: 2.5; }
+.ob-wake { fill: var(--amber); }
+.ob-arc.on, .ob-meal.on, .ob-wake.on { opacity: 1; }
+.ob-week { opacity: 0; transition: opacity .4s; } .ob-week.on { opacity: 1; }
+.ob-week circle { fill: var(--surface-3); transition: fill .25s, transform .4s var(--out); transform-box: fill-box; transform-origin: center; }
+.ob-week circle.pick { fill: var(--jade); transform: scale(1.2); }
+.ob-mid { fill: var(--text); font: 800 24px var(--font); }
+.ob-sub { fill: var(--muted); font: 700 11px var(--font); }
+.ob:not(.alone) :is(.ob-mid, .ob-sub) { display: none; } /* she has the middle of the ring */
+
+/* ---------- the moves that fit ---------- */
+.ob-moves { list-style: none; margin: 0; padding: 0; width: 100%; height: 100%; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 4px; }
+.ob-moves li { min-width: 0; min-height: 0; padding: 2px; border-radius: 8px; background: var(--surface); opacity: .46; transition: opacity .35s; }
+.ob-moves li.on { opacity: 1; }
+.ob-pic { display: block; width: 100%; height: 100%; }
+
+/* ---------- Tara ---------- */
+.ob-tara { width: 100%; height: 100%; border-radius: 50%; overflow: hidden; background: var(--lilac-wash); transition: transform .5s var(--out), opacity .3s; }
+.ob-tara :is(svg, canvas) { width: 100%; height: 100%; display: block; transform: scale(1.1); transform-origin: 50% 80%; }
+.ob-tara[data-size=mini] { transform: scale(.55); }
+.ob-tara[data-size=off] { opacity: .12; }
+/* inside the ring: the centre of the dial is 110 of 236 down it, and its hollow is 136 across */
+.ob-seat.ring { position: absolute; left: 50%; top: 46.6%; height: 57.5%; aspect-ratio: 1; translate: -50% -50%; pointer-events: none; }
+.ob-voice { display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 0; }
+.ob-seat.side { display: none; flex: none; width: 76px; height: 76px; }
+.ob-say { min-width: 0; padding: 9px 16px; border-radius: 18px; background: var(--lilac-wash); font-weight: 700; font-size: .9375rem; line-height: 1.45; text-wrap: balance; }
+.ob-say:empty { display: none; }
+.ob.beside .ob-seat.side { display: block; }
+.ob.beside .ob-seat.ring { display: none; }
+.ob.beside .ob-voice { justify-content: flex-start; }
+.ob.beside .ob-say { border-bottom-left-radius: 6px; }
+.ob.alone :is(.ob-seat, .ob-voice) { display: none; }
+
+/* ---------- the question ---------- */
+.ob-form { min-height: 0; gap: 20px; grid-template-rows: auto 1fr; align-content: stretch; }
+.ob-question { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); align-content: start; }
+.ob-question h1 { font-size: clamp(1.875rem, 8vw, 2.75rem); overflow-wrap: anywhere; }
+.ob-question h1:lang(ta) { font-size: clamp(1.5rem, 6.6vw, 2.25rem); }
+.ob-question h1:focus { outline: none; }
+.ob-group { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+.ob-label { font-weight: 800; font-size: .9375rem; }
+.ob-big { min-height: 60px; font-size: 1.5rem; font-weight: 800; }
+.ob-echo { font-size: 1.25rem; font-weight: 800; line-height: 1.4; text-wrap: balance; }
+.ob .seg > * { padding-inline: 6px; }
+@media (max-width: 359px) { .ob .seg > * { padding-inline: 2px; font-size: .8125rem; } .screen.ob { --pad: 14px; } }
+
+.ob-list { display: grid; gap: 8px; }
+.ob-choice { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 68px; padding: 10px 18px; border: 1px solid var(--line-2); border-radius: var(--r2); background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: border-color .2s, background-color .2s, transform .3s var(--out); }
+.ob-choice:active { transform: scale(.98); }
+.ob-choice > span:last-child { display: grid; min-width: 0; }
+.ob-choice[aria-pressed=true] { border-color: var(--jade); background: var(--jade-wash); }
+.ob-bars { display: flex; align-items: flex-end; gap: 3px; height: 26px; flex: none; }
+.ob-bars i { width: 6px; border-radius: 3px; background: var(--surface-3); height: 10px; }
+.ob-bars i:nth-child(2) { height: 18px; } .ob-bars i:nth-child(3) { height: 26px; }
+.ob-bars i.on { background: var(--jade); }
+
+.ob-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)); gap: 4px; }
+.ob-days button { min-width: 0; min-height: 56px; padding: 0 2px; border: 1px solid var(--line-2); border-radius: var(--r1); background: var(--surface); color: var(--text); font: 700 .8125rem/1.3 var(--font); overflow: hidden; cursor: pointer; transition: background-color .2s, color .2s, transform .3s var(--out); }
+.ob-days button:active { transform: scale(.93); }
+.ob-days button[aria-pressed=true] { background: var(--jade); border-color: var(--jade); color: var(--on-jade); }
+
+.ob-times { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ob-time { display: grid; gap: 4px; font-weight: 700; font-size: .9375rem; min-width: 0; }
+.ob-time .field { padding-inline: 10px; min-width: 0; }
+
+.ob-q { display: grid; grid-template-columns: minmax(0, 1fr) 8.5rem; align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.ob-q p { font-weight: 700; font-size: .9375rem; line-height: 1.45; }
+@media (max-width: 359px) { .ob-q { grid-template-columns: minmax(0, 1fr); } .ob-times { grid-template-columns: minmax(0, 1fr); } }
+.ob-advice { display: grid; gap: 8px; justify-items: start; padding: 16px; border: 1px solid var(--coral); border-radius: var(--r2); background: var(--coral-wash); }
+.ob-advice[hidden] { display: none; }
+#ob-advice { scroll-margin-bottom: 110px; }
+
+.ob-summary { margin: 0; display: grid; }
+.ob-summary div { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.ob-summary dt { color: var(--muted); font-weight: 700; }
+.ob-summary dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+
+.ob-nav { position: sticky; bottom: 0; z-index: 5; align-self: end; display: flex; gap: 12px; align-items: center; padding: 12px 0 max(16px, env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--bg) 28%); }
+.ob-nav .icon-btn { width: 60px; height: 60px; }
+.ob-nav .btn.go { flex: 1; width: auto; }
+
+.ob-nav .btn.ob-skip { flex: none; margin-left: auto; min-height: 60px; min-width: 88px; color: var(--muted); }
+
+/* In the steps with a lot to fill in, the drawing gives up its room on a small phone; she stays. */
+@media (max-width: 1099px) {
+  .ob:is([data-step=food], [data-step=ready]) .ob-show { display: none; }
+  .ob.alone:is([data-step=food], [data-step=ready]) .ob-art { display: none; }
+  .ob.alone:is([data-step=food], [data-step=ready]) { grid-template-rows: auto 1fr; }
+  .ob[data-step=place] .ob-pane { height: clamp(130px, 21svh, 200px); }
+}
+@media (max-width: 1099px) { .ob:is([data-step=exp], [data-step=done]) .ob-pane { height: clamp(150px, 23svh, 220px); } .ob[data-step=exp] .ob-choice { min-height: 62px; padding-block: 8px; } }
+@media (max-height: 700px) and (max-width: 1099px) { .ob-pane, .ob:is([data-step=place], [data-step=exp], [data-step=done]) .ob-pane { height: 132px; } .ob-say { padding-block: 6px; } .ob-seat.side { width: 64px; height: 64px; } .screen.ob { gap: 12px; } }
+@media (min-width: 1100px) {
+  .screen.ob.wide { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 72px; padding-top: 32px; }
+  .ob-art { position: sticky; top: 32px; }
+  .ob-pane { height: min(66svh, 520px); }
+  .ob-moves { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .ob-say { font-size: 1.125rem; padding: 12px 22px; }
+  .ob.beside .ob-seat.side { width: 140px; height: 140px; }
+}

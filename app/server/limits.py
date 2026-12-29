@@ -28,10 +28,13 @@ class Budget:
     DEFAULTS = {
         "voice_chars": 30000, "writes": 600, "decisions": 600, "listen_seconds": 5400, "connects": 900,  # in one day
         "sockets": 20, "couplets": 8, "meanings": 12, "requests": 1500,  # at the same moment. Sarvam lists 20 live lines for "Pay as you go"
+        "asks": 400, "looks": 150, "say_chars": 8000,  # in one day: coach questions, food photos, Tara's spoken characters
+        "asking": 8, "uploads": 6, "saying": 6,  # at the same moment
     }
 
-    SHARE, SMALL = 1 / 3, {"writes": 0.1, "decisions": 0.15, "voice_chars": 0.2, "sockets": 0.2}  # 60 writes are lines for about 15 workouts
-    MINUTE = {"writes": 12, "decisions": 30}  # for one visitor
+    SHARE, SMALL = 1 / 3, {"writes": 0.1, "decisions": 0.15, "voice_chars": 0.2, "sockets": 0.2,  # 60 writes are lines for about 15 workouts
+                           "asks": 0.15, "looks": 0.15, "say_chars": 0.2}
+    MINUTE = {"writes": 12, "decisions": 30, "asks": 10, "looks": 6, "say_chars": 1200}  # for one visitor
 
     def __init__(self):
         self.max = {k: int(setting(f"WEFIT_MAX_{k.upper()}", str(v))) for k, v in self.DEFAULTS.items()}

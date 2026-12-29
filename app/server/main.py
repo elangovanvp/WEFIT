@@ -1,5 +1,6 @@
 """WEFIT server: serves the app, keeps the API key private, and relays live speech to Saaras."""
 import asyncio
+import contextlib
 import hashlib
 import json
 import logging
@@ -20,17 +21,21 @@ from starlette.datastructures import MutableHeaders
 from starlette.requests import HTTPConnection
 from starlette.websockets import WebSocketClose
 
-from . import sarvam, verses
+from . import assist, sarvam, verses
 from .limits import is_https, setting, visitor
 from .syllables import count_word
 
 WEB = Path(__file__).resolve().parents[1] / "web"
 app = FastAPI(title="WEFIT", openapi_url=None)
 mimetypes.add_type("font/woff2", ".woff2")  # small servers do not know this one
+mimetypes.add_type("image/webp", ".webp")
 
 
 # ---------- The front door: everything in and out passes here ----------
 MAX_BODY = 4096  # bytes. The app never sends more than about 1,500
+# The one exception is a photo of a meal, and only from our own page. Few arrive at once, and none may drip in for long.
+BIG_BODY = {"/api/food/photo": 900_000}
+BIG_TIME = 30  # seconds for the whole body
 # The page may use its own files and its own live line, and nothing from outside. Inline style attributes set colours and sizes.
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; style-src-elem 'self'; font-src 'self'; "
        "img-src 'self' blob: data:; media-src 'self' blob:; worker-src 'self'; manifest-src 'self'; connect-src 'self'{line}; "
@@ -78,13 +83,17 @@ class Front:
             return await self.app(scope, receive, send)
         conn, web, size, started = HTTPConnection(scope), scope["type"] == "http", 0, False
         visitor.set(sarvam.budget.name(conn))
+        big = BIG_BODY.get(scope["path"]) if web and scope["method"] == "POST" and ours(conn) else None
+        limit, began = big or MAX_BODY, time.monotonic()
 
         async def take():
             nonlocal size
             m = await (asyncio.wait_for(receive(), 20) if web else receive())  # a body that drips in is given up
             size += len(m.get("body") or b"")
-            if size > MAX_BODY:
+            if size > limit:
                 raise HTTPException(413, "Too long")
+            if big and m.get("more_body") and time.monotonic() - began > BIG_TIME:
+                raise HTTPException(408, "Too slow")
             return m
 
         async def give(m):
@@ -95,7 +104,7 @@ class Front:
             await send(m)
 
         try:
-            with sarvam.budget.place("requests"):
+            with sarvam.budget.place("requests"), sarvam.budget.place("uploads") if big else contextlib.nullcontext():
                 return await self.app(scope, take, give)
         except sarvam.Unavailable:
             code, why = 503, "Too many at once"
@@ -267,6 +276,7 @@ async def meaning(said: Said):
 # ---------- The live line: browser <-> us <-> Saaras ----------
 IDLE = 300  # seconds. A line nobody speaks on is closed, because Sarvam gives us only a few
 JUNK = 500  # useless messages in a row, and we hang up too. Sound that comes after the day's limit is never that much
+EARS = {"en": "en-IN"}  # heard for the coach screen only: there are no English verses
 USED_UP = "daily limit reached: listen_seconds"  # ear.js looks for "daily limit", and then knocks again only after ten minutes
 
 
@@ -294,7 +304,7 @@ async def listen(browser: WebSocket, lang: str = "hi"):
     Audio is passed straight through and never saved here.
     When we cannot listen we say "offline" and hang up. The app carries on alone, and knocks again a few times.
     """
-    if ours(browser) and lang in verses.BANK and sarvam.budget.left("connects") >= 1:
+    if ours(browser) and (lang in verses.BANK or lang in EARS) and sarvam.budget.left("connects") >= 1:
         try:
             with sarvam.budget.place("sockets"):
                 await browser.accept()
@@ -331,7 +341,7 @@ async def relay(browser: WebSocket, lang: str):
                         t = re.sub(r"[^\w\u0900-\u0DFF]|[\u0964\u0965]", "", w["text"])
                         if t:
                             at = [None if w[k] is None else round((w[k] - turn["offset"]) * 1000) for k in ("start", "end")]
-                            words.append({"text": t, "start": at[0], "end": at[1], "syl": count_word(t, lang)})
+                            words.append({"text": t, "start": at[0], "end": at[1], "syl": count_word(t, lang) if lang in verses.BANK else 0})
                     await tell(browser, t="heard", id=turn["id"], text=m.get("text", ""), words=words,
                                waitMs=round((time.monotonic() - turn.get("closed", time.monotonic())) * 1000))
                 elif m.get("event") == "error" and m.get("is_fatal"):
@@ -362,7 +372,7 @@ async def relay(browser: WebSocket, lang: str):
             sarvam.budget.spend("connects", 1)
             if sarvam.budget.left("listen_seconds") < 1:
                 raise sarvam.Unavailable(USED_UP)
-            ear = await sarvam.open_ear(verses.BANK[lang]["code"])
+            ear = await sarvam.open_ear(EARS.get(lang) or verses.BANK[lang]["code"])
         except sarvam.Unavailable as e:
             return await tell(browser, 1013, t="offline", why=str(e))
         alive = time.monotonic()
@@ -439,6 +449,10 @@ async def relay(browser: WebSocket, lang: str):
             await sarvam.shut(ear)
         finally:
             await asyncio.gather(*tasks, return_exceptions=True)
+
+
+# ---------- Tara: the coach, the food photo and her voice (assist.py) ----------
+app.include_router(assist.router, dependencies=APP_ONLY)
 
 
 # ---------- The app itself ----------

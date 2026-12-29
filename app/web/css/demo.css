@@ -1,0 +1,13 @@
+/* The 3D exercise demo. The canvas is clear; the graphite card behind it belongs to the screen.
+   :where() keeps these weightless, so the screen that holds the canvas decides its size. */
+:where(canvas.demo3d) {
+  display: block;
+  width: 100%;
+  aspect-ratio: 17 / 18;
+  touch-action: pan-y;
+  cursor: grab;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+:where(canvas.demo3d):active { cursor: grabbing; }

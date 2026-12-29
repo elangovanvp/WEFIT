@@ -45,7 +45,7 @@ export function fit(el, { w, h, max = 400, min = 22 }) {
 export const bar = (color) => document.querySelector('meta[name=theme-color]').setAttribute('content', color);
 
 /** A new screen: fills the page, goes to the top and moves the reader's place to the heading. */
-export function screen(html, { color = '#ffc629', side = '' } = {}) {
+export function screen(html, { color = '#0d0e10', side = '' } = {}) {
   app.innerHTML = html;
   document.body.dataset.side = side;
   bar(color);

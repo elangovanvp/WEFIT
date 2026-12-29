@@ -213,3 +213,25 @@ async def shut(ws):
             pass
         finally:
             ws.transport.abort()  # after a polite goodbye this does nothing
+
+
+# ---------- Sarvam 105B and Gemma 4 on /v2/chat/completions: answers in a fixed shape ----------
+async def shaped(model: str, messages: list, name: str, schema: dict, *, max_tokens: int, timeout: int, **more) -> str:
+    """
+    One question, one JSON answer. The caller has already paid for it in limits.py and checks every field itself,
+    so a schema the service will not take is left out once instead of losing the answer. Nothing is logged here.
+    """
+    client = _need_client()
+    ask = dict(model=model, messages=messages, max_tokens=max_tokens, temperature=0.1,
+               request_options={"max_retries": 0, "timeout_in_seconds": timeout}, **more)
+    try:
+        try:
+            r = await client.chat.completions_v2(
+                response_format={"type": "json_schema", "json_schema": {"name": name, "schema": schema, "strict": True}}, **ask)
+        except ApiError as e:
+            if e.status_code not in (400, 422):
+                raise
+            r = await client.chat.completions_v2(**ask)
+        return r.choices[0].message.content or ""
+    except Exception as e:
+        raise Unavailable(f"{model}: {type(e).__name__}") from e

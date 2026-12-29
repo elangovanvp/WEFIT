@@ -52,11 +52,20 @@ const CHECKS = {
   'voice-only-hi': { robot: { lang: 'hi', noMotion: true }, store: past({ lang: 'hi' }), query: 'lang=hi', click: 'start', want: (s) => s.ended === 'done' && s.reps === s.tries && s.voiceOnly === s.reps },
 };
 
-/** How much of a word's box is really dark on the screen. A word can stand in the page and still be hidden under something. */
-async function darkShare(page, sel) {
-  const clip = await page.locator(sel).boundingBox(); if (!clip) return 0;
-  const png = (await page.screenshot({ clip })).toString('base64');
-  return page.evaluate(async (png) => { const i = await createImageBitmap(new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))], { type: 'image/png' })), g = new OffscreenCanvas(i.width, i.height).getContext('2d'); g.drawImage(i, 0, 0); const d = g.getImageData(0, 0, i.width, i.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] + d[k + 1] + d[k + 2] < 240) n++; return n / (d.length / 4); }, png);
+/**
+ * How much of a word's box changes when the word is taken away. A word can stand in the page and still be hidden
+ * under something, or be the colour of what is behind it. Either way, taking it away then changes nothing.
+ */
+async function inkShare(page, sel) {
+  const word = page.locator(sel), clip = await word.boundingBox(); if (!clip) return 0;
+  const shot = async () => (await page.screenshot({ clip })).toString('base64');
+  const with_ = await shot(); await word.evaluate((el) => { el.style.visibility = 'hidden'; });
+  const without = await shot(); await word.evaluate((el) => { el.style.visibility = ''; });
+  return page.evaluate(async (pngs) => {
+    const [a, b] = await Promise.all(pngs.map(async (png) => { const i = await createImageBitmap(new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))], { type: 'image/png' })), g = new OffscreenCanvas(i.width, i.height).getContext('2d'); g.drawImage(i, 0, 0); return g.getImageData(0, 0, i.width, i.height).data; }));
+    let n = 0; for (let k = 0; k < a.length; k += 4) if (Math.abs(a[k] - b[k]) + Math.abs(a[k + 1] - b[k + 1]) + Math.abs(a[k + 2] - b[k + 2]) > 90) n++; // a change the eye would see
+    return n / (a.length / 4);
+  }, [with_, without]);
 }
 
 async function check(browser, name, c) {
@@ -75,15 +84,15 @@ async function check(browser, name, c) {
   if (c.tap) await page.click(c.tap);
   await page.click(`[data-go=${c.click}]`);
   const seen = [];
-  let s = null, dark = null;
+  let s = null, ink = null;
   while (Date.now() - from < 270000 && !s) {
     const now = await page.evaluate(() => (window.wefitSummary ? { end: window.wefitSummary, page: { askedMic: !!window.askedMic } } : { phase: window.wefit?.state.phase, why: window.wefit?.state.why }));
     if (now.end) { s = now; break; }
     if (now.phase && now.phase !== seen.at(-1)) { seen.push(now.phase); if (OUT && seen.filter((x) => x === now.phase).length === 1) await page.screenshot({ path: `${OUT}/${name}-${String(seen.length).padStart(2, '0')}-${now.phase}.png` }).catch(() => {}); }
-    if (now.phase === 'answer' && dark === null && c.click === 'demo') {
+    if (now.phase === 'answer' && ink === null && c.click === 'demo') {
       if (await page.evaluate(() => window.wefit.coach.crew.voices.length)) errors.push('demo loaded a private voice');
-      await page.waitForTimeout(350); dark = await darkShare(page, '#down .band .word');
-      if (dark < 0.08) errors.push(`the word to shout cannot be seen (${(dark * 100).toFixed(1)}% dark)`);
+      await page.waitForTimeout(350); ink = await inkShare(page, '#down .band .word');
+      if (ink < 0.08) errors.push(`the word to shout cannot be seen (${(ink * 100).toFixed(1)}% of its box)`);
     }
     await page.waitForTimeout(150);
   }
@@ -95,7 +104,7 @@ async function check(browser, name, c) {
   if (c.click === 'demo') {
     if (mem.sessions?.length || mem.twin) errors.push('demo changed private history');
     if (await page.evaluate(() => JSON.parse(localStorage['wefit.v1.draft'] || 'null')?.rec?.id !== 77)) errors.push('demo lost a workout draft');
-    if (dark === null) errors.push('no visible answer in demo');
+    if (ink === null) errors.push('no visible answer in demo');
   }
   const ok = !!s && c.want(s.end, s.page, mem) && !errors.length;
   console.log(`${ok ? 'ok    ' : 'NOT OK'} ${name}  ${((Date.now() - from) / 1000).toFixed(0)} s  ${s ? JSON.stringify({ reps: s.end.reps, tries: s.end.tries, missed: s.end.missedWhy, ended: s.end.ended, shares: s.end.breaths.map((b) => +b.share.toFixed(2)), rests: s.end.rests, marks: s.end.marks.map((m) => m.join(' ')), next: s.end.next }) : `stuck after ${seen.slice(-4).join(' > ')}`}${errors.length ? ` ERRORS ${errors.join('; ')}` : ''}`);

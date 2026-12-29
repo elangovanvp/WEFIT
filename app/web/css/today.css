@@ -1,0 +1,104 @@
+/* Today screen. */
+.today .top { display: grid; gap: 6px; }
+.today .top .topline { align-items: center; flex-wrap: wrap; }
+.today .date { font-weight: 700; }
+.today .tools { gap: 10px; margin-left: auto; }
+.today .display .hello { display: block; color: var(--muted); font-size: .56em; font-weight: 500; letter-spacing: 0; }
+.today .display .name { display: block; overflow-wrap: anywhere; view-transition-name: hello; }
+.today .langs { display: flex; gap: 2px; padding: 3px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); }
+.today .langs label { position: relative; cursor: pointer; }
+.today .langs input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.today .langs span { display: grid; place-items: center; min-height: 40px; padding: 0 12px; border-radius: 99px; font-size: .9375rem; font-weight: 700; color: var(--muted); transition: background-color .25s var(--out), color .2s; }
+.today .langs input:checked + span { background: var(--surface-3); color: var(--text); }
+.today .langs input:focus-visible + span { outline: 2.5px solid var(--jade); }
+
+.today .hero { display: grid; gap: 14px; overflow: hidden; }
+.today .hero::before { content: ''; position: absolute; inset: 0 0 auto; height: 62%; background: radial-gradient(90% 100% at 50% 0%, var(--jade-wash), transparent 72%); pointer-events: none; }
+.today .hero > * { position: relative; z-index: 1; }
+.today .arc { width: 100%; height: auto; display: block; overflow: visible; }
+.today .arc path { fill: none; stroke-linecap: round; }
+.today .arc-track { stroke: var(--line-2); stroke-width: 2; }
+.today .arc-past { stroke: var(--jade); stroke-width: 3; }
+.today .arc .dot { fill: var(--surface-2); stroke: var(--muted); stroke-width: 2; }
+.today .arc .dot.done { fill: var(--jade); stroke: var(--jade); }
+.today .arc .dot.now, .today .arc .dot.next { fill: var(--ivory); stroke: var(--jade); stroke-width: 3; }
+.today .arc .dot.skipped { stroke-dasharray: 2 2; opacity: .6; }
+.today .arc .sun { fill: #f4d9a0; }
+.today .arc .sun-halo { fill: rgb(244 217 160 / .2); transform-origin: center; transform-box: fill-box; animation: sun-breathe 3.6s ease-in-out infinite; }
+@keyframes sun-breathe { 50% { transform: scale(1.35); opacity: .45; } }
+.today .arc text { fill: var(--faint); font: 700 12px var(--font); }
+.today .hero .when { display: flex; align-items: center; gap: 10px; }
+.today .hero-text { display: grid; gap: 4px; }
+.today .hero-text .h2 { font-size: clamp(1.75rem, 8vw, 2.5rem); }
+
+.today .meet { display: grid; gap: 8px; border-color: rgb(183 168 227 / .35); background: linear-gradient(150deg, var(--lilac-wash), transparent 70%), var(--surface); }
+
+.today .tell { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 8px 20px 8px 10px; border-radius: 999px; border: 1px solid rgb(183 168 227 / .35); background: var(--surface); color: var(--muted); font: 700 1rem/1.3 var(--font); text-align: left; cursor: pointer; box-shadow: var(--lift); transition: transform .3s var(--out), border-color .2s; }
+.today .tell:hover { border-color: var(--lilac); transform: translateY(-2px); } .today .tell:active { transform: scale(.98); }
+.today .tell .lilac { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--lilac-wash); flex: none; }
+.today .tell svg { width: 22px; height: 22px; }
+
+.today .weekdots { display: flex; gap: 6px; } .today .weekdots i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line-2); } .today .weekdots i.on { background: var(--jade); border-color: var(--jade); }
+
+/* the day on one thread: a cord runs down, and what you did is tied into it */
+.today .thread { list-style: none; padding: 0; margin: 0; display: grid; position: relative; }
+.today .knot { position: relative; min-width: 0; }
+.today .knot::before { content: ''; position: absolute; left: calc(66px + 13px - 2px); top: 0; bottom: 0; width: 4px; background: repeating-linear-gradient(160deg, var(--surface-3) 0 5px, var(--line-2) 5px 9px); }
+.today .knot:first-child::before { top: 24px; border-radius: 4px 4px 0 0; } .today .knot:last-child::before { bottom: calc(100% - 30px); }
+.today .knot.done::before { background: repeating-linear-gradient(160deg, var(--jade-2) 0 5px, var(--jade) 5px 9px); }
+.today .row-head { position: relative; display: grid; grid-template-columns: 66px 26px minmax(0, 1fr) auto; gap: 0 10px; align-items: start; width: 100%; padding: 12px 10px 12px 0; border: 0; border-radius: var(--r2); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+@media (hover: hover) { .today .row-head:hover { background: var(--surface); } }
+.today .row-head .when { font-size: .875rem; font-weight: 700; color: var(--faint); padding-top: 2px; white-space: nowrap; }
+.today .tie { position: relative; z-index: 1; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--surface-2); border: 2px solid var(--line-2); box-shadow: var(--lift); transition: transform .4s var(--out), background-color .3s; }
+.today .tie svg { width: 16px; height: 16px; stroke-width: 3; }
+.today .done .tie { background: var(--jade); border-color: var(--jade); color: var(--on-jade); }
+.today .now .tie, .today .next .tie { border-color: var(--jade); }
+.today .now .tie::after, .today .next .tie::after { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--jade); }
+.today .now .tie::before { content: ''; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid var(--jade); animation: knot-now 2s var(--out) infinite; }
+@keyframes knot-now { from { transform: scale(.7); opacity: .9; } to { transform: scale(1.35); opacity: 0; } }
+.today .missed .tie { border-color: var(--amber); }
+.today .what { display: grid; min-width: 0; } .today .what b { font-size: 1.0625rem; } .today .what span { overflow-wrap: anywhere; }
+.today .skipped .what { opacity: .55; } .today .skipped .what b { text-decoration: line-through; }
+.today .now .what b, .today .next .what b { color: var(--text); }
+.today .row-head[aria-expanded=true] .tie { transform: scale(1.18); }
+.today .row-more { padding: 0 0 14px 102px; display: grid; gap: 8px; }
+.today .row-more .line { gap: 8px; }
+
+/* the language switch sits on the chant it changes */
+.today .call .langs { justify-self: end; margin: 14px 14px -6px 0; background: rgb(241 236 225 / .06); border-color: rgb(241 236 225 / .16); }
+.today .call .langs span { color: #b9b4a8; }
+.today .call .langs input:checked + span { background: #f1ece1; color: #121418; }
+/* a shorter day line keeps the shout on the first screen */
+@media (max-width: 899px) { .today .hero .arc { max-height: 78px; } .today .hero { gap: 10px; } }
+/* what is next, and the shout: one under the other on a phone, side by side on a wide screen */
+.today .lead { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
+@media (min-width: 900px) { .today .lead { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; } .today .lead #hero { display: grid; } .today .lead .call { align-content: space-between; } }
+
+/* what she says has its own place under the greeting */
+.today .say { display: flex; align-items: center; gap: 10px; min-height: 52px; margin: 4px 0 0; }
+.today .say-face { flex: none; width: 44px; height: 44px; border-radius: 50%; overflow: hidden; background: var(--lilac-wash); border: 1px solid rgb(183 168 227 / .35); }
+.today .say-face svg { width: 100%; height: 148%; display: block; }
+.today .say-text:not(:empty) { padding: 10px 14px; border-radius: 6px 20px 20px 20px; background: var(--surface-2); border: 1px solid var(--line); font: 700 .9375rem/1.4 var(--font); }
+
+
+/* the workout options under the shout card */
+.today .voice { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); --ink: #101113; --line-fig: var(--muted); }
+.today .voice fieldset { min-width: 0; }
+.today .moves { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(5.5rem, 100%), 1fr)); gap: 6px; }
+.today .moves label { position: relative; display: grid; justify-items: center; align-content: space-between; gap: 4px; min-width: 0; padding: 10px 4px 8px; border-radius: var(--r2); border: 1px solid var(--line); background: var(--surface-2); text-align: center; font-size: .8125rem; font-weight: 700; line-height: 1.3; cursor: pointer; transition: border-color .2s, background-color .2s, transform .3s var(--out); }
+.today .moves label:active { transform: scale(.96); }
+.today .moves label:has(:checked) { border-color: var(--jade); background: var(--jade-wash); }
+.today .moves label:has(:focus-visible) { outline: 2.5px solid var(--jade); outline-offset: 2px; }
+.today .moves input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.today .moves .fig { width: 64px; height: 78px; --line: var(--muted); --paper: var(--ivory); --ink: #101113; } .today .moves .fig svg { width: 100%; height: 100%; display: block; }
+.today .legs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .today .legs > span { flex: 1 0 100%; font-size: .9375rem; font-weight: 700; }
+.today .voice .btn svg { width: 18px; height: 18px; }
+.today .stack { display: grid; gap: 10px; }
+.today .phone { display: none; }
+@media (min-width: 900px) { .today .phone:not([hidden]) { display: flex; gap: 18px; align-items: center; } .today .phone .qr { width: 120px; height: 120px; border-radius: 10px; flex: none; } }
+.today .err-panel { display: grid; gap: 10px; border-color: var(--coral); }
+.today .err { background: var(--coral-wash); color: var(--text); padding: 12px 16px; border-radius: var(--r1); font-weight: 700; }
+
+/* this screen keeps the "home" name for the old tests; none of the old poster's looks come with it */
+.screen.home.today { display: grid; background: none; min-height: 0; flex-direction: initial; }
+.today .langs label { border: 0; min-width: 0; min-height: 0; }

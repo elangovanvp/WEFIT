@@ -25,7 +25,7 @@ const phase = (p, x, t = 25000) => p.waitForFunction((x) => window.wefit?.state.
     })(),
     (async () => { const p = await page(); await p.goto(`${B}/?act=x&lang=hi&ui=en`); await p.click('[data-go=demo]'); await p.waitForSelector('.err', { timeout: 15000 }).catch(() => {}); say(await p.isVisible('.err'), 'broken demo link', p.errs.join()); })(),
     (async () => { // Back while getting ready, then start again
-      const p = await page(); await p.goto(demo); await p.click('[data-go=demo]'); await p.click('#off', { timeout: 4000 }).catch(() => {}); const home = await p.isVisible('[data-go=demo]'); await p.waitForTimeout(6000);
+      const p = await page(); await p.goto(demo); await p.click('[data-go=demo]'); await p.click('#off', { timeout: 4000 }).catch(() => {}); const home = await p.waitForSelector('[data-go=demo]', { timeout: 1000 }).then(() => true, () => false); await p.waitForTimeout(6000); // Home is its own module: it arrives a moment after the tap
       const quiet = await p.evaluate(() => !window.wefit); await p.click('[data-go=demo]'); await phase(p, 'call'); say(home && quiet, 'Back while getting ready, then again', JSON.stringify({ home, quiet, e: p.errs }));
     })(),
   ]);

@@ -66,6 +66,10 @@ The [per-process budget](../server/limits.py) allows 5,400 seconds of audio and 
 - Quiet workouts use no microphone, listening socket, fresh-line request or verse request. The browser can still fetch app files, public voice prompts and status. On a server with a key, missing public prompts may be generated.
 - What you want to beat today goes to Sarvam to write your lines. The server forgets the lines as soon as your phone has their sound, or after ten minutes. You can switch the question off in Settings.
 - Words that the phone cannot sort go to Sarvam Prism, as text.
+- **Coach.** The phone tries first. If it cannot understand and you have agreed, your message and today's plan (times, status, food names, limits such as "10 minutes") go to Sarvam 105B.
+- **Plate photo.** Sent to Gemma 4 on Sarvam only after you agree, each time. It is redrawn first, which removes location and camera details.
+- **Tara's voice.** Off until you turn it on. Then each line she reads goes to Bulbul v4 Flash.
+- Each of the three has its own daily and per-visitor limits, set with `WEFIT_MAX_ASKS`, `WEFIT_MAX_LOOKS` and `WEFIT_MAX_SAY_CHARS` ([limits](../server/limits.py)).
 - If you said "no" to all health questions, your phone remembers the date. It also remembers how much you move, whether you asked for a gentle start, whether you sometimes lose your balance, the day when something hurt, how your muscles felt, and which day and moment you planned. None of this is sent.
 - Crew clips leave the phone only if you send one yourself.
 - The audio detector uses a threshold relative to ambient sound. A soft voice can be missed.
